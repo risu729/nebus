@@ -18,10 +18,9 @@ terraform.rc
 .env
 .env.*
 !.env.example
-talosconfig
-kubeconfig
-omniconfig.yaml
-*.omniconfig
+talosconfig*
+*kubeconfig*
+omniconfig*
 mise.local.toml
 hk.local.pkl
 work/

@@ -7,9 +7,9 @@ Use Linux or WSL with mise. The tool lock targets `linux-x64`, matching hosted C
 `mise.toml` pins every tool: hk and the shared checks, Terraform and TFLint. `mise.lock`
 and `.mise/locks/` lock tool artifacts and the dependencies of the npm and PyPI tools.
 Node and aube exist only to install oxfmt, and Python and uv only to install yamllint.
-Python stays on 3.14 because yamllint's locked PyYAML 6.0.3 has no Python 3.15 wheel; a
-Renovate update to 3.15 fails `mise install --locked` until it has one. Install mise
-from its [official distribution](https://mise.jdx.dev/getting-started.html), then run:
+Python stays on 3.14 because yamllint's locked PyYAML 6.0.3 has no Python 3.15 wheel,
+as risu729/infra notes for its own yamllint pin. Install mise from its
+[official distribution](https://mise.jdx.dev/getting-started.html), then run:
 
 ```sh
 mise trust
@@ -57,15 +57,14 @@ action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
 
 ## Updating dependencies
 
-Renovate inherits the
-[shared preset](https://github.com/risu729/renovate-config) through
-[`.github/renovate.json`](../.github/renovate.json), with no repository overrides. The
-preset pins versions and waits one day after a release where timestamps are available.
-Once the required checks pass, it automerges digest updates, minor and patch updates of
-versions 1.0 and later (`:automergeMinor`), and every update of mise itself. Major
-updates and minor updates of 0.x tools (for example TFLint, oxfmt, rumdl and uv) stay
-open for review. The preset also updates the mise version in workflows and the hk and
-hk-config imports in `hk.pkl`.
+Renovate inherits the [shared preset](https://github.com/risu729/renovate-config)
+through [`.github/renovate.json`](../.github/renovate.json), with no repository
+overrides. The preset pins versions and waits one day after a release where timestamps
+are available. Once the required checks pass, it automerges digest updates, minor and
+patch updates of versions 1.0 and later (`:automergeMinor`), and every update of mise
+itself. Major updates and minor and patch updates of 0.x tools (for example TFLint,
+oxfmt, rumdl and uv) stay open for review. The preset also updates the mise version in
+workflows and the hk and hk-config imports in `hk.pkl`.
 
 After changing a pinned tool version by hand, run `mise install`, review `mise.lock` and
 `.mise/locks/`, and run the full checks.
@@ -77,4 +76,4 @@ The tooling follows these repositories, read on 2026-12-08:
 - [risu729/infra](https://github.com/risu729/infra/tree/03b6294): Terraform checks
   through hk builtins, the `CI Check` workflow, task names and documentation layout.
 - [risu729/pateat](https://github.com/risu729/pateat/tree/1a17360): repository
-  settings, the CodeQL workflow, and the yamllint lock without a separate Python.
+  settings, the CodeQL workflow, and the yamllint lock.

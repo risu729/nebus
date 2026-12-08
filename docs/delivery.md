@@ -60,8 +60,7 @@ An agent merges its own PR with a squash merge once an independent review is don
 findings and review threads are resolved, and `CI Check` and CodeQL pass on the final
 head commit. Before merging, read the PR's description and comments: an open question
 to the owner blocks the merge. Never change the ruleset to get a merge through, and do
-not use the administrator bypass (pateat allows it for PRs blocked only by unsigned
-commits; nebus has no such exception).
+not use the administrator bypass.
 
 Renovate PRs merge through the shared preset's automerge. An agent merges another bot's
 PR only when the owner asks, and never pushes to, closes or reopens a PR it did not
