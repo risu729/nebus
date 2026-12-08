@@ -1,0 +1,70 @@
+# Delivery
+
+Nothing is deployed from this repository yet. This page covers the GitHub side: CI,
+repository settings and merging.
+
+## Workflows
+
+- [`ci.yml`](../.github/workflows/ci.yml) runs `mise run check` with the locked tools
+  on every PR, every main push and on manual dispatch. Its single job, `CI Check`, is
+  the status check the `main` ruleset requires. A newer push to a PR cancels its older
+  run; every main push finishes its own run.
+- [`codeql.yml`](../.github/workflows/codeql.yml) analyzes the GitHub Actions workflows
+  (`actions`) with the `security-extended` queries on every PR, every main push and
+  weekly. It is risu729/pateat's workflow with another schedule and language list. It
+  is an advanced setup, so CodeQL default setup stays off; the two cannot run together.
+  Add a language to its matrix when code in that language lands.
+
+Every workflow starts with `permissions: {}` and grants each job only what it needs;
+actions are pinned to full commit SHAs and checked by pinact, ghalint and zizmor.
+
+## Repository configuration
+
+The settings follow risu729/pateat's "Repository configuration" (its
+`docs/delivery.md`), the reference for the owner's active public repositories:
+
+- Public repository, default branch `main`.
+- Squash merges only, with the commit title from the commit or PR title and the commit
+  messages as body; auto-merge and "update branch" available; head branches deleted
+  after merge; web commit signoff required.
+- Issues enabled; wiki, projects, discussions and downloads disabled.
+- `main` ruleset: no deletion, force push or creation; linear history and signed commits
+  required; PRs required with zero approvals and earlier approvals dismissed on push;
+  `CI Check` from GitHub Actions required; the CodeQL rule blocks every new alert a PR
+  introduces, of any severity. The administrator can bypass only through a PR, never
+  with a direct push.
+- Actions: read-only default workflow permissions, Actions may not create or approve
+  PRs, every action must be pinned to a full commit SHA (`sha_pinning_required`),
+  workflows from all external fork contributors need approval, and artifacts and logs
+  are kept for 90 days.
+- Secret scanning with push protection, Dependabot security updates and immutable
+  releases enabled.
+
+Differences from pateat, kept from nebus's earlier settings (compared on 2026-12-08):
+
+- The ruleset also requires review threads to be resolved before merging, as
+  risu729/infra's does.
+- Private vulnerability reporting, automatic dependency submission and grouped security
+  updates are enabled.
+- A push may update only a limited number of branches and tags.
+- Code scanning check runs fail from medium security alerts and from warnings, where
+  pateat fails only from high alerts and errors. The ruleset's CodeQL rule blocks every
+  new alert in both.
+
+The settings are not managed as code yet; risu729/infra manages only its own repository
+settings.
+
+## Merging
+
+An agent merges its own PR with a squash merge once an independent review is done, its
+findings and review threads are resolved, and `CI Check` and CodeQL pass on the final
+head commit. Before merging, read the PR's description and comments: an open question
+to the owner blocks the merge. Never change the ruleset to get a merge through, and do
+not use the administrator bypass.
+
+Renovate PRs merge through the shared preset's automerge. An agent merges another bot's
+PR only when the owner asks, and never pushes to, closes or reopens a PR it did not
+open, except to close a PR that its own merged PR superseded, with a comment linking it.
+
+Delete branches whose contents are no longer needed, such as an agent branch whose PR
+was merged or closed. Never delete a bot's branch or the branch of an open PR.

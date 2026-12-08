@@ -1,45 +1,36 @@
-# ref: https://mise.jdx.dev/configuration.html
 #:schema https://mise.jdx.dev/schema/mise.json
 
+min_version = "2026.10.19"
+
 [tools]
-actionlint = "1.7.11"
-# used in actionlint
-shellcheck = "0.11.0"
-ghalint = "1.5.5"
-pinact = "3.9.0"
-zizmor = "1.22.0"
+aube = "v2.11.3"
+node = "26.14.0"
+python = "3.14.10"
+terraform = "1.17.3"
+tflint = "0.66.0"
+hk = "2.15.0"
+oxfmt = "0.75.0"
+jactionlint = "v2.7.1"
+shellcheck = "0.12.0"
+ghalint = "1.6.0"
+pinact = "5.0.2"
+zizmor = "1.33.1"
+tombi = "1.11.4"
+rumdl = "v0.3.11"
 yamlfmt = "0.21.0"
-# required for pipx backend
-uv = "0.10.4"
+uv = "0.13.13"
 yamllint = "1.38.0"
-typos = "1.43.5"
-terraform = "1.14.5"
-tflint = "0.61.0"
-"github:cloudflare/cf-terraforming" = "0.24.0"
-kubeseal = "0.35.0"
+typos = "1.53.0"
+pkl = "0.33.1"
+betterleaks = "v1.10.1"
+
+[env]
+TFLINT_CONFIG_FILE = "{{ config_root }}/.tflint.hcl"
 
 [settings]
 experimental = true
+lockfile = true
+lockfile_platforms = ["linux-x64"]
 
 [task_config]
 includes = ["tasks.toml"]
-
-[prepare.terraform]
-auto = true
-dir = "terraform"
-sources = [
-  "terraform/**/*.tf",
-  "terraform/**/*.tfvars",
-  "terraform/.terraform.lock.hcl",
-]
-outputs = ["terraform/.terraform/", "terraform/.terraform.lock.hcl"]
-run = "terraform init -backend=false -input=false"
-description = "Initialize Terraform locally."
-
-# No tflint plugins are required
-# [prepare.tflint]
-# dir = "terraform"
-# sources = [".tflint.hcl"]
-# outputs = [".tflint.d/"]
-# run = "tflint --init"
-# description = "Initialize tflint plugins."
