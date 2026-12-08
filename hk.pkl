@@ -1,0 +1,42 @@
+amends "https://raw.githubusercontent.com/risu729/hk-config/v3.2.2/presets.pkl"
+
+import "https://raw.githubusercontent.com/risu729/hk-config/v3.2.2/helpers.pkl"
+
+exclude = List("**/.terraform/**", "work/**")
+
+steps = (
+  helpers.pick(new Listing {
+    "oxfmt"
+    "github-actions"
+    "tombi"
+    "rumdl"
+    "yaml"
+    "typos"
+    "hygiene"
+    "mise"
+    "hk-validate"
+    "pkl-format"
+    "betterleaks"
+  })
+) {
+  ["yaml"] {
+    steps {
+      // mise writes these aube lockfiles for its npm tools; they keep aube's own layout.
+      ["yamllint"] {
+        exclude = helpers.yamlLockExcludes + List(".mise/locks/**")
+      }
+      ["yamlfmt"] {
+        exclude = helpers.yamlLockExcludes + List(".mise/locks/**")
+      }
+    }
+  }
+  // The shared catalog has no Terraform group; use hk's builtins from the preset's release.
+  ["terraform-format"] = helpers.builtins().terraform
+  ["terraform-validate"] = (helpers.builtins().terraform_validate) {
+    env {
+      // The builtin initializes missing providers; never rewrite their lockfile.
+      ["TF_CLI_ARGS_init"] = "-lockfile=readonly"
+    }
+  }
+  ["terraform-lint"] = helpers.builtins().tf_lint
+}

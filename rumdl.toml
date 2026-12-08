@@ -1,0 +1,7 @@
+[global]
+exclude = ["**/.terraform", "work"]
+
+[MD013]
+line_length = 88
+code_blocks = false
+reflow = true

@@ -1,14 +1,10 @@
-# ref: https://yamllint.readthedocs.io/en/stable/configuration.html#extending-the-default-configuration
-
 extends: default
-
-ignore-from-file: [.gitignore]
-
+ignore-from-file: .gitignore
 rules:
   comments:
-    min-spaces-from-content: 1 # follow yamlfmt
+    min-spaces-from-content: 1
   document-start:
     present: false
-  line-length: disable # cannot disable only for URLs
+  line-length: disable
   truthy:
     check-keys: false
