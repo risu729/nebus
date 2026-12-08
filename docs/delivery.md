@@ -40,9 +40,16 @@ The settings follow risu729/pateat's "Repository configuration" (its
 - Secret scanning with push protection, Dependabot security updates and immutable
   releases enabled.
 
-Differences from pateat, kept from nebus's earlier settings: the ruleset also requires
-review threads to be resolved before merging, as risu729/infra's does, and private
-vulnerability reporting is enabled.
+Differences from pateat, kept from nebus's earlier settings (compared on 2026-12-08):
+
+- The ruleset also requires review threads to be resolved before merging, as
+  risu729/infra's does.
+- Private vulnerability reporting, automatic dependency submission and grouped security
+  updates are enabled.
+- A push may update only a limited number of branches and tags.
+- Code scanning check runs fail from medium security alerts and from warnings, where
+  pateat fails only from high alerts and errors. The ruleset's CodeQL rule blocks every
+  new alert in both.
 
 The settings are not managed as code yet; risu729/infra manages only its own repository
 settings.
