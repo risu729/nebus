@@ -62,9 +62,9 @@ repository has no other agent instruction file.
 - Never skip, disable or loosen a check or test to get a passing result. Fix the cause.
 - One PR per scope: each PR does one independently reviewable thing, with its owning
   docs.
-- Every PR that changes configuration, scripts or workflows gets an independent
-  subagent review before merge; the reviewer did not author the change. Resolve
-  actionable findings, and review again after material changes.
+- Every PR an agent writes that changes configuration, scripts or workflows gets an
+  independent subagent review before merge; the reviewer did not author the change.
+  Resolve actionable findings, and review again after material changes.
 
 ## Merging
 

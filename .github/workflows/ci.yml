@@ -18,7 +18,6 @@ defaults:
     shell: bash
 
 env:
-  CI: "true"
   TF_IN_AUTOMATION: "true"
 
 jobs:
@@ -41,5 +40,5 @@ jobs:
       - name: Check all configuration and documentation
         run: mise run check
         env:
-          # Read-only job token for pinact's verification of upstream action pins.
+          # Read-only job token for the upstream lookups of pinact and zizmor's online audits.
           GITHUB_TOKEN: ${{ github.token }}
