@@ -1,7 +1,8 @@
 # Bootstrap (phase 1)
 
-Status: pending. None of the steps below has been done; the [record](#record) says
-which have.
+Status: pending, and steps 6 and 8 are on hold for the
+[HCP Terraform incident](#hcp-terraform-incident-2026-12-09). None of the steps below
+has been done; the [record](#record) says which have.
 
 Phase 1 of [issue 11](https://github.com/risu729/nebus/issues/11) prepares the
 accounts, guards and credentials that Terraform, Omni and Flux need, before anything
@@ -13,6 +14,26 @@ owner does each one. An agent prepared this page; it may do a step in the owner'
 browser session only after the owner approved that step, and the owner completes
 passwords, passkeys and MFA. Paste secrets straight into the place that keeps them; do
 not save them in files, chats or this repository.
+
+## HCP Terraform incident (2026-12-09)
+
+On 2026-12-09 (UTC) HashiCorp reported unauthorized access within the HCP Terraform
+environment and suspended HCP Terraform; its investigation of customer impact is
+ongoing ([status page](https://status.hashicorp.com/),
+[HCSEC-2026-64](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)).
+The bulletin says self-managed Terraform is out of scope and no evidence of compromise
+of published releases was found. Until HashiCorp has restored HCP Terraform and said
+whether customer data such as workspace variables was affected, and the owner decided to
+go on:
+
+- Do not do steps 6 and 8: no new OCI credential goes into HCP.
+  Steps 1 to 5, 7, 9 and 10 do not depend on HCP and can go ahead.
+- The variables of workspace `nebus`'s old configuration may have been exposed. Revoke
+  any Cloudflare API token they held (step 8.1) now, in the Cloudflare dashboard; it
+  does not need HCP.
+- Whether the OCI key stays in HCP (decision 2 of
+  [issue 11](https://github.com/risu729/nebus/issues/11)) is for the owner to
+  reconsider once HashiCorp's findings are known.
 
 ## Order
 
