@@ -67,8 +67,8 @@ Where to start:
   - The three A1 nodes get 2, 1 and 1 OCPU (8 GB each), using the tenancy's fourth free
     OCPU and giving one control plane Talos's 2-core minimum.
   - The HCP workspace applies `oci/` automatically after a merge. An agent merges an
-    `oci/` change only when the owner asked for it and the PR's plan shows exactly that
-    change, and Renovate does not automerge infrastructure or cluster changes.
+    `oci/` change only after the owner approved its scope and the PR's plan shows
+    exactly that change.
 
 The rest of the design (credentials, the cluster template, secrets, storage, backups,
 applications) is proposed in [issue 11](https://github.com/risu729/nebus/issues/11)
@@ -84,9 +84,9 @@ and is recorded here or in its own ADR once the owner approves it.
   changes and upgrades through Omni; the nodes and workloads keep running (expected, not
   yet tested).
 - Omni's join token and service account key become credentials to protect.
-- With automatic apply, a merge to `main` changes OCI. Instance user data and the boot
-  image are ignored after creation, so a rotated join token or a new image reaches only
-  new nodes instead of replacing running ones.
+- With automatic apply, a merge to `main` changes OCI. Issue 11 proposes the guards (no
+  Renovate automerge for infrastructure, and ignoring instance user data and the boot
+  image after creation so that running nodes are not replaced).
 - The Talos boot image needs no extensions.
 
 ## Verification
