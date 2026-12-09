@@ -74,10 +74,40 @@ Where to start:
   updates under `oci/`, `omni/` and `kubernetes/`, or in the workflow that holds the
   Omni service account key. Tooling updates keep the shared preset's automerge. Not
   implemented yet, because none of those files exist.
+- 2026-12-09 14:42 UTC (23:42 JST), accepting the recommendations for open decisions
+  2, 3, 4, 5, 7, 9, 10 and 11 of [issue 11](https://github.com/risu729/nebus/issues/11):
+  - Terraform reaches OCI with an API signing key of a dedicated IAM user, passed from
+    an ephemeral sensitive HCP variable, because HCP's dynamic credentials do not
+    support OCI. The user's group has permissions only inside compartment `nebus`,
+    whose quotas allow no compute shape except A1 (4 OCPU and 24 GB). A budget alert, a
+    rotation date for the key and an alert when a key is added to the user go with it.
+    Workload identity replaces the key once the OCI provider can read HCP's token
+    ([oracle/terraform-provider-oci#2649](https://github.com/oracle/terraform-provider-oci/issues/2649)).
+  - Secrets in Git are encrypted with SOPS and age and decrypted by Flux.
+  - Omni keeps Cilium after bootstrap, through the cluster template in `full` mode: the
+    CNI exists before Flux, and one owner avoids a hand-over.
+  - Backups and files go to Cloudflare R2, not OCI Object Storage, for its larger free
+    request allowance and a copy at another provider.
+  - Flux alone delivers the applications; there is no Argo CD, which cannot decrypt
+    SOPS and costs about 1 GB of memory.
+  - Speculative plans of same-repository branches, Renovate's included, run with the
+    OCI key in this public repository, with the guards in issue 11: fork PRs never
+    plan, only the owner and agents push branches, plan output is visible only in HCP,
+    and the quotas cap what a leaked key can start.
+  - PostgreSQL is one CloudNativePG cluster with a database per application, for half
+    the memory of a cluster per application; a separate cluster only for an
+    application that needs its own version or schedule. Redis is one Valkey without a
+    volume, and there is no MongoDB. Both follow the applications listed in issue 11
+    (Vaultwarden, Docmost and Matrix), which the owner is choosing again before any is
+    deployed.
+- Also at 2026-12-09 14:42 UTC (23:42 JST), the owner asked for PRs from outside
+  contributors to be turned off: only collaborators can open PRs in this repository
+  ([delivery](../delivery.md#repository-configuration)). This does not change the plans
+  above, since fork PRs never plan.
 
-The rest of the design (credentials, the cluster template, secrets, storage, backups,
-applications) is proposed in [issue 11](https://github.com/risu729/nebus/issues/11)
-and is recorded here or in its own ADR once the owner approves it.
+The details (the IAM policy, the cluster template, storage, the phases) are in
+[issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement
+them land.
 
 ## Consequences
 
