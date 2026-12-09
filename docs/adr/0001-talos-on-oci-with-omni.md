@@ -69,6 +69,11 @@ Where to start:
   - The HCP workspace applies `oci/` automatically after a merge. An agent merges an
     `oci/` change only after the owner approved its scope and the PR's plan shows
     exactly that change.
+- 2026-12-09 13:53 UTC (22:53 JST), answering open decision 12 of
+  [issue 11](https://github.com/risu729/nebus/issues/11): Renovate does not automerge
+  updates under `oci/`, `omni/` and `kubernetes/`, or in the workflow that holds the
+  Omni service account key. Tooling updates keep the shared preset's automerge. Not
+  implemented yet, because none of those files exist.
 
 The rest of the design (credentials, the cluster template, secrets, storage, backups,
 applications) is proposed in [issue 11](https://github.com/risu729/nebus/issues/11)
@@ -84,9 +89,9 @@ and is recorded here or in its own ADR once the owner approves it.
   changes and upgrades through Omni; the nodes and workloads keep running (expected, not
   yet tested).
 - Omni's join token and service account key become credentials to protect.
-- With automatic apply, a merge to `main` changes OCI. Issue 11 proposes the guards (no
-  Renovate automerge for infrastructure, and ignoring instance user data and the boot
-  image after creation so that running nodes are not replaced).
+- With automatic apply, a merge to `main` changes OCI, so infrastructure and cluster
+  updates wait for review. Issue 11 also proposes ignoring instance user data and the
+  boot image after creation, so that running nodes are not replaced.
 - The Talos boot image needs no extensions.
 
 ## Verification
