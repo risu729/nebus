@@ -74,10 +74,33 @@ Where to start:
   updates under `oci/`, `omni/` and `kubernetes/`, or in the workflow that holds the
   Omni service account key. Tooling updates keep the shared preset's automerge. Not
   implemented yet, because none of those files exist.
+- 2026-12-09 14:42 UTC (23:42 JST), accepting the recommendations for open decisions
+  2, 3, 4, 5, 7, 9, 10 and 11 of [issue 11](https://github.com/risu729/nebus/issues/11):
+  - Terraform reaches OCI with an API signing key of a dedicated IAM user, held in HCP
+    as a sensitive variable. The user's group is granted only compartment `nebus`,
+    whose quotas allow no compute shape except A1 (4 OCPU and 24 GB), with a budget
+    alert and a rotation date for the key. Workload identity replaces the key once the
+    OCI provider can read HCP's token
+    ([oracle/terraform-provider-oci#2649](https://github.com/oracle/terraform-provider-oci/issues/2649)).
+  - Secrets in Git are encrypted with SOPS and age and decrypted by Flux.
+  - Omni keeps Cilium after bootstrap, through the cluster template in `full` mode; Flux
+    does not take it over.
+  - Backups and files go to Cloudflare R2, not OCI Object Storage.
+  - Flux alone delivers the applications; there is no Argo CD.
+  - Speculative plans of same-repository branches, Renovate's included, run with the
+    OCI key in this public repository, with the guards in issue 11: fork PRs never
+    plan, plan output is visible only in HCP, and the quotas cap what a leaked key can
+    start. In the same answer the owner had PR creation in this repository limited to
+    collaborators ([delivery](../delivery.md#repository-configuration)).
+  - PostgreSQL is one CloudNativePG cluster with a database per application, and Redis
+    is one Valkey without a volume, with no MongoDB. Both were sized for the
+    applications listed in issue 11 (Vaultwarden, Docmost and Matrix). The owner is
+    choosing the applications again before any is deployed; if the list changes, these
+    two are decided again.
 
-The rest of the design (credentials, the cluster template, secrets, storage, backups,
-applications) is proposed in [issue 11](https://github.com/risu729/nebus/issues/11)
-and is recorded here or in its own ADR once the owner approves it.
+The details (the IAM policy, the cluster template, storage, the phases) are in
+[issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement
+them land.
 
 ## Consequences
 

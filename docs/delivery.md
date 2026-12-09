@@ -51,6 +51,11 @@ Differences from pateat, kept from nebus's earlier settings (compared on 2026-12
   pateat fails only from high alerts and errors. The ruleset's CodeQL rule blocks every
   new alert in both.
 
+Only collaborators can open PRs (`pull_request_creation_policy: collaborators_only`),
+as the owner asked on 2026-12-09 14:42 UTC (23:42 JST); everyone can still read them.
+The REST API refuses this setting through the agent proxy, so it was set in the web
+settings.
+
 The settings are not managed as code yet; risu729/infra manages only its own repository
 settings.
 
