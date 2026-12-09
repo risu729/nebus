@@ -1,7 +1,7 @@
 # ADR 0001: Talos Linux on OCI, managed by Omni
 
 - Status: accepted (owner decisions of 2026-12-08, listed below)
-- Date: 2026-12-08 (UTC), 2026-12-08 and 2026-12-09 (Japan time)
+- Date: 2026-12-08 (UTC); each decision below gives its Japan time
 
 ## Context
 
@@ -11,7 +11,8 @@ The cluster design of 2026-04-03, the first version of
 Talos API port 50000 in an NSG for its own IP, generated `talosconfig` from secrets and
 ran `talosctl apply-config` and `flux bootstrap`. `cloudflared` ran on every node as a
 Talos system extension built into the boot image. Nothing of it was implemented on
-`main`, and the repository was archived on 2026-11-17.
+`main`, and the repository was archived at the owner's request on 2026-11-17 10:30
+UTC (19:30 JST).
 
 When the work restarted on 2026-12-08, the owner asked for a managed way to run Talos
 and for the first goal: a Kubernetes cluster on OCI.
@@ -25,14 +26,16 @@ Managing Talos:
 - Terraform's `siderolabs/talos` provider: machine configs, bootstrap and kubeconfig as
   code next to the OCI resources; upgrades stay manual, and the Talos API must still be
   reachable from HCP Terraform.
-- talhelper or talm: generate machine configs from a file or templates; applying them is
-  still `talosctl`.
+- talhelper or talm: generate machine configs from a file or templates; they are applied
+  with `talosctl` (talm also works with Omni).
 - Cluster API's Talos providers: need a separate management cluster, and Sidero Labs
   handed them to the community on 2026-08-19, recommending Omni or Terraform instead.
 - Omni (Sidero Labs): nodes connect out to Omni over SideroLink (WireGuard), and Omni
   creates, configures, upgrades and backs up the cluster from a cluster template. SaaS
-  Hobby is free for up to 10 nodes and 2 users; self-hosting is non-production only
-  under BSL 1.1. Chosen.
+  Hobby is free for up to 10 nodes and 2 users; self-hosting under BSL 1.1 is free for
+  non-production use, and production use needs an agreement with Sidero Labs. Omni is
+  chosen; SaaS or self-hosted is open decision 1 in
+  [issue 11](https://github.com/risu729/nebus/issues/11).
 
 Running `cloudflared`:
 
@@ -40,7 +43,7 @@ Running `cloudflared`:
   but its version follows Talos patch releases, the extension is community-maintained,
   its token sits in the machine config, and it cannot resolve cluster DNS names.
 - Deployment inside the cluster, as in Cloudflare's Kubernetes guide: the token is a
-  Kubernetes Secret, the image is updated on its own, and it reaches Services by
+  Kubernetes Secret, its image tag is updated independently of Talos, and it reaches Services by
   cluster DNS name. Ingress then depends on Kubernetes and the CNI, as the applications
   behind it already do. Chosen.
 
@@ -69,12 +72,13 @@ and is recorded here or in its own ADR once the owner approves it.
   51820, and `cloudflared` reaches Cloudflare outbound. The ephemeral NSG rule for
   GitHub Actions, `talosconfig` in CI and the `cloudflared` extension in the boot image
   are dropped.
-- Omni holds the cluster's secrets and its control plane. An Omni outage stops changes
-  and upgrades, not the running cluster.
+- Omni holds the cluster's secrets and is its management plane. An Omni outage stops
+  changes and upgrades through Omni; the nodes and workloads keep running (expected, not
+  yet tested).
 - Omni's join token and service account key become credentials to protect.
 - The Talos boot image needs no extensions.
 
 ## Verification
 
-None yet: no infrastructure exists. Each phase in
-[issue 11](https://github.com/risu729/nebus/issues/11) records its evidence in `docs/`.
+None yet: no infrastructure exists. Evidence is recorded in `docs/` as each phase of
+[issue 11](https://github.com/risu729/nebus/issues/11) is applied.
