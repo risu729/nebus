@@ -128,6 +128,9 @@ Where to start:
     is closed to other pods. Which login (Omni's workload proxy or Cloudflare Access)
     follows the owner's request in the same answer to unify authentication on
     Cloudflare Zero Trust where possible, which is being reviewed.
+- 2026-12-09 16:08 UTC (2026-12-10 01:08 JST), deciding the Valkey storage reopened
+  above: Valkey gets a small local volume, with AOF persistence and
+  `maxmemory-policy noeviction`, as Infisical's requirements ask.
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement
