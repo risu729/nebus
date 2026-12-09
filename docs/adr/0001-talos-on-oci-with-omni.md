@@ -72,8 +72,8 @@ Where to start:
 - 2026-12-09 13:53 UTC (22:53 JST), answering open decision 12 of
   [issue 11](https://github.com/risu729/nebus/issues/11): Renovate does not automerge
   updates under `oci/`, `omni/` and `kubernetes/`, or in the workflow that holds the
-  Omni service account key. Tooling updates keep the shared preset's automerge. The
-  `packageRules` entry lands with the first of those files.
+  Omni service account key. Tooling updates keep the shared preset's automerge. Not
+  implemented yet, because none of those files exist.
 
 The rest of the design (credentials, the cluster template, secrets, storage, backups,
 applications) is proposed in [issue 11](https://github.com/risu729/nebus/issues/11)
