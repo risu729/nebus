@@ -105,23 +105,29 @@ Where to start:
   ([delivery](../delivery.md#repository-configuration)). This does not change the plans
   above, since fork PRs never plan.
 - 2026-12-09 14:57 and 14:58 UTC (23:57 and 23:58 JST): the applications are
-  Vaultwarden and Infisical; no Notion alternative, Docmost or Matrix. Decision 5's
-  Valkey now serves Infisical, which requires Redis, and decision 11's shared
-  CloudNativePG cluster holds the `vaultwarden` and `infisical` databases.
+  Vaultwarden and Infisical; no Notion alternative, Docmost or Matrix. The shared
+  CloudNativePG cluster of open decision 11 of
+  [issue 11](https://github.com/risu729/nebus/issues/11) holds the `vaultwarden` and
+  `infisical` databases. The Valkey of open decision 5 would now serve Infisical, but
+  Infisical requires a persistent Redis (AOF or RDB snapshots, `noeviction`), which a
+  Valkey without a volume is not, so its storage is decided again.
 - 2026-12-09 15:41 UTC (2026-12-10 00:41 JST), on the modernization review of the
   platform:
-  - Kubernetes follows the newest version Talos ships (1.37 with Talos 1.14), if it
-    works. Cilium 1.20 tests Kubernetes only up to 1.36, so phase 3 checks the cluster
-    with Cilium's connectivity test before anything else is deployed; if it fails, the
-    empty cluster is recreated on 1.36, since Kubernetes cannot be downgraded in place.
+  - The cluster starts on Kubernetes 1.37, the version Talos 1.14 ships, if it works.
+    Cilium 1.20 tests Kubernetes only up to 1.36, so phase 3 runs Cilium's connectivity
+    test as soon as the cluster is up; if it fails, the still-empty cluster is recreated
+    on 1.36, since Kubernetes cannot be downgraded in place.
   - HTTP traffic enters through a Cilium Gateway (Gateway API) behind `cloudflared`,
     and HTTPRoutes in this repository route it. CiliumNetworkPolicies let only
     `cloudflared` reach the Gateway and only the Gateway reach the applications.
-  - Talos workload isolation (`SecurityProfileConfig` with `workloadIsolation: true`) is
-    set explicitly in the cluster template.
+  - Talos workload isolation stays on. Omni generates it for clusters created on Talos
+    1.14 (`SecurityProfileConfig` with `workloadIsolation: true`, the Talos machinery
+    default), so the template does not set it and phase 3 checks that it is on.
   - The SOPS age key is a post-quantum key (`age1pq1…`).
-  - The Flux Operator's web UI is reachable only by the owner; the in-cluster port is
-    closed to other pods.
+  - The Flux Operator's web UI is reached only through a login, and its in-cluster port
+    is closed to other pods. Which login (Omni's workload proxy or Cloudflare Access)
+    follows the owner's request in the same answer to unify authentication on
+    Cloudflare Zero Trust where possible, which is being reviewed.
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement
