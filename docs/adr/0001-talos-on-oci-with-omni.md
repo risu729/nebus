@@ -72,8 +72,8 @@ Where to start:
 - 2026-12-09 13:53 UTC (22:53 JST), answering open decision 12 of
   [issue 11](https://github.com/risu729/nebus/issues/11): Renovate does not automerge
   updates under `oci/`, `omni/` and `kubernetes/`, or in the workflow that holds the
-  Omni service account key. Tooling updates keep the shared preset's automerge. Not
-  implemented yet, because none of those files exist.
+  Omni service account key. Tooling updates keep the shared preset's automerge.
+  Implemented for `oci/` with that root; the others follow when their files land.
 - 2026-12-09 14:42 UTC (23:42 JST), accepting the recommendations for open decisions
   2, 3, 4, 5, 7, 9, 10 and 11 of [issue 11](https://github.com/risu729/nebus/issues/11):
   - Terraform reaches OCI with an API signing key of a dedicated IAM user, passed from

@@ -1,4 +1,17 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>risu729/renovate-config#3.24.0"]
+  "extends": ["github>risu729/renovate-config#3.24.0"],
+  "packageRules": [
+    {
+      "description": "Keep the roots' Terraform version range; mise pins the exact version. See docs/development.md.",
+      "matchManagers": ["terraform"],
+      "matchDepTypes": ["required_version"],
+      "rangeStrategy": "replace"
+    },
+    {
+      "description": "HCP workspace nebus applies merged oci/ changes automatically, so review them before merging (ADR 0001, 2026-12-09). Overrides the preset's automerge. See docs/development.md.",
+      "matchFileNames": ["oci/**"],
+      "automerge": false
+    }
+  ]
 }

@@ -5,6 +5,7 @@
 | [Development](development.md) | Tools, local checks and dependency updates |
 | [Delivery](delivery.md) | GitHub Actions, repository settings and merging |
 | [Bootstrap](bootstrap.md) | Phase 1: the one-time Omni, OCI, HCP, GitHub and age setup (pending) |
+| [Infrastructure](infrastructure.md) | The `oci/` Terraform root: network and image bucket (not applied) |
 | [ADRs](adr/) | Accepted design decisions |
 
 Documents describe implemented behavior or explicitly label pending setup. Keep
