@@ -104,6 +104,24 @@ Where to start:
   contributors to be turned off: only collaborators can open PRs in this repository
   ([delivery](../delivery.md#repository-configuration)). This does not change the plans
   above, since fork PRs never plan.
+- 2026-12-09 14:57 and 14:58 UTC (23:57 and 23:58 JST): the applications are
+  Vaultwarden and Infisical; no Notion alternative, Docmost or Matrix. Decision 5's
+  Valkey now serves Infisical, which requires Redis, and decision 11's shared
+  CloudNativePG cluster holds the `vaultwarden` and `infisical` databases.
+- 2026-12-09 15:41 UTC (2026-12-10 00:41 JST), on the modernization review of the
+  platform:
+  - Kubernetes follows the newest version Talos ships (1.37 with Talos 1.14), if it
+    works. Cilium 1.20 tests Kubernetes only up to 1.36, so phase 3 checks the cluster
+    with Cilium's connectivity test before anything else is deployed; if it fails, the
+    empty cluster is recreated on 1.36, since Kubernetes cannot be downgraded in place.
+  - HTTP traffic enters through a Cilium Gateway (Gateway API) behind `cloudflared`,
+    and HTTPRoutes in this repository route it. CiliumNetworkPolicies let only
+    `cloudflared` reach the Gateway and only the Gateway reach the applications.
+  - Talos workload isolation (`SecurityProfileConfig` with `workloadIsolation: true`) is
+    set explicitly in the cluster template.
+  - The SOPS age key is a post-quantum key (`age1pq1…`).
+  - The Flux Operator's web UI is reachable only by the owner; the in-cluster port is
+    closed to other pods.
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement
