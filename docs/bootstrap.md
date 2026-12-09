@@ -1,8 +1,8 @@
 # Bootstrap (phase 1)
 
-Status: pending, and steps 6 and 8 are on hold for the
-[HCP Terraform incident](#hcp-terraform-incident-2026-12-09). None of the steps below
-has been done; the [record](#record) says which have.
+Status: in progress, and steps 6 and 8 are on hold for the
+[HCP Terraform incident](#hcp-terraform-incident-2026-12-09). The
+[record](#record) says which steps are done.
 
 Phase 1 of [issue 11](https://github.com/risu729/nebus/issues/11) prepares the
 accounts, guards and credentials that Terraform, Omni and Flux need, before anything
@@ -134,7 +134,8 @@ In the OCI Console, home region `ap-osaka-1`:
 
 - Scope **Compartment**, target the root compartment, so spending anywhere in the
   tenancy counts. A compartment can have only one budget; if the root already has
-  one, add the alert rules to it.
+  one, keep it and add the alert rules it lacks (the [record](#record) says what
+  this tenancy has).
 - Schedule **Monthly**, amount 100 in the tenancy's currency.
 - Alert rule 1: **Actual Spend**, **Percentage of Budget** 1, so any real spending
   sends a mail. The design expects none.
@@ -325,19 +326,21 @@ from the Bitwarden copy.
 
 ## Record
 
-Times are UTC with Japan time in parentheses.
+Times are UTC with Japan time in parentheses. An agent did the parts marked done in
+the owner's browser session, at the owner's request of 2026-12-09 18:19 UTC (2026-12-10
+03:19 JST).
 
 | Step | Done | Notes |
 | --- | --- | --- |
-| 1 Omni account and join token | Not yet | Service accounts count against users: unknown. etcd backups on Hobby: unknown |
-| 2 Compartment and quotas | Not yet | |
-| 3 Budget alert | Not yet | |
-| 4 Credential alerts | Not yet | |
-| 5 IAM user, group and policy | Not yet | |
+| 1 Omni account and join token | Account created 2026-12-09 18:40 UTC (2026-12-10 03:40 JST), Hobby, region US, instance `nebus.na-west-2.omni.siderolabs.io`; first login, MFA and join token not yet | Service accounts count against users: unknown. etcd backups on Hobby: unknown |
+| 2 Compartment and quotas | 2026-12-09 18:25 UTC (2026-12-10 03:25 JST) | Quota policy `nebus-compute` as above. Limits page for `nebus`: `standard-a1-core-count` 4 and `standard-a1-memory-count` 24 available, `standard-a4-core-count` 0 |
+| 3 Budget alert | Existing budget kept, checked 2026-12-09 18:22 UTC (2026-12-10 03:22 JST) | The root already had budget `risu` (2023-07-25): monthly JPY 100, one rule **Forecast Spend** absolute JPY 1 to the owner's OCI alert address. Real spending raises the forecast, so this rule fires no later than the two rules above; none added |
+| 4 Credential alerts | 2026-12-09 18:33 UTC (2026-12-10 03:33 JST) | Topic `nebus-alerts`, e-mail subscription confirmed; rule `nebus-credential-added` matches `uploadapikey`, `createcustomersecretkey`, `createauthtoken`. Not yet tested (step 6) |
+| 5 IAM user, group and policy | 2026-12-09 18:38 UTC (2026-12-10 03:38 JST) | Group, user (capabilities: API keys only) and policy `nebus-terraform` with the five statements above |
 | 6 API key | Not yet | Rotation date: not set |
-| 7 Audit retention | Not yet | Value: unknown |
+| 7 Audit retention | 2026-12-09 18:39 UTC (2026-12-10 03:39 JST) | Value: 365 days already; nothing changed |
 | 8 HCP workspace | Not yet | |
-| 9 GitHub environment and Omni service account | Not yet | Renewal date: not set |
+| 9 GitHub environment and Omni service account | Environment `omni` 2026-12-09 18:42 UTC (2026-12-10 03:42 JST); service account not yet | Required reviewer risu729, `main` only, administrators cannot bypass. Renewal date: not set |
 | 10 age key pair | Not yet | |
 
 ## Sources
