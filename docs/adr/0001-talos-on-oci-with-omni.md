@@ -1,7 +1,7 @@
 # ADR 0001: Talos Linux on OCI, managed by Omni
 
-- Status: accepted (owner decisions of 2026-12-08, listed below)
-- Date: 2026-12-08 (UTC); each decision below gives its Japan time
+- Status: accepted (owner decisions of 2026-12-08 and 2026-12-09, listed below)
+- Date: 2026-12-08 and 2026-12-09 (UTC); each decision below gives its Japan time
 
 ## Context
 
@@ -34,8 +34,7 @@ Managing Talos:
   creates, configures, upgrades and backs up the cluster from a cluster template. SaaS
   Hobby is free for up to 10 nodes and 2 users; self-hosting under BSL 1.1 is free for
   non-production use, and production use needs an agreement with Sidero Labs. Omni is
-  chosen; SaaS or self-hosted is open decision 1 in
-  [issue 11](https://github.com/risu729/nebus/issues/11).
+  chosen, as SaaS on the Hobby plan.
 
 Running `cloudflared`:
 
@@ -61,6 +60,15 @@ Where to start:
   Deployment, not as a Talos system extension.
 - 2026-12-08 16:18 UTC (2026-12-09 01:18 JST): this repository is reused after being
   archived. Superseded designs are not kept in the file tree; Git history keeps them.
+- 2026-12-09 13:27 UTC (22:27 JST), answering open decisions 1, 6 and 8 of
+  [issue 11](https://github.com/risu729/nebus/issues/11):
+  - Omni runs as SaaS on the Hobby plan (free, up to 10 nodes and 2 users), not
+    self-hosted.
+  - The three A1 nodes get 2, 1 and 1 OCPU (8 GB each), using the tenancy's fourth free
+    OCPU and giving one control plane Talos's 2-core minimum.
+  - The HCP workspace applies `oci/` automatically after a merge. An agent merges an
+    `oci/` change only after the owner approved its scope and the PR's plan shows
+    exactly that change.
 
 The rest of the design (credentials, the cluster template, secrets, storage, backups,
 applications) is proposed in [issue 11](https://github.com/risu729/nebus/issues/11)
@@ -76,6 +84,9 @@ and is recorded here or in its own ADR once the owner approves it.
   changes and upgrades through Omni; the nodes and workloads keep running (expected, not
   yet tested).
 - Omni's join token and service account key become credentials to protect.
+- With automatic apply, a merge to `main` changes OCI. Issue 11 proposes the guards (no
+  Renovate automerge for infrastructure, and ignoring instance user data and the boot
+  image after creation so that running nodes are not replaced).
 - The Talos boot image needs no extensions.
 
 ## Verification
