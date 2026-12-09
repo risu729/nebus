@@ -52,6 +52,9 @@ step sets `TF_CLI_ARGS_init=-lockfile=readonly`, so it never rewrites a root's
 TFLint does not read a personal `~/.tflint.hcl`. `mise run terraform:init:oci` installs
 the locked providers without connecting to HCP Terraform, as risu729/infra's tasks do.
 
+Checks need no cloud credentials. pinact and zizmor's online audits read upstream
+action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
+
 ## Terraform
 
 Each root commits its own `.terraform.lock.hcl`. The Terraform version is pinned as in
@@ -68,17 +71,9 @@ mise exec -- terraform -chdir=oci init -backend=false -input=false -upgrade
 mise exec -- terraform -chdir=oci providers lock -platform=linux_amd64
 ```
 
-The first lock file of `oci/` was written without registry access and holds only the
-registry's `zh:` checksum of the `linux_amd64` package. Until the commands above add the
-`h1:` checksum:
-
-- on `linux_amd64` (CI, HCP, WSL), `terraform init` checks the downloaded package
-  against that checksum, downloads it again on every run, and `-lockfile=readonly`
-  warns that the lock file was not updated;
-- on any other platform `terraform init` fails, because no checksum matches.
-
-Checks need no cloud credentials. pinact and zizmor's online audits read upstream
-action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
+The lock file holds the `h1:` checksum for `linux_amd64` (CI, HCP and WSL) and the
+registry's `zh:` checksums of every platform's package. Another platform needs its own
+`-platform=` run before `-lockfile=readonly` accepts it.
 
 ## Updating dependencies
 
