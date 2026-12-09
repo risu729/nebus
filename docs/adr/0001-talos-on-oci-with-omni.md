@@ -43,9 +43,9 @@ Running `cloudflared`:
   but its version follows Talos patch releases, the extension is community-maintained,
   its token sits in the machine config, and it cannot resolve cluster DNS names.
 - Deployment inside the cluster, as in Cloudflare's Kubernetes guide: the token is a
-  Kubernetes Secret, its image tag is updated independently of Talos, and it reaches Services by
-  cluster DNS name. Ingress then depends on Kubernetes and the CNI, as the applications
-  behind it already do. Chosen.
+  Kubernetes Secret, its image tag is updated independently of Talos, and it reaches
+  Services by cluster DNS name. Ingress then depends on Kubernetes and the CNI, as the
+  applications behind it already do. Chosen.
 
 Where to start:
 
