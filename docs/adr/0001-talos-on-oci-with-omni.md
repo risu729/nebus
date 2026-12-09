@@ -129,8 +129,11 @@ Where to start:
     follows the owner's request in the same answer to unify authentication on
     Cloudflare Zero Trust where possible, which is being reviewed.
 - 2026-12-09 16:08 UTC (2026-12-10 01:08 JST), deciding the Valkey storage reopened
-  above: Valkey gets a small local volume, with AOF persistence and
-  `maxmemory-policy noeviction`, as Infisical's requirements ask.
+  above: Valkey gets a 1 to 2 GB volume from Local Path Provisioner, with AOF
+  persistence and `maxmemory-policy noeviction`, which meets Infisical's persistence
+  and eviction requirements. Infisical also asks to back Redis up and to replicate it,
+  since a single instance is a single point of failure; neither is part of this
+  decision, and the volume is tied to one node.
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement
