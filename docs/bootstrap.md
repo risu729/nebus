@@ -1,0 +1,343 @@
+# Bootstrap (phase 1)
+
+Status: pending. None of the steps below has been done; the [record](#record) says
+which have.
+
+Phase 1 of [issue 11](https://github.com/risu729/nebus/issues/11) prepares the
+accounts, guards and credentials that Terraform, Omni and Flux need, before anything
+runs. It happens once, by hand, outside Terraform: Terraform never manages its own
+permissions ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
+
+Every step creates an account, a credential, a permission or a spending guard, so the
+owner does each one. An agent prepared this page; it may do a step in the owner's
+browser session only after the owner approved that step, and the owner completes
+passwords, passkeys and MFA. Paste secrets straight into the place that keeps them; do
+not save them in files, chats or this repository.
+
+## Order
+
+The guards come before the credentials they guard, so that the first API key upload
+already proves that the alert works.
+
+1. [Omni account and join token](#1-omni-account-and-join-token)
+2. [OCI compartment and quotas](#2-oci-compartment-and-quotas)
+3. [Budget alert](#3-budget-alert)
+4. [Credential alerts](#4-credential-alerts)
+5. [IAM user, group and policy](#5-iam-user-group-and-policy)
+6. [API key](#6-api-key)
+7. [Audit retention](#7-audit-retention)
+8. [HCP workspace](#8-hcp-workspace)
+9. [GitHub environment and Omni service account](#9-github-environment-and-omni-service-account)
+10. [age key pair](#10-age-key-pair)
+
+Steps 1 and 10 do not depend on the others. Step 8 needs the values from steps 2, 5
+and 6.
+
+## Where the results live
+
+| Result | Kept in | Read by |
+| --- | --- | --- |
+| Omni account recovery codes | Bitwarden | The owner |
+| Join token `nebus` (inside the join config) | Omni; HCP variable `omni_join_config` from phase 2 | Terraform, as instance user data |
+| OCI API private key of `nebus-terraform` | HCP variable `private_key` (sensitive) | Terraform |
+| Tenancy, user and compartment OCIDs, key fingerprint | HCP variables | Terraform |
+| Omni service account key `nebus-ci` | GitHub environment `omni` secret `OMNI_SERVICE_ACCOUNT_KEY` | The template sync workflow (phase 3) |
+| age identity (`AGE-SECRET-KEY-PQ-1…`) | Bitwarden; Secret `flux-system/sops-age` from phase 3 | Flux |
+| age recipient (`age1pq1…`) | `.sops.yaml` in this repository (phase 3) | `sops` |
+
+The age identity is not kept only in the Vaultwarden that this cluster will run: a
+rebuild needs it before Vaultwarden exists.
+
+## 1. Omni account and join token
+
+1. Sign up at [Omni sign-up](https://siderolabs.com/omni-signup) with plan **Hobby**
+   (free, up to 10 nodes and 2 users; owner decision 2026-12-09 13:27 UTC (22:27
+   JST)). The form asks for a name, an email address, a hosting region (US or EU)
+   and an Omni subdomain. There is no region in Asia; the region only carries
+   management traffic (SideroLink, `omnictl`), not the applications'.
+
+2. Protect the login with a passkey or MFA and keep the recovery codes in Bitwarden.
+
+3. Check and write in the [record](#record): whether a service account counts against
+   the two users, and whether Hobby offers etcd backups
+   (`features.backupConfiguration` in the cluster template).
+
+4. Download `omnictl` and `omniconfig` from the Omni home page, and run
+   `omnictl get machines` once to log in.
+
+5. Create a join token for these nodes only:
+
+   ```sh
+   omnictl jointoken create nebus --ttl 720h > /dev/null
+   ```
+
+   The token's ID is the secret itself, and `create` prints it, hence the redirect.
+   A token of its own can be revoked after the nodes joined (phase 3) without touching
+   the account's default token. The 30-day TTL (`--ttl` has no default expiry in
+   `omnictl` v1.14.2) ends a forgotten token; if phase 2 starts later, renew it with
+   `omnictl jointoken renew <id> --ttl 720h`, taking the ID from
+   `omnictl jointoken list`.
+
+The join config (`omnictl jointoken machine-config --token-name nebus`) contains the
+token. It goes into the HCP variable `omni_join_config` only before the PR that adds
+the instances, by piping or pasting it straight into HCP.
+
+## 2. OCI compartment and quotas
+
+In the OCI Console, home region `ap-osaka-1`:
+
+1. **Identity & Security > Compartments > Create compartment**: name `nebus`, parent
+   the root compartment. Copy its OCID for step 8.
+
+2. **Governance & Administration > Quota policies > Create quota policy** in the root
+   compartment, name `nebus-compute`, with these statements in this order:
+
+   ```text
+   zero compute-core quotas in compartment nebus
+   set compute-core quota standard-a1-core-count to 4 in compartment nebus
+   set compute-memory quota standard-a1-memory-count to 24 in compartment nebus
+   ```
+
+   Within one quota policy a later statement overrides an earlier one, so every
+   compute shape gets zero cores except A1, which gets 4 OCPU and 24 GB: the free
+   allowance of this tenancy. The later E2.1.Micro exit VM adds its own `set` line
+   (quota `standard-e2-micro-core-count`).
+
+3. Check **Governance & Administration > Limits, Quotas and Usage** for compartment
+   `nebus`: `standard-a1-core-count` shows quota 4, and another core count, such as
+   `standard-e4-core-count`, shows 0.
+
+## 3. Budget alert
+
+**Billing & Cost Management > Budgets > Create budget**:
+
+- Scope **Compartment**, target the root compartment, so spending anywhere in the
+  tenancy counts. A compartment can have only one budget; if the root already has
+  one, add the alert rules to it.
+- Schedule **Monthly**, amount 100 in the tenancy's currency.
+- Alert rule 1: **Actual Spend**, **Percentage of Budget** 1, so any real spending
+  sends a mail. The design expects none.
+- Alert rule 2: **Forecast Spend**, **Percentage of Budget** 100.
+- Recipients: the owner's OCI alert address.
+
+Custom image storage may be billed; this alert is how that would show.
+
+## 4. Credential alerts
+
+Create these in the home region, in the root compartment, before step 6:
+
+1. **Developer Services > Notifications > Topics > Create topic** `nebus-alerts`,
+   then a subscription with protocol **Email** to the owner's OCI alert address.
+   Confirm the subscription from the mail OCI sends.
+2. **Observability & Management > Events Service > Rules > Create rule**
+   `nebus-credential-added`:
+   - condition **Event Type**, service **Identity**, event types **Upload API Key**,
+     **Create Customer Secret Key** and **Create Auth Token**
+     (`com.oraclecloud.identityControlPlane.UploadApiKey`, `CreateCustomerSecretKey`,
+     `CreateAuthToken`);
+   - action **Notifications**, topic `nebus-alerts`.
+
+The rule covers every user of the tenancy, not only `nebus-terraform`: such events are
+rare, and a key added to any user deserves a look. Step 6 tests it.
+
+## 5. IAM user, group and policy
+
+**Identity & Security > Domains > Default**:
+
+1. Create group `nebus-terraform`.
+2. Create user `nebus-terraform` with an address of the owner that can receive the
+   activation mail, and add it to the group. It is not an administrator and gets no
+   other group.
+3. **Edit user capabilities**: keep only **API keys**. Clear **Local password**,
+   **Auth token**, **SMTP credentials**, **Customer secret keys**, **OAuth 2.0 client
+   credentials** and **Database passwords**.
+4. Copy the user's OCID for step 8.
+
+**Identity & Security > Policies > Create policy** `nebus-terraform` in the root
+compartment, with the statements of
+[issue 11](https://github.com/risu729/nebus/issues/11):
+
+```text
+Allow group nebus-terraform to manage virtual-network-family in compartment nebus
+Allow group nebus-terraform to manage instance-family in compartment nebus
+Allow group nebus-terraform to use volume-family in compartment nebus
+Allow group nebus-terraform to manage buckets in compartment nebus where target.bucket.name='nebus-images'
+Allow group nebus-terraform to read objects in compartment nebus where target.bucket.name='nebus-images'
+```
+
+Nothing is granted at tenancy level. Phase 2 confirms the exact set: whether listing
+availability domains needs a grant, and whether `use volume-family` covers deleting a
+boot volume with its instance (otherwise `manage boot-volumes`). Changes to this
+policy are made here and recorded in this page.
+
+## 6. API key
+
+On the owner's device:
+
+```sh
+umask 077
+mkdir -p ~/.oci
+openssl genrsa -out ~/.oci/nebus-terraform.pem 2048
+openssl rsa -pubout -in ~/.oci/nebus-terraform.pem -out ~/.oci/nebus-terraform_public.pem
+openssl rsa -pubout -outform DER -in ~/.oci/nebus-terraform.pem | openssl md5 -c
+```
+
+The last command prints the fingerprint. The key has no passphrase: HCP would keep the
+passphrase next to the key, so it would protect nothing.
+
+1. On user `nebus-terraform`, **API keys > Add API key > Paste a public key**, and paste
+   `nebus-terraform_public.pem`. The fingerprint OCI shows must match.
+2. The `nebus-alerts` mail for **Upload API Key** must arrive. If it does not, fix
+   step 4 before going on.
+3. After step 8 stored the private key in HCP, delete the local copy
+   (`shred -u ~/.oci/nebus-terraform.pem`). A lost key is replaced, not recovered.
+4. Write the rotation date in the [record](#record): six months after the upload is
+   proposed. A user holds at most three API keys, so a rotation adds the new key,
+   updates HCP and then deletes the old key.
+
+## 7. Audit retention
+
+Open **Tenancy details** and read **Audit retention period**. OCI's documentation
+disagrees with itself: its summary says the period defaults to 90 days and can be
+raised to 365, and its body says logs are kept 365 days and the period cannot be
+changed. If the Console offers to edit it and it is below 365 days, set 365. Record
+the value.
+
+## 8. HCP workspace
+
+Organization `risu729`, existing workspace `nebus`. It held zero managed resources at
+risu729/infra's last check; confirm that first.
+
+1. Under **Variables**, list the variables of the old configuration
+   (`oci_private_key_path`, `cloudflare_api_token`, `bastion_cloudflare_token`) and
+   delete them. Revoke any Cloudflare API token they held that is still live
+   (**My Profile > API Tokens** or the account's API tokens in the Cloudflare
+   dashboard).
+
+2. If HCP's GitHub App installation does not include risu729/nebus yet, add the
+   repository to it.
+
+3. Settings, the same as risu729/infra's workspaces except where noted:
+
+   | Setting | Value |
+   | --- | --- |
+   | Version control | risu729/nebus, branch `main` |
+   | Terraform working directory | `oci` |
+   | Automatic run triggering | Only for changes under `oci/` (pattern `/oci/**/*`) |
+   | Pull requests | Speculative plans on |
+   | Execution mode | Remote |
+   | Terraform version | `1.17.3`, the version in [`mise.toml`](../mise.toml) |
+   | Apply | Auto-apply API, UI and VCS runs on (owner decision 2026-12-09 13:27 UTC (22:27 JST)); auto-apply run triggers off |
+   | Remote state sharing | None |
+
+4. Terraform variables (category **Terraform variable**, HCL off):
+
+   | Variable | Value | Sensitive |
+   | --- | --- | --- |
+   | `tenancy_ocid` | Tenancy OCID | No |
+   | `user_ocid` | OCID of `nebus-terraform` | No |
+   | `fingerprint` | Fingerprint of the API key | No |
+   | `private_key` | Contents of `nebus-terraform.pem` | Yes |
+   | `compartment_ocid` | OCID of compartment `nebus` | No |
+   | `omni_join_config` | Output of `omnictl jointoken machine-config --token-name nebus`; added before the instances PR | Yes |
+
+With automatic apply, a merge to `main` that touches `oci/` changes OCI. An agent
+merges such a PR only when the owner approved its scope and its speculative plan shows
+exactly that change.
+
+## 9. GitHub environment and Omni service account
+
+The template sync workflow of phase 3 uses these. They can wait until that workflow's
+PR, but the key's one-year lifetime starts when it is created.
+
+1. **Settings > Environments > New environment** `omni` in risu729/nebus:
+   - **Required reviewers**: the owner;
+   - **Deployment branches and tags**: selected branches, `main` only;
+   - **Allow administrators to bypass configured protection rules**: off.
+
+2. Create the service account with role `Operator` and the default one-year key, and
+   pipe the key into the environment without printing it:
+
+   ```sh
+   omnictl serviceaccount create nebus-ci --use-user-role=false --role=Operator \
+     | sed -n 's/^OMNI_SERVICE_ACCOUNT_KEY=//p' \
+     | gh secret set OMNI_SERVICE_ACCOUNT_KEY --env omni --repo risu729/nebus
+   gh variable set OMNI_ENDPOINT --env omni --repo risu729/nebus --body "<Omni URL>"
+   ```
+
+   `omnictl` prints `OMNI_ENDPOINT` and `OMNI_SERVICE_ACCOUNT_KEY` on standard output
+   and its notes on standard error; the key is shown only once. If the pipe fails,
+   run `omnictl serviceaccount destroy nebus-ci` and start again.
+
+3. Write the key's renewal date in the [record](#record). Before then, renew it the
+   same way, which adds a new key and keeps the old one valid until it expires:
+
+   ```sh
+   omnictl serviceaccount renew nebus-ci \
+     | sed -n 's/^OMNI_SERVICE_ACCOUNT_KEY=//p' \
+     | gh secret set OMNI_SERVICE_ACCOUNT_KEY --env omni --repo risu729/nebus
+   ```
+
+   After a sync ran with the new key, revoke the old one with
+   `omnictl serviceaccount revoke-key nebus-ci <public-key-id>` (the IDs are in
+   `omnictl serviceaccount list`).
+
+`Operator` reaches Omni, Talos and Kubernetes as `system:masters`, which the sync
+needs. The `Reader` service account for the audit check is
+created later, if Hobby's user limit allows it (section 7 of
+[issue 11](https://github.com/risu729/nebus/issues/11)).
+
+## 10. age key pair
+
+With age 1.4.0 or later:
+
+```sh
+age-keygen -o nebus.agekey
+```
+
+Since 1.4.0 `age-keygen` makes a post-quantum hybrid key (ML-KEM-768 with X25519) by
+default: the identity starts with `AGE-SECRET-KEY-PQ-1` and the recipient, printed as
+`Public key:`, with `age1pq1` (owner decision 2026-12-09 15:41 UTC (2026-12-10 00:41
+JST)). Store the whole file in Bitwarden, give the recipient to an agent for
+`.sops.yaml`, and delete the local file. Phase 3 creates Secret `flux-system/sops-age`
+from the Bitwarden copy.
+
+## Record
+
+Times are UTC with Japan time in parentheses.
+
+| Step | Done | Notes |
+| --- | --- | --- |
+| 1 Omni account and join token | Not yet | Service accounts count against users: unknown. etcd backups on Hobby: unknown |
+| 2 Compartment and quotas | Not yet | |
+| 3 Budget alert | Not yet | |
+| 4 Credential alerts | Not yet | |
+| 5 IAM user, group and policy | Not yet | |
+| 6 API key | Not yet | Rotation date: not set |
+| 7 Audit retention | Not yet | Value: unknown |
+| 8 HCP workspace | Not yet | |
+| 9 GitHub environment and Omni service account | Not yet | Renewal date: not set |
+| 10 age key pair | Not yet | |
+
+## Sources
+
+Read on 2026-12-09:
+
+- Omni: [sign-up](https://siderolabs.com/omni-signup),
+  [pricing](https://www.siderolabs.com/pricing),
+  [service accounts](https://docs.siderolabs.com/omni/omni-cluster-setup/create-an-omni-service-account),
+  [joining machines](https://docs.siderolabs.com/omni/omni-cluster-setup/registering-machines/join-machines-to-omni),
+  and the `omnictl` source at
+  [v1.14.2](https://github.com/siderolabs/omni/tree/v1.14.2/client/pkg/omnictl)
+  (`jointoken.go`, `serviceaccount.go`).
+- OCI:
+  [quota syntax](https://docs.oracle.com/en-us/iaas/Content/Quotas/Concepts/quota_policy_syntax.htm),
+  [sample quotas](https://docs.oracle.com/en-us/iaas/Content/Quotas/Concepts/sample_quotas.htm),
+  [compute quotas](https://docs.oracle.com/iaas/Content/Quotas/Concepts/resourcequotas_topic-Compute_Quotas.htm),
+  [budgets](https://docs.oracle.com/en-us/iaas/Content/Billing/Tasks/create-budget.htm),
+  [event types](https://docs.oracle.com/en-us/iaas/Content/Events/Reference/eventsproducers.htm),
+  [user capabilities](https://docs.oracle.com/en-us/iaas/Content/Identity/users/edit-users-capabilities.htm),
+  [API signing keys](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/apisigningkey.htm),
+  [Audit retention](https://docs.oracle.com/en-us/iaas/Content/Audit/Tasks/settingretentionperiod.htm).
+- age: [v1.4.0 release](https://github.com/FiloSottile/age/releases/tag/v1.4.0) and
+  `cmd/age-keygen/keygen.go` at that tag.
