@@ -28,7 +28,7 @@ variable "fingerprint" {
 }
 
 # Not nullable: without a key the provider falls back to TF_VAR_private_key,
-# OCI_private_key or ~/.oci/config.
+# OCI_PRIVATE_KEY or ~/.oci/config.
 variable "private_key" {
   description = "PEM private key of the API signing key of nebus-terraform; a sensitive HCP variable."
   type        = string

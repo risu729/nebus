@@ -54,13 +54,17 @@ anywhere and some ICMP; the empty `oci_core_default_security_list` removes those
 rules, and the NSG holds the rules that remain. There is no NAT gateway: each node's
 ephemeral public IPv4 address is used for its outbound traffic only.
 
-IPv6 and DNS labels are left out. IPv6 is decided with the later exit VM (issue 11,
-section 8); a VCN can get it without being recreated. A DNS label can be set only when
-a VCN or subnet is created, and nothing in the design resolves nodes by VCN hostname:
-Talos uses OCI's resolver at `169.254.169.254` for outside names.
+IPv6 and DNS labels are left out. IPv6 is decided with the later exit VM (section 8 of
+[issue 11](https://github.com/risu729/nebus/issues/11)); a VCN can get it without being
+recreated. A DNS label can be set only when a VCN or subnet is created, and nothing in
+the design resolves nodes by VCN hostname: Talos uses OCI's resolver at
+`169.254.169.254` for outside names.
 
-Destroying the default route table or security list resource only removes it from the
-state; OCI deletes them with the VCN.
+OCI deletes the default route table and security list only with the VCN. Removing
+`oci_core_default_route_table.nebus` or `oci_core_default_security_list.nebus` from the
+configuration does not delete them: the provider empties them instead. For the route
+table that removes the default route, and the nodes lose their way to Omni and
+Cloudflare.
 
 ## Image bucket
 

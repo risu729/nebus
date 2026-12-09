@@ -69,9 +69,13 @@ mise exec -- terraform -chdir=oci providers lock -platform=linux_amd64
 ```
 
 The first lock file of `oci/` was written without registry access and holds only the
-registry's `zh:` checksum of the `linux_amd64` package, which `terraform init` verifies
-on download. Until the commands above add the `h1:` checksum, `-lockfile=readonly`
-runs warn that the lock file was not updated.
+registry's `zh:` checksum of the `linux_amd64` package. Until the commands above add the
+`h1:` checksum:
+
+- on `linux_amd64` (CI, HCP, WSL), `terraform init` checks the downloaded package
+  against that checksum, downloads it again on every run, and `-lockfile=readonly`
+  warns that the lock file was not updated;
+- on any other platform `terraform init` fails, because no checksum matches.
 
 Checks need no cloud credentials. pinact and zizmor's online audits read upstream
 action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
