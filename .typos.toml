@@ -1,0 +1,3 @@
+[default]
+# age recipients and identities are Bech32 strings, not words.
+extend-ignore-re = ["age1(pq1)?[02-9ac-hj-np-z]+"]
