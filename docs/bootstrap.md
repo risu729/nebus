@@ -68,13 +68,15 @@ rebuild needs it before Vaultwarden exists.
 5. Create a join token for these nodes only:
 
    ```sh
-   omnictl jointoken create nebus --ttl 720h
+   omnictl jointoken create nebus --ttl 720h > /dev/null
    ```
 
+   The token's ID is the secret itself, and `create` prints it, hence the redirect.
    A token of its own can be revoked after the nodes joined (phase 3) without touching
    the account's default token. The 30-day TTL (`--ttl` has no default expiry in
-   `omnictl` v1.14.2) ends a forgotten token; if phase 2 starts later, run
-   `omnictl jointoken renew <id> --ttl 720h`.
+   `omnictl` v1.14.2) ends a forgotten token; if phase 2 starts later, renew it with
+   `omnictl jointoken renew <id> --ttl 720h`, taking the ID from
+   `omnictl jointoken list`.
 
 The join config (`omnictl jointoken machine-config --token-name nebus`) contains the
 token. It goes into the HCP variable `omni_join_config` only before the PR that adds
@@ -267,12 +269,23 @@ PR, but the key's one-year lifetime starts when it is created.
    and its notes on standard error; the key is shown only once. If the pipe fails,
    run `omnictl serviceaccount destroy nebus-ci` and start again.
 
-3. Write the key's renewal date in the [record](#record) and renew it before then with
-   `omnictl serviceaccount renew nebus-ci`.
+3. Write the key's renewal date in the [record](#record). Before then, renew it the
+   same way, which adds a new key and keeps the old one valid until it expires:
+
+   ```sh
+   omnictl serviceaccount renew nebus-ci \
+     | sed -n 's/^OMNI_SERVICE_ACCOUNT_KEY=//p' \
+     | gh secret set OMNI_SERVICE_ACCOUNT_KEY --env omni --repo risu729/nebus
+   ```
+
+   After a sync ran with the new key, revoke the old one with
+   `omnictl serviceaccount revoke-key nebus-ci <public-key-id>` (the IDs are in
+   `omnictl serviceaccount list`).
 
 `Operator` reaches Omni, Talos and Kubernetes as `system:masters`, which the sync
-needs. The `Reader` service account for the audit check (issue 11, section 7) is
-created later, if Hobby's user limit allows it.
+needs. The `Reader` service account for the audit check is
+created later, if Hobby's user limit allows it (section 7 of
+[issue 11](https://github.com/risu729/nebus/issues/11)).
 
 ## 10. age key pair
 
