@@ -149,11 +149,18 @@ version in [`images.tf`](../oci/images.tf). Running nodes ignore the change.
 
 The nodes start smaller than the design's 2/1/1 OCPU and 8 GB each
 ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)): ap-osaka-1 answered every launch at
-that size with `Out of host capacity` for three hours on 2026-12-10, and the owner
-asked at 14:47 UTC (23:47 JST) to ask for less and grow step by step. Once all three
-run, a PR raises `shape_config` to the target. The provider sends that as
-`UpdateInstance`, which reboots the instance in place; the resize itself can also meet
-`Out of host capacity`, and is then retried the same way.
+that size with `Out of host capacity` from 11:55 UTC (20:55 JST) on 2026-12-10, about 85
+[manually dispatched runs](https://github.com/risu729/nebus/actions/workflows/oci.yml?query=event%3Aworkflow_dispatch),
+and the owner asked at 14:47 UTC (23:47 JST) to ask for less and grow step by step. Once
+all three run, a PR raises `shape_config` to the target. The provider sends that as
+`UpdateInstance`, which resizes and reboots the instance in place
+([OCI: changing the shape](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/resizinginstances.htm)).
+Whether a resize can also fail for host capacity is not documented; check
+`CreateComputeCapacityReport` first.
+
+Until `nebus-1` has 2 OCPU, no node meets Talos's control-plane minimum of 2 cores
+([system requirements](https://docs.siderolabs.com/talos/v1.14/getting-started/system-requirements));
+an A1 OCPU is one core. Phase 3 makes a node a control plane only after that resize.
 
 All are `VM.Standard.A1.Flex` in the region's single availability domain, with a 50 GB
 boot volume (the OCI minimum), a VNIC in subnet `nodes` with NSG `nodes` and an

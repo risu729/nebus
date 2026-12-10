@@ -1,6 +1,6 @@
 # Three A1 nodes, one per fault domain of ap-osaka-1's single availability domain.
 # They start at 1 OCPU and 6 GB each, because ap-osaka-1 had no A1 host capacity for
-# 2/1/1 OCPU and 8 GB (owner, 2026-12-10 14:47 UTC). Once all three run, they are
+# 2/1/1 OCPU and 8 GB (owner, 2026-12-10 14:47 UTC (23:47 JST)). Once all three run, they are
 # resized in place to 2/1/1 OCPU and 8 GB (ADR 0001): a shape_config change reboots an
 # instance and does not replace it. Each boots Talos with the Omni join config as user
 # data and connects out to Omni; nothing listens on the internet.
