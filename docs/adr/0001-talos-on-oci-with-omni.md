@@ -168,11 +168,13 @@ them land.
   yet tested).
 - Omni's join token and service account key become credentials to protect.
 - With automatic apply, a merge to `main` changes OCI, so infrastructure and cluster
-  updates wait for review. Issue 11 also proposes ignoring instance user data and the
-  boot image after creation, so that running nodes are not replaced.
+  updates wait for review. The instances ignore changes to their user data and boot
+  image after creation, so that running nodes are not replaced
+  ([infrastructure](../infrastructure.md#nodes)).
 - The Talos boot image needs no extensions.
 
 ## Verification
 
-None yet: no infrastructure exists. Evidence is recorded in `docs/` as each phase of
-[issue 11](https://github.com/risu729/nebus/issues/11) is applied.
+Evidence is recorded in `docs/` as each phase of
+[issue 11](https://github.com/risu729/nebus/issues/11) is applied: the network and the
+image bucket in [infrastructure](../infrastructure.md#verification) (2026-12-10).
