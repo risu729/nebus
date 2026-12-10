@@ -49,14 +49,16 @@
           touch $out
         '';
 
-        # tamia decrypts secrets.yaml with its host key alone: a plaintext value or a
+        # tamia decrypts secrets.yaml with its own age key alone: a plaintext value or a
         # recipient missing after a `.sops.yaml` edit would cut it off at the next switch.
+        # The file is public, so every recipient must be post-quantum (docs/tamia.md).
         secrets = pkgs.runCommand "secrets-check" { nativeBuildInputs = [ pkgs.yq-go ]; } ''
           set -euo pipefail
           file=${./secrets.yaml}
           yq -e '[del(.sops) | .. | select(kind == "scalar")] | all_c(tag == "!!str" and test("^ENC\\["))' "$file"
           want=$(yq '.creation_rules[] | select(.path_regex == "^hosts/tamia/secrets\\.yaml$") | .age' \
             ${../../.sops.yaml} | tr -d ' \n' | tr , '\n' | sort)
+          yq -e '.sops.age | all_c(.recipient | test("^age1pq1"))' "$file"
           have=$(yq '.sops.age[].recipient' "$file" | sort)
           test -n "$want"
           test "$want" = "$have"

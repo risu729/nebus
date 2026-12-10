@@ -100,8 +100,14 @@ network={
 }
 ```
 
-tamia's recipient is derived from its SSH host key, which is made before the install
-and given to it with `--extra-files`, so tamia can decrypt on its first boot.
+tamia decrypts with its own post-quantum age identity (`age-keygen -pq`, recipient
+`age1pq1…`) at `/var/lib/sops-nix/key.txt`, made before the install and given to it with
+`--extra-files`, so it can decrypt on its first boot. Every recipient in `.sops.yaml`
+must be `age1pq1…`: the file is public, and a classical recipient (such as one derived
+from an SSH host key with `ssh-to-age`) would let a future quantum computer decrypt it
+(owner, 2026-12-10 14:01 UTC (23:01 JST)). The SSH host keys are not used for secrets;
+NixOS makes them at the first boot. OpenSSH 10.6 has no post-quantum host key type, but
+its default key exchange, `mlkem768x25519-sha256`, is post-quantum hybrid.
 
 ## Install
 
@@ -114,28 +120,27 @@ the erase until NixOS starts `cloudflared`.
 On a Linux machine with Nix (on the thinkpad, Nix in WSL; not yet verified), in a
 checkout of this repository. `work/` is ignored by Git.
 
-1. Make tamia's host key and keep it, because a reinstall must reuse it:
+1. Make tamia's age identity and keep it, because a reinstall must reuse it:
 
    ```sh
-   mkdir -p work/tamia/etc/ssh
-   ssh-keygen -t ed25519 -N "" -C tamia -f work/tamia/etc/ssh/ssh_host_ed25519_key
+   mkdir -p work/tamia/var/lib/sops-nix
+   nix shell nixpkgs#age -c age-keygen -pq -o work/tamia/var/lib/sops-nix/key.txt
    ```
 
-   Save both files in Bitwarden.
+   Save the whole file in a Bitwarden secure note, as the owner's `nebus age key
+   (SOPS)` is.
 
-2. Put the owner's age identity from Bitwarden in a file outside the repository and
-   point `SOPS_AGE_KEY_FILE` at it; both sops commands below need it.
+2. Add its recipient (`age-keygen -y` of the file) to `.sops.yaml` after the owner's,
+   separated by a comma.
 
-3. Add tamia's age recipient
-   (`nix shell nixpkgs#ssh-to-age -c ssh-to-age < work/tamia/etc/ssh/ssh_host_ed25519_key.pub`)
-   to `.sops.yaml` after the owner's, separated by a comma, then re-encrypt:
-   `nix shell nixpkgs#sops -c sops updatekeys hosts/tamia/secrets.yaml`.
+3. Encrypt the three values to the recipients of `.sops.yaml`, the owner typing them:
+   either `sops edit hosts/tamia/secrets.yaml` after `sops updatekeys` (both need the
+   owner's identity from Bitwarden in `SOPS_AGE_KEY_FILE`), or `sops encrypt
+   --filename-override hosts/tamia/secrets.yaml` of a plaintext kept in `/dev/shm` and
+   shredded afterwards. The flake's `secrets` check (CI) fails if a value is not
+   encrypted or the file's recipients differ from `.sops.yaml`.
 
-4. Run `nix shell nixpkgs#sops -c sops edit hosts/tamia/secrets.yaml` and enter the
-   three values. The owner types them. The flake's `secrets` check (CI) fails if a value
-   is not encrypted or the file's recipients differ from `.sops.yaml`.
-
-5. Open a PR with `.sops.yaml` and `secrets.yaml`, and merge it once CI passes.
+4. Open a PR with `.sops.yaml` and `secrets.yaml`, and merge it once CI passes.
 
 ### On the day
 
@@ -156,8 +161,9 @@ checkout of this repository. `work/` is ignored by Git.
      --target-host root@<wired address>
    ```
 
-   nixos-anywhere kexecs into its installer (wired network only), partitions with
-   `disko.nix`, installs and reboots.
+   `--extra-files` copies everything under `work/tamia` to `/`, so it must hold only
+   `var/lib/sops-nix/key.txt` (mode 600). nixos-anywhere kexecs into its installer
+   (wired network only), partitions with `disko.nix`, installs and reboots.
 
 4. With the cable still in, on the console (port 22 is closed on the LAN), check
    `networkctl` (the Wi-Fi interface is `routable`), `systemctl status cloudflared`,
