@@ -1,13 +1,16 @@
-# Three A1 nodes, 2/1/1 OCPU and 8 GB each (ADR 0001), one per fault domain of
-# ap-osaka-1's single availability domain. Each boots Talos with the Omni join config
-# as user data and connects out to Omni; nothing listens on the internet.
+# Three A1 nodes, one per fault domain of ap-osaka-1's single availability domain.
+# They start at 1 OCPU and 6 GB each, because ap-osaka-1 had no A1 host capacity for
+# 2/1/1 OCPU and 8 GB (owner, 2026-12-10 14:47 UTC (23:47 JST)). Once all three run, they are
+# resized in place to 2/1/1 OCPU and 8 GB (ADR 0001): a shape_config change reboots an
+# instance and does not replace it. Each boots Talos with the Omni join config as user
+# data and connects out to Omni; nothing listens on the internet.
 data "oci_identity_availability_domains" "this" {
   compartment_id = var.tenancy_ocid
 }
 
 locals {
   nodes = {
-    nebus-1 = { ocpus = 2, fault_domain = "FAULT-DOMAIN-1" }
+    nebus-1 = { ocpus = 1, fault_domain = "FAULT-DOMAIN-1" }
     nebus-2 = { ocpus = 1, fault_domain = "FAULT-DOMAIN-2" }
     nebus-3 = { ocpus = 1, fault_domain = "FAULT-DOMAIN-3" }
   }
@@ -24,7 +27,7 @@ resource "oci_core_instance" "nodes" {
 
   shape_config {
     ocpus         = each.value.ocpus
-    memory_in_gbs = 8
+    memory_in_gbs = 6
   }
 
   # 50 GB, the smallest boot volume OCI allows (issue 11). OCI's API reference does not
