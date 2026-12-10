@@ -5,7 +5,7 @@ min_version = "2026.10.19"
 [tools]
 aube = "v2.11.3"
 node = "26.14.0"
-terraform = "1.17.3"
+opentofu = "1.13.11"
 tflint = "0.66.0"
 hk = "2.16.0"
 oxfmt = "0.75.0"

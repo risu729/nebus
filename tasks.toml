@@ -12,6 +12,6 @@ run = "hk fix --all --no-fail-fast"
 description = "Install the shared pre-commit checks."
 run = "hk install --mise"
 
-["terraform:init:oci"]
-description = "Install locked providers without connecting to HCP Terraform."
-run = "terraform -chdir=oci init -backend=false -input=false -lockfile=readonly"
+["tofu:init:oci"]
+description = "Install locked providers without connecting to the state backend."
+run = "tofu -chdir=oci init -backend=false -input=false -lockfile=readonly"

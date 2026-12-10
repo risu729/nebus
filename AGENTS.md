@@ -41,7 +41,7 @@ repository has no other agent instruction file.
 
 - A request to prepare or review a change does not authorize applying it. Obtain the
   owner's approval before new spending, deletion or replacement, and any credential or
-  permission expansion, in OCI, Omni, Cloudflare, HCP Terraform or GitHub.
+  permission expansion, in OCI, Omni, Cloudflare or GitHub.
 - Never commit credentials, Terraform state, saved plans, real variable files,
   `talosconfig`, `kubeconfig`, `omniconfig` or unencrypted secrets. Do not print secret
   values. The owner completes passwords, passkeys and MFA.

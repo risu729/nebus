@@ -1,0 +1,110 @@
+name: OCI
+
+# Plans oci/ on PRs and applies it after a merge to main. State is in R2 bucket
+# nebus-tfstate, encrypted by OpenTofu. Logs show only the planned resource addresses
+# and actions, never attribute values: this repository and its logs are public.
+# See docs/infrastructure.md.
+
+"on":
+  pull_request:
+    paths:
+      - oci/**
+      - .github/workflows/oci.yml
+      - mise.toml
+      - mise.lock
+  push:
+    branches:
+      - main
+    paths:
+      - oci/**
+      - .github/workflows/oci.yml
+      - mise.toml
+      - mise.lock
+  workflow_dispatch: {}
+
+# One run per PR, newest wins; applies on main queue and never cancel each other.
+concurrency:
+  group: oci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  plan:
+    name: Plan
+    # Fork PRs get no secrets and are turned off for this repository anyway.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    environment: oci-plan
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.4
+          install_args: --locked
+      - name: Plan with read-only credentials
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          TF_VAR_state_passphrase: ${{ secrets.STATE_PASSPHRASE }}
+          TF_VAR_private_key: ${{ secrets.OCI_PRIVATE_KEY }}
+          TF_VAR_tenancy_ocid: ${{ vars.OCI_TENANCY_OCID }}
+          TF_VAR_user_ocid: ${{ vars.OCI_USER_OCID }}
+          TF_VAR_fingerprint: ${{ vars.OCI_FINGERPRINT }}
+          TF_VAR_compartment_ocid: ${{ vars.OCI_COMPARTMENT_OCID }}
+        # The read-only R2 token cannot write the lock object, hence -lock=false.
+        run: |
+          tofu -chdir=oci init -lockfile=readonly > /dev/null
+          tofu -chdir=oci plan -lock=false -out=tfplan > /dev/null
+          tofu -chdir=oci show -json tfplan | .github/scripts/plan-summary.sh >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    name: Apply
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    environment: oci-apply
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.4
+          install_args: --locked
+      - name: Plan and apply
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          TF_VAR_state_passphrase: ${{ secrets.STATE_PASSPHRASE }}
+          TF_VAR_private_key: ${{ secrets.OCI_PRIVATE_KEY }}
+          TF_VAR_tenancy_ocid: ${{ vars.OCI_TENANCY_OCID }}
+          TF_VAR_user_ocid: ${{ vars.OCI_USER_OCID }}
+          TF_VAR_fingerprint: ${{ vars.OCI_FINGERPRINT }}
+          TF_VAR_compartment_ocid: ${{ vars.OCI_COMPARTMENT_OCID }}
+        # Standard output carries attribute values, so only errors (standard error) and
+        # the summary reach the log.
+        run: |
+          tofu -chdir=oci init -lockfile=readonly > /dev/null
+          tofu -chdir=oci plan -out=tfplan > /dev/null
+          tofu -chdir=oci show -json tfplan | .github/scripts/plan-summary.sh >> "$GITHUB_STEP_SUMMARY"
+          tofu -chdir=oci apply tfplan > /dev/null

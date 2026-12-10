@@ -19,13 +19,13 @@ steps = (
     "betterleaks"
   })
 ) {
-  // The shared catalog has no Terraform group; use hk's builtins from the preset's release.
-  ["terraform-format"] = helpers.builtins().terraform
-  ["terraform-validate"] = (helpers.builtins().terraform_validate) {
+  // The shared catalog has no OpenTofu group; use hk's builtins from the preset's release.
+  ["tofu-format"] = helpers.builtins().tofu
+  ["tofu-validate"] = (helpers.builtins().tofu_validate) {
     env {
       // The builtin initializes missing providers; never rewrite their lockfile.
       ["TF_CLI_ARGS_init"] = "-lockfile=readonly"
     }
   }
-  ["terraform-lint"] = helpers.builtins().tf_lint
+  ["tflint"] = helpers.builtins().tf_lint
 }

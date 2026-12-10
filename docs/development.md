@@ -41,36 +41,36 @@ mise run check
 | `hk-validate`, `pkl-format` | hk configuration |
 | `betterleaks` | Secrets |
 
-The shared catalog has no Terraform group, so `hk.pkl` adds hk's own builtins from the
-preset's hk release, as risu729/infra does: `terraform fmt`, `terraform validate` and
-TFLint's bundled `terraform` plugin with its `recommended` preset. They select `*.tf`
-files, so they run in every Terraform root: today only [`oci/`](../oci/). The validate
-step sets `TF_CLI_ARGS_init=-lockfile=readonly`, so it never rewrites a root's
+The shared catalog has no OpenTofu group, so `hk.pkl` adds hk's own builtins from the
+preset's hk release: `tofu fmt`, `tofu validate` and TFLint's bundled `terraform`
+plugin with its `recommended` preset. They select `*.tf` files, so they run in every
+root: today only [`oci/`](../oci/). The validate step sets
+`TF_CLI_ARGS_init=-lockfile=readonly`, so it never rewrites a root's
 `.terraform.lock.hcl`. `.tflint.hcl` sets nothing; `TFLINT_CONFIG_FILE` points at it so
-TFLint does not read a personal `~/.tflint.hcl`. `mise run terraform:init:oci` installs
-the locked providers without connecting to HCP Terraform, as risu729/infra's tasks do.
+TFLint does not read a personal `~/.tflint.hcl`. `mise run tofu:init:oci` installs the
+locked providers without connecting to the state backend.
 
 Checks need no cloud credentials. pinact and zizmor's online audits read upstream
 action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
 
-## Terraform
+## OpenTofu
 
-Each root commits its own `.terraform.lock.hcl`. The Terraform version is pinned as in
-risu729/infra: exactly in `mise.toml`, as a patch range (`~> 1.17.3`) in each root's
-`required_version`, and exactly in the HCP workspace, which the owner sets in the HCP
-UI ([bootstrap](bootstrap.md#8-hcp-workspace)). An exact `required_version` would fail
-every HCP plan after a Terraform release until the workspace is changed.
+The roots run on OpenTofu, not Terraform (owner decision 2026-12-10 10:02 UTC (19:02
+JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Each root commits its own
+`.terraform.lock.hcl`, with providers from `registry.opentofu.org`. The OpenTofu
+version is pinned exactly in `mise.toml`, which CI and the workflows install, and as a
+patch range (`~> 1.13.11`) in each root's `required_version`.
 
 When changing a provider version, regenerate the root's lock file on a machine that
-reaches the Terraform registry:
+reaches the OpenTofu registry:
 
 ```sh
-mise exec -- terraform -chdir=oci init -backend=false -input=false -upgrade
-mise exec -- terraform -chdir=oci providers lock -platform=linux_amd64
+mise exec -- tofu -chdir=oci init -backend=false -input=false -upgrade
+mise exec -- tofu -chdir=oci providers lock -platform=linux_amd64
 ```
 
-The lock file holds the `h1:` checksum for `linux_amd64` (CI, HCP and WSL) and the
-registry's `zh:` checksums of every platform's package. Another platform needs its own
+The lock file holds the `h1:` checksum for `linux_amd64` (CI, the workflows and WSL)
+and the `zh:` checksums of every platform's package. Another platform needs its own
 `-platform=` run before `-lockfile=readonly` accepts it.
 
 ## Updating dependencies
@@ -89,7 +89,7 @@ The repository adds two rules, as risu729/infra does:
 - Each root's `required_version` keeps its range (`rangeStrategy: "replace"`); without
   it the preset's `:pinVersions` would pin it to the exact version that mise already
   pins.
-- Nothing under `oci/` automerges, because HCP applies a merge to OCI automatically
+- Nothing under `oci/` automerges, because the OCI workflow applies a merge automatically
   (owner decisions of 2026-12-09 13:27 and 13:53 UTC (22:27 and 22:53 JST),
   [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Review the PR's speculative plan
   and merge it when it shows only the update. `omni/`, `kubernetes/` and the workflow
