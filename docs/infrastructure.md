@@ -1,7 +1,8 @@
 # Infrastructure (`oci/`)
 
-Status: written, not applied. Nothing exists in OCI yet; the root applies only after
-the [bootstrap](bootstrap.md) is done and the owner approves the first plan.
+Status: the network and the image bucket are applied (see
+[verification](#verification)). The Talos image and the three nodes are configured here
+and apply with the merge that adds them.
 
 [`oci/`](../oci/) is the OpenTofu root for OCI, run by the
 [`OCI` workflow](../.github/workflows/oci.yml) in GitHub Actions. It follows section 1
@@ -37,6 +38,11 @@ of [issue 11](https://github.com/risu729/nebus/issues/11) and
   `user_ocid`, `fingerprint` and `compartment_ocid` (environment variables), and
   `private_key` and `state_passphrase` (environment secrets). `private_key` is
   ephemeral, so it never reaches the state or a saved plan.
+- `omni_join_config`, the nodes' user data, comes from secret `OMNI_JOIN_CONFIG` of
+  `oci-apply` only. PR plans pass a placeholder, so no branch can read the join token
+  (owner decision 2026-12-10 11:21 UTC (20:21 JST)); the instances ignore metadata
+  changes, so the placeholder plans the same actions. The value is in the encrypted
+  state.
 - The repository and its Actions logs are public. The jobs discard OpenTofu's standard
   output, which carries attribute values, and write only a table of the changed
   resources' addresses and actions to the job summary
@@ -52,6 +58,7 @@ export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...   # Bitwarden: nebus tfst
 export TF_VAR_state_passphrase=...                       # Bitwarden: nebus tfstate passphrase
 export TF_VAR_tenancy_ocid=... TF_VAR_user_ocid=... TF_VAR_fingerprint=... TF_VAR_compartment_ocid=...
 export TF_VAR_private_key="$(cat <key of nebus-terraform>)"
+export TF_VAR_omni_join_config="$(omnictl jointoken machine-config --token-name nebus)"
 mise exec -- tofu -chdir=oci init -lockfile=readonly
 mise exec -- tofu -chdir=oci plan -out=tfplan
 mise exec -- tofu -chdir=oci apply tfplan
@@ -66,11 +73,10 @@ a Terraform root, so a broken root or workflow cannot lock the owner out of the 
 
 Phase 2 takes two merges, because the workflow does not convert images:
 
-1. Network and the image bucket (this root today).
-2. After an agent converts Image Factory's `oracle-arm64` image to a stream-optimized
-   VMDK and the owner uploads it to bucket `nebus-images`: the image import
-   (`oci_core_image`, `oci_core_shape_management`) and the three A1 instances, with
-   the Omni join config as user data.
+1. Network and the image bucket: applied 2026-12-10.
+2. After the Talos image is in bucket `nebus-images` ([below](#talos-image)): the image
+   import (`oci_core_image`, `oci_core_shape_management`) and the three A1 instances,
+   with the Omni join config as user data.
 
 ## Network
 
@@ -111,7 +117,57 @@ Storage namespace (`data.oci_objectstorage_namespace.this`), with the provider's
 defaults: private, Standard tier, no versioning. It holds one Talos image of about
 1 GB, inside the 10 GB of Standard storage that is free for this Pay As You Go tenancy.
 
+## Talos image
+
+| | |
+| --- | --- |
+| Source | Image Factory `oracle-arm64.qcow2`, Talos `v1.14.8`, default schematic `376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba` (`customization: {}`, no extensions) |
+| qcow2 SHA-256 | `d1bbb604e2f145bbfc96d564202e225bbfa255a36ed54cc9a79f32549b3b017c` (107,118,592 bytes) |
+| Conversion | `qemu-img convert -f qcow2 -O vmdk -o subformat=streamOptimized` (qemu-img 8.2.2) |
+| Object | `nebus-images/talos-v1.14.8-oracle-arm64.vmdk`, 108,402,176 bytes, SHA-256 `b3577bd17540835344f8bb8d7e405a0153ff8355491189fa3bc98a5029bc956a` (also in its `opc-meta-sha256` metadata) |
+| Uploaded | 2026-12-10 11:18 UTC (20:18 JST) by an agent, through a write-only pre-authenticated request for that one object, created in the owner's Cloud Shell with a 30-minute expiry and deleted right after the upload |
+
+Talos's
+[Oracle guide](https://docs.siderolabs.com/talos/v1.14/platform-specific-installations/cloud-platforms/oracle)
+says the qcow2 does not boot on OCI and the VMDK does, imported with the default `BIOS`
+firmware; `UEFI_64` drops to the UEFI shell
+([siderolabs/talos#12557](https://github.com/siderolabs/talos/issues/12557) has
+reports both ways). `oci_core_image.talos` imports it with launch mode
+`PARAVIRTUALIZED`, and `oci_core_shape_management.talos_a1` marks it compatible with
+`VM.Standard.A1.Flex`, which an imported image is not on its own. Omni upgrades Talos
+in place, so a new image is needed only for a new node of a much newer Talos: convert
+and upload it the same way under a new object name, and change the object name and
+version in [`images.tf`](../oci/images.tf). Running nodes ignore the change.
+
+## Nodes
+
+| Instance | OCPU | Memory | Fault domain |
+| --- | --- | --- | --- |
+| `oci_core_instance.nodes["nebus-1"]` | 2 | 8 GB | `FAULT-DOMAIN-1` |
+| `oci_core_instance.nodes["nebus-2"]` | 1 | 8 GB | `FAULT-DOMAIN-2` |
+| `oci_core_instance.nodes["nebus-3"]` | 1 | 8 GB | `FAULT-DOMAIN-3` |
+
+All are `VM.Standard.A1.Flex` in the region's single availability domain, with a 50 GB
+boot volume (the OCI minimum), a VNIC in subnet `nodes` with NSG `nodes` and an
+ephemeral public IPv4, and the legacy metadata endpoints off. That is 4 OCPU, 24 GB and
+150 GB of block storage, inside the free allowance and the compartment quota.
+
+`metadata.user_data` is the base64 of the Omni join config. OCI cannot change user
+data after launch, and a new image would replace the boot volume, so the instances
+ignore changes to `metadata` and `source_details[0].source_id`: a new join token or
+image reaches only new nodes. Omni decides each node's role in phase 3.
+
+If A1 reports "Out of host capacity", the apply stops with the nodes it could place.
+Re-run the workflow on `main` later; if one fault domain keeps failing, remove that
+node's `fault_domain` in a PR so OCI picks one.
+
 ## Verification
 
-None yet. After the first apply, record here the workflow run, the resources it created,
-and a check that the default security list has no rules.
+- 2026-12-10 11:07 UTC (20:07 JST),
+  [OCI run](https://github.com/risu729/nebus/actions/runs/48532109506) for
+  [f50d5f6](https://github.com/risu729/nebus/commit/f50d5f6): created the VCN, the
+  internet gateway, the default route table and security list, subnet `nodes`, NSG
+  `nodes` with its two rules and bucket `nebus-images`. The state in R2
+  (`oci/terraform.tfstate`) holds only `encrypted_data`.
+- Not yet checked: that the default security list has no rules, and the image and
+  nodes.

@@ -1,0 +1,70 @@
+# Three A1 nodes, 2/1/1 OCPU and 8 GB each (ADR 0001), one per fault domain of
+# ap-osaka-1's single availability domain. Each boots Talos with the Omni join config
+# as user data and connects out to Omni; nothing listens on the internet.
+data "oci_identity_availability_domains" "this" {
+  compartment_id = var.tenancy_ocid
+}
+
+locals {
+  nodes = {
+    nebus-1 = { ocpus = 2, fault_domain = "FAULT-DOMAIN-1" }
+    nebus-2 = { ocpus = 1, fault_domain = "FAULT-DOMAIN-2" }
+    nebus-3 = { ocpus = 1, fault_domain = "FAULT-DOMAIN-3" }
+  }
+}
+
+resource "oci_core_instance" "nodes" {
+  for_each = local.nodes
+
+  compartment_id      = var.compartment_ocid
+  availability_domain = data.oci_identity_availability_domains.this.availability_domains[0].name
+  fault_domain        = each.value.fault_domain
+  display_name        = each.key
+  shape               = "VM.Standard.A1.Flex"
+
+  shape_config {
+    ocpus         = each.value.ocpus
+    memory_in_gbs = 8
+  }
+
+  # 50 GB is the smallest boot volume OCI allows; without a size the boot volume
+  # follows the image's size instead.
+  source_details {
+    source_type             = "image"
+    source_id               = oci_core_image.talos.id
+    boot_volume_size_in_gbs = 50
+  }
+
+  # The subnet is public, and the provider assigns an ephemeral public IPv4 by
+  # default: it carries only the node's outbound traffic.
+  create_vnic_details {
+    subnet_id = oci_core_subnet.nodes.id
+    nsg_ids   = [oci_core_network_security_group.nodes.id]
+  }
+
+  metadata = {
+    user_data = base64encode(var.omni_join_config)
+  }
+
+  instance_options {
+    are_legacy_imds_endpoints_disabled = true
+  }
+
+  # OCI cannot change user data after launch and a new image replaces the boot
+  # volume, so a new join token or image reaches only new nodes.
+  lifecycle {
+    ignore_changes = [metadata, source_details[0].source_id]
+  }
+
+  depends_on = [oci_core_shape_management.talos_a1]
+}
+
+# Only the apply job on main has the real value (environment oci-apply). PR plans pass
+# a placeholder: the instances ignore metadata changes, so the plan's actions are the
+# same.
+variable "omni_join_config" {
+  description = "Omni join config (omnictl jointoken machine-config) for the nodes' user data."
+  type        = string
+  sensitive   = true
+  nullable    = false
+}

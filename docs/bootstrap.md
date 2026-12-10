@@ -61,7 +61,7 @@ and 6.
 | Result | Kept in | Read by |
 | --- | --- | --- |
 | Omni account recovery codes | Bitwarden | The owner |
-| Join token `nebus` (inside the join config) | Omni; GitHub environments `oci-plan` and `oci-apply` from phase 2 | OpenTofu, as instance user data |
+| Join token `nebus` (inside the join config) | Omni; GitHub environment `oci-apply` secret `OMNI_JOIN_CONFIG` | The OCI workflow's apply, as instance user data |
 | OCI API private key of `nebus-terraform` | GitHub environment `oci-apply` secret `OCI_PRIVATE_KEY` | The OCI workflow's apply |
 | OCI API private key of `nebus-terraform-read` | GitHub environment `oci-plan` secret `OCI_PRIVATE_KEY` | The OCI workflow's PR plans |
 | Tenancy, user and compartment OCIDs, key fingerprints | Variables of both environments | The OCI workflow |
@@ -105,8 +105,12 @@ rebuild needs it before Vaultwarden exists.
    `omnictl jointoken list`.
 
 The join config (`omnictl jointoken machine-config --token-name nebus`) contains the
-token. It goes into the GitHub environments `oci-plan` and `oci-apply` only before the
-PR that adds the instances, by piping it straight into `gh secret set`.
+token. It goes into secret `OMNI_JOIN_CONFIG` of GitHub environment `oci-apply` only,
+by piping it straight into `gh secret set`. PR plans in `oci-plan` pass a placeholder
+instead, so no branch can read the token (owner decision 2026-12-10 11:21 UTC (20:21
+JST)). It was stored at 11:21:58 UTC (20:21 JST) from the owner's PC with `omnictl`
+v1.14.2; the config was 352 bytes with documents `SideroLinkConfig`,
+`EventSinkConfig` and `KmsgLogConfig`.
 
 ## 2. OCI compartment and quotas
 
