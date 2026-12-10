@@ -27,8 +27,8 @@ resource "oci_core_instance" "nodes" {
     memory_in_gbs = 8
   }
 
-  # 50 GB is the smallest boot volume OCI allows; without a size the boot volume
-  # follows the image's size instead.
+  # 50 GB, the smallest boot volume OCI allows (issue 11). OCI's API reference does not
+  # say what size an image of about 100 MB gets when none is given.
   source_details {
     source_type             = "image"
     source_id               = oci_core_image.talos.id
@@ -67,4 +67,11 @@ variable "omni_join_config" {
   type        = string
   sensitive   = true
   nullable    = false
+
+  # A missing GitHub secret expands to an empty string. A node launched without the
+  # config waits in maintenance mode, and its user data cannot be changed afterwards.
+  validation {
+    condition     = trimspace(var.omni_join_config) != ""
+    error_message = "omni_join_config is empty: set secret OMNI_JOIN_CONFIG of environment oci-apply."
+  }
 }

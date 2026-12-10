@@ -114,8 +114,8 @@ Cloudflare.
 
 `oci_objectstorage_bucket.images` is bucket `nebus-images` in the tenancy's Object
 Storage namespace (`data.oci_objectstorage_namespace.this`), with the provider's
-defaults: private, Standard tier, no versioning. It holds one Talos image of about
-1 GB, inside the 10 GB of Standard storage that is free for this Pay As You Go tenancy.
+defaults: private, Standard tier, no versioning. It holds one Talos image of about 108
+MB, inside the 10 GB of Standard storage that is free for this Pay As You Go tenancy.
 
 ## Talos image
 
