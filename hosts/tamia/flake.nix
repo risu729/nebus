@@ -43,9 +43,25 @@
 
       formatter.x86_64-linux = pkgs.nixfmt;
 
-      checks.x86_64-linux.format = pkgs.runCommand "nixfmt-check" { } ''
-        ${pkgs.lib.getExe pkgs.nixfmt} --check ${./.}/*.nix
-        touch $out
-      '';
+      checks.x86_64-linux = {
+        format = pkgs.runCommand "nixfmt-check" { } ''
+          ${pkgs.lib.getExe pkgs.nixfmt} --check ${./.}/*.nix
+          touch $out
+        '';
+
+        # tamia decrypts secrets.yaml with its host key alone: a plaintext value or a
+        # recipient missing after a `.sops.yaml` edit would cut it off at the next switch.
+        secrets = pkgs.runCommand "secrets-check" { nativeBuildInputs = [ pkgs.yq-go ]; } ''
+          set -euo pipefail
+          file=${./secrets.yaml}
+          yq -e '[del(.sops) | .. | select(tag == "!!str")] | all_c(test("^ENC\\["))' "$file"
+          want=$(yq '.creation_rules[] | select(.path_regex == "^hosts/tamia/secrets\\.yaml$") | .age' \
+            ${../../.sops.yaml} | tr -d ' \n' | tr , '\n' | sort)
+          have=$(yq '.sops.age[].recipient' "$file" | sort)
+          test -n "$want"
+          test "$want" = "$have"
+          touch $out
+        '';
+      };
     };
 }

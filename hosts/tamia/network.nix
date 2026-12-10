@@ -10,6 +10,12 @@
     enable = true;
     extraConfigFiles = [ config.sops.secrets.wireless-conf.path ];
   };
+  # nixpkgs' unit has no Restart=; on a Wi-Fi-only host an exit would mean offline until
+  # the daily reboot.
+  systemd.services.wpa_supplicant.serviceConfig = {
+    Restart = "always";
+    RestartSec = 5;
+  };
   sops.secrets.wireless-conf = {
     owner = "wpa_supplicant";
     restartUnits = [ "wpa_supplicant.service" ];

@@ -5,12 +5,12 @@
 
 ## Context
 
-tamia is the owner's home server, a GMKtec NucBox G3 Plus (Intel N150, 7.5 GiB RAM,
-256 GB NVMe, UEFI). A read-only check on 2026-12-10 found Ubuntu 24.04 set up by hand:
+tamia is the owner's home server, a GMKtec NucBox G3 Plus (Intel N150, 7.5 GiB RAM, 256
+GB NVMe, UEFI). A read-only check on 2026-12-10 found Ubuntu 24.04 set up by hand:
 `cloudflared` as a hand-written systemd unit with the token on its command line, a unit
 that puts 10.1.0.10/32 on `lo`, SSH that accepts only certificates from the account's
-Cloudflare Access SSH CA, and a root cron job that reboots it at 01:55 JST every day. It
-holds no data to keep and runs no containers.
+Cloudflare Access SSH CA, and a root cron job that reboots it at 16:55 UTC (01:55 JST)
+every day. It holds no data to keep and runs no containers.
 
 tamia connects only by Wi-Fi (Realtek RTL8852BE, driver `rtw89_8852be`); its wired Intel
 I226-V port is unplugged. The owner can plug in a cable for an install but not keep it
