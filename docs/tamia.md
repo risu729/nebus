@@ -6,7 +6,11 @@ NixOS from [`hosts/tamia/`](../hosts/tamia/), deployed by comin
 
 Status on 2026-12-10: the configuration builds (locally; CI builds it on every PR);
 tamia still runs the Ubuntu installed by hand, and `hosts/tamia/secrets.yaml` holds the
-real values, encrypted to the owner and tamia. Nothing here has been applied.
+real values, encrypted to the owner and tamia
+([PR 49](https://github.com/risu729/nebus/pull/49)). The steps in
+[Before the day](#before-the-day) are done; tamia's age identity is in the owner's
+Bitwarden secure note `tamia age key (SOPS)` and in `work/tamia` of the thinkpad's
+checkout. Nothing here has been applied.
 
 ## What runs
 
@@ -78,8 +82,8 @@ Renovate ([development](development.md#updating-dependencies)):
 
 ## Secrets
 
-`hosts/tamia/secrets.yaml` is encrypted with sops to the owner's age recipient and,
-once added, tamia's. Edit it only with `sops` and never commit it decrypted.
+`hosts/tamia/secrets.yaml` is encrypted with sops to the owner's and tamia's age
+recipients. Edit it only with `sops` and never commit it decrypted.
 
 | Key | Content |
 | --- | --- |
@@ -117,8 +121,8 @@ the erase until NixOS starts `cloudflared`.
 
 ### Before the day
 
-On a Linux machine with Nix (on the thinkpad, Nix in WSL; not yet verified), in a
-checkout of this repository. `work/` is ignored by Git.
+On a Linux machine with Nix (on the thinkpad, Nix in WSL), in a checkout of this
+repository. `work/` is ignored by Git.
 
 1. Make tamia's age identity and keep it, because a reinstall must reuse it:
 
@@ -128,7 +132,8 @@ checkout of this repository. `work/` is ignored by Git.
    ```
 
    Save the whole file in a Bitwarden secure note, as the owner's `nebus age key
-   (SOPS)` is.
+   (SOPS)` is. tamia's is the note `tamia age key (SOPS)`; to reinstall, put its
+   content back at that path instead of making a new identity.
 
 2. Add its recipient (`age-keygen -y` of the file) to `.sops.yaml` after the owner's,
    separated by a comma.
