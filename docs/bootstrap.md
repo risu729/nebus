@@ -125,17 +125,24 @@ In the OCI Console, home region `ap-osaka-1`:
    ```text
    zero compute-core quotas in compartment nebus
    set compute-core quota standard-a1-core-count to 4 in compartment nebus
+   set compute-core quota standard-a1-core-regional-count to 4 in compartment nebus
    set compute-memory quota standard-a1-memory-count to 24 in compartment nebus
+   set compute-memory quota standard-a1-memory-regional-count to 24 in compartment nebus
    ```
 
-   Within one quota policy a later statement overrides an earlier one, so every
-   compute shape gets zero cores except A1, which gets 4 OCPU and 24 GB: the free
-   allowance of this tenancy. The later E2.1.Micro exit VM adds its own `set` line
-   (quota `standard-e2-micro-core-count`).
+   Within one quota policy a later statement overrides an earlier one, so every compute
+   shape gets zero cores except A1, which gets 4 OCPU and 24 GB: the free allowance of
+   this tenancy. A1 has a regional quota next to the per-AD one, which OCI's compute
+   quota page does not list (`oci limits definition list --service-name compute` does);
+   `LaunchInstance` checks both, and the `zero` line also zeroes the regional one, so
+   both need a `set` line. The later E2.1.Micro exit VM adds its own `set` line (quota
+   `standard-e2-micro-core-count`).
 
 3. Check **Governance & Administration > Limits, Quotas and Usage** for compartment
-   `nebus`: `standard-a1-core-count` shows quota 4, and another core count, such as
-   `standard-e4-core-count`, shows 0.
+   `nebus`: `standard-a1-core-count` and `standard-a1-core-regional-count` show quota
+   4, and another core count, such as `standard-e4-core-count`, shows 0. A changed
+   quota policy took about ten minutes to reach `LaunchInstance`, although the limits
+   page showed it at once.
 
 ## 3. Budget alert
 
@@ -353,7 +360,7 @@ the owner's browser session, at the owner's request of 2026-12-09 18:19 UTC (202
 | Step | Done | Notes |
 | --- | --- | --- |
 | 1 Omni account and join token | Account created 2026-12-09 18:40 UTC (2026-12-10 03:40 JST), Hobby, region US, instance `nebus.na-west-2.omni.siderolabs.io`. First user `omni@takuk.me` (Admin) registered and e-mail verified 2026-12-09 19:38 UTC (2026-12-10 04:38 JST), password in Bitwarden item `Omni (nebus)`. Join token `nebus`, 30 days, created in the web UI 2026-12-09 19:39 UTC (2026-12-10 04:39 JST); its value was not displayed or copied | MFA: the Auth0 sign-up and the Omni user menu offer no MFA or passkey enrolment, so the login is a password only. Service accounts count against users: no, Omni v1.14 checks them against a separate `maxServiceAccounts` limit (`internal/backend/runtime/omni/validations/auth.go`); Hobby's value for it is unknown. etcd backups on Hobby: **Settings > Backups** offers only an S3 store the owner supplies, no Sidero-hosted store |
-| 2 Compartment and quotas | 2026-12-09 18:25 UTC (2026-12-10 03:25 JST) | Quota policy `nebus-compute` as above. Limits page for `nebus`: `standard-a1-core-count` 4 and `standard-a1-memory-count` 24 available, `standard-a4-core-count` 0 |
+| 2 Compartment and quotas | 2026-12-09 18:25 UTC (2026-12-10 03:25 JST) | Quota policy `nebus-compute` as above. Limits page for `nebus`: `standard-a1-core-count` 4 and `standard-a1-memory-count` 24 available, `standard-a4-core-count` 0. The first apply of the instances failed on `standard-a1-core-regional-count` (`400-QuotaExceeded`), which the `zero` line had set to 0; the two regional lines were added 2026-12-10 11:45 UTC (20:45 JST) with the owner's approval, and launches still failed with the same error until about 11:55 UTC (20:55 JST) |
 | 3 Budget alert | Existing budget kept, checked 2026-12-09 18:22 UTC (2026-12-10 03:22 JST) | The root already had budget `risu` (2023-07-25): monthly JPY 100, one rule **Forecast Spend** absolute JPY 1 to the owner's OCI alert address. Real spending raises the forecast, so this rule fires no later than the two rules above; none added |
 | 4 Credential alerts | 2026-12-09 18:33 UTC (2026-12-10 03:33 JST) | Topic `nebus-alerts`, e-mail subscription confirmed; rule `nebus-credential-added` matches `uploadapikey`, `createcustomersecretkey`, `createauthtoken`. Tested by step 6: the two uploads at 10:24 UTC brought four `uploadapikey` mails within 15 seconds |
 | 5 IAM user, group and policy | 2026-12-09 18:38 UTC (2026-12-10 03:38 JST) | Group, user (capabilities: API keys only) and policy `nebus-terraform` with the five statements above. Group, user and policy `nebus-terraform-read` 2026-12-10 10:20 UTC (19:20 JST) in Cloud Shell: capabilities API keys only (database and OAuth 2.0 credentials cleared too), the one read statement above |
