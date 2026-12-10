@@ -34,6 +34,10 @@ The settings follow risu729/pateat's "Repository configuration" (its
   `CI Check` from GitHub Actions required; the CodeQL rule blocks every new alert a PR
   introduces, of any severity. The administrator can bypass only through a PR, never
   with a direct push.
+- `testing-tamia` ruleset: only the repository admin role (bypass "always") may create,
+  update, delete or force-push branch `testing-tamia`, because comin deploys it to tamia
+  as root ([tamia](tamia.md#changes-and-deployment)). Created on 2026-12-10 13:22 UTC
+  (22:22 JST) after the owner agreed at 13:16 UTC (22:16 JST).
 - Actions: read-only default workflow permissions, Actions may not create or approve
   PRs, every action must be pinned to a full commit SHA (`sha_pinning_required`),
   workflows from all external fork contributors need approval, and artifacts and logs

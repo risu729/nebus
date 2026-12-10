@@ -55,8 +55,9 @@ error, so check with `comin status` that the commit was deployed. Then check tha
 through the tunnel works and the tunnel is healthy before merging. A deployment from
 `testing-tamia` ends at the next reboot, 16:55 UTC (01:55 JST) at the latest.
 
-Anyone who can push to `testing-tamia` runs code as root on tamia without a PR or CI,
-because the `main` ruleset does not cover that branch. A ruleset for it is pending.
+Pushing to `testing-tamia` runs code as root on tamia without a PR or CI, so the
+`testing-tamia` ruleset lets only the repository admin create, update or delete it
+([delivery](delivery.md#repository-configuration)).
 
 To roll back, revert the PR. If tamia is unreachable, choose an older generation in
 the systemd-boot menu at the console.
@@ -173,7 +174,6 @@ checkout of this repository. `work/` is ignored by Git.
 ## Pending
 
 - Chrome's hostname and Access application, in risu729/infra.
-- A ruleset that limits pushes to `testing-tamia` (a GitHub setting; owner approval).
 - Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
   TPM2, not yet checked on this model.
 - Verify at the install: SSH through `tamia.risunosu.com` (its certificates carry the
