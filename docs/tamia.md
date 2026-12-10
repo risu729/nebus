@@ -5,9 +5,8 @@ NixOS from [`hosts/tamia/`](../hosts/tamia/), deployed by comin
 ([ADR 0002](adr/0002-tamia-on-nixos.md)).
 
 Status on 2026-12-10: the configuration builds (locally; CI builds it on every PR);
-tamia still runs the Ubuntu installed by hand, and the secrets in
-`hosts/tamia/secrets.yaml` are placeholders encrypted only to the owner. Nothing here
-has been applied.
+tamia still runs the Ubuntu installed by hand, and `hosts/tamia/secrets.yaml` holds the
+real values, encrypted to the owner and tamia. Nothing here has been applied.
 
 ## What runs
 
