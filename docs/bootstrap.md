@@ -1,13 +1,13 @@
 # Bootstrap (phase 1)
 
-Status: in progress, and steps 6 and 8 are on hold for the
-[HCP Terraform incident](#hcp-terraform-incident-2026-12-09). The
-[record](#record) says which steps are done.
+Status: done; the [record](#record) says when each step was done. Steps 6 and 8 were
+redone for
+[GitHub Actions instead of HCP Terraform](#move-off-hcp-terraform-2026-12-10).
 
-Phase 1 of [issue 11](https://github.com/risu729/nebus/issues/11) prepares the
-accounts, guards and credentials that Terraform, Omni and Flux need, before anything
-runs. It happens once, by hand, outside Terraform: Terraform never manages its own
-permissions ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
+Phase 1 of [issue 11](https://github.com/risu729/nebus/issues/11) prepares the accounts,
+guards and credentials that OpenTofu, Omni and Flux need, before anything runs. It
+happens once, by hand, outside OpenTofu: OpenTofu never manages its own permissions or
+the place that keeps its state ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
 
 Every step creates an account, a credential, a permission or a spending guard, so the
 owner does each one. An agent prepared this page; it may do a step in the owner's
@@ -15,25 +15,27 @@ browser session only after the owner approved that step, and the owner completes
 passwords, passkeys and MFA. Paste secrets straight into the place that keeps them; do
 not save them in files, chats or this repository.
 
-## HCP Terraform incident (2026-12-09)
+## Move off HCP Terraform (2026-12-10)
 
 On 2026-12-09 (UTC) HashiCorp reported unauthorized access within the HCP Terraform
-environment and suspended HCP Terraform; its investigation of customer impact is
-ongoing ([status page](https://status.hashicorp.com/),
-[HCSEC-2026-64](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)).
-The bulletin says self-managed Terraform is out of scope and no evidence of compromise
-of published releases was found. Until HashiCorp has restored HCP Terraform and said
-whether customer data such as workspace variables was affected, and the owner decided to
-go on:
+environment and suspended HCP Terraform
+([HCSEC-2026-64](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)).
+Steps 6 and 8 were on hold for it. On 2026-12-10 10:02 UTC (19:02 JST) the owner
+decided not to use HCP at all: OpenTofu runs in GitHub Actions with its state in
+Cloudflare R2, encrypted by OpenTofu
+([ADR 0001](adr/0001-talos-on-oci-with-omni.md)). No OCI credential ever went into
+HCP.
 
-- Do not do steps 6 and 8: no new OCI credential goes into HCP.
-  Steps 1 to 5, 7, 9 and 10 do not depend on HCP and can go ahead.
-- The variables of workspace `nebus`'s old configuration may have been exposed. Revoke
-  any Cloudflare API token they held (step 8.1) now, in the Cloudflare dashboard; it
-  does not need HCP.
-- Whether the OCI key stays in HCP (decision 2 of
-  [issue 11](https://github.com/risu729/nebus/issues/11)) is for the owner to
-  reconsider once HashiCorp's findings are known.
+The variables of workspace `nebus`'s old configuration may have been exposed. Revoke
+any Cloudflare API token they held (`cloudflare_api_token`,
+`bastion_cloudflare_token`) in the Cloudflare dashboard if it is still live; this
+needs no HCP.
+
+The R2 bucket, its tokens and the passphrase are made by hand here, never by an
+OpenTofu root that GitHub Actions runs: a root that managed the place keeping its own
+state, or the token it runs with, could lock itself out. If GitHub Actions is down,
+the owner applies from their own device with the write token and the passphrase from
+Bitwarden.
 
 ## Order
 
@@ -45,9 +47,9 @@ already proves that the alert works.
 3. [Budget alert](#3-budget-alert)
 4. [Credential alerts](#4-credential-alerts)
 5. [IAM user, group and policy](#5-iam-user-group-and-policy)
-6. [API key](#6-api-key)
+6. [API keys](#6-api-keys)
 7. [Audit retention](#7-audit-retention)
-8. [HCP workspace](#8-hcp-workspace)
+8. [State bucket and GitHub environments](#8-state-bucket-and-github-environments)
 9. [GitHub environment and Omni service account](#9-github-environment-and-omni-service-account)
 10. [age key pair](#10-age-key-pair)
 
@@ -59,9 +61,12 @@ and 6.
 | Result | Kept in | Read by |
 | --- | --- | --- |
 | Omni account recovery codes | Bitwarden | The owner |
-| Join token `nebus` (inside the join config) | Omni; HCP variable `omni_join_config` from phase 2 | Terraform, as instance user data |
-| OCI API private key of `nebus-terraform` | HCP variable `private_key` (sensitive) | Terraform |
-| Tenancy, user and compartment OCIDs, key fingerprint | HCP variables | Terraform |
+| Join token `nebus` (inside the join config) | Omni; GitHub environments `oci-plan` and `oci-apply` from phase 2 | OpenTofu, as instance user data |
+| OCI API private key of `nebus-terraform` | GitHub environment `oci-apply` secret `OCI_PRIVATE_KEY` | The OCI workflow's apply |
+| OCI API private key of `nebus-terraform-read` | GitHub environment `oci-plan` secret `OCI_PRIVATE_KEY` | The OCI workflow's PR plans |
+| Tenancy, user and compartment OCIDs, key fingerprints | Variables of both environments | The OCI workflow |
+| R2 tokens `nebus-tfstate-read` and `nebus-tfstate-write` | Bitwarden; secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` of `oci-plan` and `oci-apply` | The OCI workflow; the owner for an emergency apply |
+| State passphrase | Bitwarden; secret `STATE_PASSPHRASE` of both environments | OpenTofu, to encrypt state and plans |
 | Omni service account key `nebus-ci` | GitHub environment `omni` secret `OMNI_SERVICE_ACCOUNT_KEY` | The template sync workflow (phase 3) |
 | age identity (`AGE-SECRET-KEY-PQ-1…`) | Bitwarden; Secret `flux-system/sops-age` from phase 3 | Flux |
 | age recipient (`age1pq1…`) | `.sops.yaml` in this repository (phase 3) | `sops` |
@@ -100,8 +105,8 @@ rebuild needs it before Vaultwarden exists.
    `omnictl jointoken list`.
 
 The join config (`omnictl jointoken machine-config --token-name nebus`) contains the
-token. It goes into the HCP variable `omni_join_config` only before the PR that adds
-the instances, by piping or pasting it straight into HCP.
+token. It goes into the GitHub environments `oci-plan` and `oci-apply` only before the
+PR that adds the instances, by piping it straight into `gh secret set`.
 
 ## 2. OCI compartment and quotas
 
@@ -159,8 +164,8 @@ Create these in the home region, in the root compartment, before step 6:
      `CreateAuthToken`);
    - action **Notifications**, topic `nebus-alerts`.
 
-The rule covers every user of the tenancy, not only `nebus-terraform`: such events are
-rare, and a key added to any user deserves a look. Step 6 tests it.
+The rule covers every user of the tenancy, not only the `nebus-terraform` users: such
+events are rare, and a key added to any user deserves a look. Step 6 tests it.
 
 ## 5. IAM user, group and policy
 
@@ -187,35 +192,50 @@ Allow group nebus-terraform to manage buckets in compartment nebus where target.
 Allow group nebus-terraform to read objects in compartment nebus where target.bucket.name='nebus-images'
 ```
 
+Pull request plans use a second user that can only read, so a branch, which any
+workflow change can run, never holds a key that can change OCI. Create group
+`nebus-terraform-read` and user `nebus-terraform-read` the same way (an address of
+the owner, capabilities API keys only, no other group), and policy
+`nebus-terraform-read` in the root compartment:
+
+```text
+Allow group nebus-terraform-read to read all-resources in compartment nebus
+```
+
 Nothing is granted at tenancy level. Phase 2 confirms the exact set: whether listing
 availability domains needs a grant, and whether `use volume-family` covers deleting a
 boot volume with its instance (otherwise `manage boot-volumes`). Changes to this
 policy are made here and recorded in this page.
 
-## 6. API key
+## 6. API keys
 
-On the owner's device:
+One key for each user of step 5. On the owner's device, for each of `apply`
+(`nebus-terraform`) and `plan` (`nebus-terraform-read`), in a new temporary folder:
 
 ```sh
 umask 077
-mkdir -p ~/.oci
-openssl genrsa -out ~/.oci/nebus-terraform.pem 2048
-openssl rsa -pubout -in ~/.oci/nebus-terraform.pem -out ~/.oci/nebus-terraform_public.pem
-openssl rsa -pubout -outform DER -in ~/.oci/nebus-terraform.pem | openssl md5 -c
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out apply.pem
+openssl rsa -pubout -in apply.pem -out apply_pub.pem
+openssl rsa -pubin -in apply_pub.pem -outform DER | openssl md5 -c
+gh secret set OCI_PRIVATE_KEY --env oci-apply --repo risu729/nebus < apply.pem
 ```
 
-The last command prints the fingerprint. The key has no passphrase: HCP would keep the
-passphrase next to the key, so it would protect nothing.
+The third command prints the fingerprint. The plan key goes to `--env oci-plan`. The
+keys have no passphrase: GitHub would keep it next to the key, so it would protect
+nothing.
 
-1. On user `nebus-terraform`, **API keys > Add API key > Paste a public key**, and paste
-   `nebus-terraform_public.pem`. The fingerprint OCI shows must match.
+1. Upload each public key to its user: **API keys > Add API key > Paste a public
+   key**, or in Cloud Shell
+   `oci iam user api-key upload --user-id <user OCID> --key-file apply_pub.pem`. The
+   fingerprint OCI shows must match.
 2. The `nebus-alerts` mail for **Upload API Key** must arrive. If it does not, fix
    step 4 before going on.
-3. After step 8 stored the private key in HCP, delete the local copy
-   (`shred -u ~/.oci/nebus-terraform.pem`). A lost key is replaced, not recovered.
-4. Write the rotation date in the [record](#record): six months after the upload is
+3. Delete the temporary folder with the private keys. GitHub cannot show a secret
+   again, so a lost key is replaced, not recovered.
+4. Put each fingerprint and user OCID into its environment's variables (step 8).
+5. Write the rotation date in the [record](#record): six months after the upload is
    proposed. A user holds at most three API keys, so a rotation adds the new key,
-   updates HCP and then deletes the old key.
+   replaces the secret and fingerprint, and then deletes the old key.
 
 ## 7. Audit retention
 
@@ -225,47 +245,43 @@ raised to 365, and its body says logs are kept 365 days and the period cannot be
 changed. If the Console offers to edit it and it is below 365 days, set 365. Record
 the value.
 
-## 8. HCP workspace
+## 8. State bucket and GitHub environments
 
-Organization `risu729`, existing workspace `nebus`. It held zero managed resources at
-risu729/infra's last check; confirm that first.
+The OCI workflow keeps its state in
+R2 and reads its credentials from two GitHub environments.
 
-1. Under **Variables**, list the variables of the old configuration
-   (`oci_private_key_path`, `cloudflare_api_token`, `bastion_cloudflare_token`) and
-   delete them. Revoke any Cloudflare API token they held that is still live
-   (**My Profile > API Tokens** or the account's API tokens in the Cloudflare
-   dashboard).
+1. **Cloudflare > R2 > Create bucket** `nebus-tfstate` in the owner's account, Standard
+   storage, automatic location. Leave its public development URL off and give it no
+   custom domain.
 
-2. If HCP's GitHub App installation does not include risu729/nebus yet, add the
-   repository to it.
+2. **R2 > Manage API tokens > Create Account API token**, both for bucket
+   `nebus-tfstate` only and with no expiry and no IP filter:
 
-3. Settings, the same as risu729/infra's workspaces except where noted:
-
-   | Setting | Value |
-   | --- | --- |
-   | Version control | risu729/nebus, branch `main` |
-   | Terraform working directory | `oci` |
-   | Automatic run triggering | Only for changes under `oci/` (pattern `/oci/**/*`) |
-   | Pull requests | Speculative plans on |
-   | Execution mode | Remote |
-   | Terraform version | `1.17.3`, the version in [`mise.toml`](../mise.toml) |
-   | Apply | Auto-apply API, UI and VCS runs on (owner decision 2026-12-09 13:27 UTC (22:27 JST)); auto-apply run triggers off |
-   | Remote state sharing | None |
-
-4. Terraform variables (category **Terraform variable**, HCL off):
-
-   | Variable | Value | Sensitive |
+   | Token | Permission | Used by |
    | --- | --- | --- |
-   | `tenancy_ocid` | Tenancy OCID | No |
-   | `user_ocid` | OCID of `nebus-terraform` | No |
-   | `fingerprint` | Fingerprint of the API key | No |
-   | `private_key` | Contents of `nebus-terraform.pem` | Yes |
-   | `compartment_ocid` | OCID of compartment `nebus` | No |
-   | `omni_join_config` | Output of `omnictl jointoken machine-config --token-name nebus`; added before the instances PR | Yes |
+   | `nebus-tfstate-read` | Object Read only | PR plans (`-lock=false`, because it cannot write the lock object) |
+   | `nebus-tfstate-write` | Object Read & Write | Applies on `main` and the emergency apply |
 
-With automatic apply, a merge to `main` that touches `oci/` changes OCI. An agent
-merges such a PR only when the owner approved its scope and its speculative plan shows
-exactly that change.
+   Paste each token's Access Key ID and Secret Access Key into its own Bitwarden login
+   item (folder 開発・クラウド, no URI). The token values are shown only once.
+
+3. In Bitwarden, generate a 64-character passphrase (letters and digits) in item
+   `nebus tfstate passphrase`. It encrypts the state and plans (`oci/encryption.tf`); a
+   lost passphrase makes the state unreadable, so it lives only in Bitwarden and the
+   two environments.
+
+4. **Settings > Environments** in risu729/nebus:
+
+   | Environment | Deployment branches | Secrets | Variables |
+   | --- | --- | --- | --- |
+   | `oci-plan` | Any | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (read token), `STATE_PASSPHRASE`, `OCI_PRIVATE_KEY` (plan key) | `OCI_TENANCY_OCID`, `OCI_COMPARTMENT_OCID`, `OCI_USER_OCID` and `OCI_FINGERPRINT` of `nebus-terraform-read` |
+   | `oci-apply` | Selected, `main` only; administrators cannot bypass; no reviewers | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (write token), `STATE_PASSPHRASE`, `OCI_PRIVATE_KEY` (apply key) | The same with `nebus-terraform`'s user OCID and fingerprint |
+
+   The owner pastes the R2 and passphrase secrets from Bitwarden; nobody else sees them.
+
+A merge to `main` that touches `oci/` changes OCI without a further approval (owner
+decision 2026-12-09 13:27 UTC (22:27 JST)). An agent merges such a PR only when the
+owner approved its scope and its plan shows exactly that change.
 
 ## 9. GitHub environment and Omni service account
 
@@ -335,11 +351,11 @@ the owner's browser session, at the owner's request of 2026-12-09 18:19 UTC (202
 | 1 Omni account and join token | Account created 2026-12-09 18:40 UTC (2026-12-10 03:40 JST), Hobby, region US, instance `nebus.na-west-2.omni.siderolabs.io`. First user `omni@takuk.me` (Admin) registered and e-mail verified 2026-12-09 19:38 UTC (2026-12-10 04:38 JST), password in Bitwarden item `Omni (nebus)`. Join token `nebus`, 30 days, created in the web UI 2026-12-09 19:39 UTC (2026-12-10 04:39 JST); its value was not displayed or copied | MFA: the Auth0 sign-up and the Omni user menu offer no MFA or passkey enrolment, so the login is a password only. Service accounts count against users: no, Omni v1.14 checks them against a separate `maxServiceAccounts` limit (`internal/backend/runtime/omni/validations/auth.go`); Hobby's value for it is unknown. etcd backups on Hobby: **Settings > Backups** offers only an S3 store the owner supplies, no Sidero-hosted store |
 | 2 Compartment and quotas | 2026-12-09 18:25 UTC (2026-12-10 03:25 JST) | Quota policy `nebus-compute` as above. Limits page for `nebus`: `standard-a1-core-count` 4 and `standard-a1-memory-count` 24 available, `standard-a4-core-count` 0 |
 | 3 Budget alert | Existing budget kept, checked 2026-12-09 18:22 UTC (2026-12-10 03:22 JST) | The root already had budget `risu` (2023-07-25): monthly JPY 100, one rule **Forecast Spend** absolute JPY 1 to the owner's OCI alert address. Real spending raises the forecast, so this rule fires no later than the two rules above; none added |
-| 4 Credential alerts | 2026-12-09 18:33 UTC (2026-12-10 03:33 JST) | Topic `nebus-alerts`, e-mail subscription confirmed; rule `nebus-credential-added` matches `uploadapikey`, `createcustomersecretkey`, `createauthtoken`. Not yet tested (step 6) |
-| 5 IAM user, group and policy | 2026-12-09 18:38 UTC (2026-12-10 03:38 JST) | Group, user (capabilities: API keys only) and policy `nebus-terraform` with the five statements above |
-| 6 API key | Not yet | Rotation date: not set |
+| 4 Credential alerts | 2026-12-09 18:33 UTC (2026-12-10 03:33 JST) | Topic `nebus-alerts`, e-mail subscription confirmed; rule `nebus-credential-added` matches `uploadapikey`, `createcustomersecretkey`, `createauthtoken`. Tested by step 6: the two uploads at 10:24 UTC brought four `uploadapikey` mails within 15 seconds |
+| 5 IAM user, group and policy | 2026-12-09 18:38 UTC (2026-12-10 03:38 JST) | Group, user (capabilities: API keys only) and policy `nebus-terraform` with the five statements above. Group, user and policy `nebus-terraform-read` 2026-12-10 10:20 UTC (19:20 JST) in Cloud Shell: capabilities API keys only (database and OAuth 2.0 credentials cleared too), the one read statement above |
+| 6 API keys | 2026-12-10 10:24 UTC (19:24 JST). Keys made on the owner's PC with `openssl`; private keys piped into `OCI_PRIVATE_KEY` of `oci-apply` and `oci-plan` (10:23 UTC) and the folder deleted; public keys uploaded in Cloud Shell | Fingerprints: apply `9b:b2:cc:cc:32:16:06:c9:4d:ac:43:c9:35:cf:be:7f`, plan `ab:5e:38:d1:d0:93:65:24:83:a6:ac:cd:e2:ba:8d:fb`. Rotation date: propose 2027-06-10 |
 | 7 Audit retention | 2026-12-09 18:39 UTC (2026-12-10 03:39 JST) | Value: 365 days already; nothing changed |
-| 8 HCP workspace | Not yet | |
+| 8 State bucket and GitHub environments | Bucket `nebus-tfstate` 2026-12-10 10:04:39 UTC (19:04 JST), location ENAM, public URL off. Tokens made by the owner in the dashboard and pasted into Bitwarden; passphrase generated in Bitwarden. Environment `oci-apply` and the variables of both environments set by an agent | The R2 and passphrase secrets are pasted by the owner. The first plan of the OCI root shows whether everything authenticates |
 | 9 GitHub environment and Omni service account | Environment `omni` 2026-12-09 18:42 UTC (2026-12-10 03:42 JST). Service account `nebus-ci` (role Operator, public key ID `77df7a30e0f474abc797138aff5cb7b8ba457c6b`) 2026-12-09 20:28 UTC (2026-12-10 05:28 JST) on the owner's PC with `omnictl` v1.14.2; its key went straight into secret `OMNI_SERVICE_ACCOUNT_KEY` (20:28:35 UTC), and variable `OMNI_ENDPOINT` is `https://nebus.na-west-2.omni.siderolabs.io` | Required reviewer risu729, `main` only, administrators cannot bypass. Key expires 2027-12-09 20:28 UTC; renew by 2027-11-09. Whether the stored key authenticates is first shown by phase 3's sync run |
 | 10 age key pair | 2026-12-09 20:28 UTC (2026-12-10 05:28 JST), `age-keygen` v1.4.0 on the owner's PC | Identity in Bitwarden secure note `nebus age key (SOPS)` (2089 characters, the whole file); the local file and folder were deleted after the copy was checked. Recipient below |
 
