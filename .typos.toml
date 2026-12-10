@@ -1,3 +1,4 @@
 [default]
-# age recipients and identities are Bech32 strings, not words.
-extend-ignore-re = ["age1(pq1)?[02-9ac-hj-np-z]+"]
+# age recipients and identities are Bech32 strings, and OCI key fingerprints are
+# colon-separated hex, not words.
+extend-ignore-re = ["age1(pq1)?[02-9ac-hj-np-z]+", "([0-9a-f]{2}:){15}[0-9a-f]{2}"]
