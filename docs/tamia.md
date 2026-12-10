@@ -23,13 +23,13 @@ has been applied.
 | [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman on 127.0.0.1:3000 |
 | [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), hardware watchdog, Nix garbage collection |
 
-- SSH: tunnel `tamia` serves `ssh://localhost:22`, and Access for Infrastructure
-  target `tamia` reaches 10.1.0.10. Policy `Owner SSH` allows the username `risu`
-  (read from the Access API on 2026-12-10). sshd trusts two CAs: the account's
-  (`GET /accounts/{account_id}/access/gateway_ca`), used by Access for
-  Infrastructure, and that of the SSH application `tamia` for `tamia.risunosu.com`
-  (`GET /accounts/{account_id}/access/apps/ca`). No `authorized_keys`, no passwords;
-  port 22 is closed on the LAN.
+- SSH: tunnel `tamia` serves `ssh://localhost:22`, and Access for Infrastructure target
+  `tamia` reaches 10.1.0.10. Policy `Owner SSH` allows the username `risu` (read from
+  the Access API on 2026-12-10). sshd trusts two CAs: the account's
+  (`GET /accounts/{account_id}/access/gateway_ca`), used by Access for Infrastructure,
+  and that of the SSH application `tamia` for `tamia.risunosu.com`
+  (`GET /accounts/{account_id}/access/apps/{app_id}/ca`). No `authorized_keys`, no
+  passwords; port 22 is closed on the LAN.
 - Chrome: reachable only on the host. A hostname on tunnel `tamia` behind an Access
   application for the owner is pending in risu729/infra. The image runs Chrome with
   `--no-sandbox` and gives its terminal passwordless sudo inside the container, so the
@@ -50,9 +50,9 @@ default), builds `hosts/tamia` and:
 To change tamia, open a PR. CI builds the system (`CI Check`). For a change that could
 cut tamia off (network, SSH, `cloudflared`, boot), rebase the PR on the current `main`
 and push its head to `testing-tamia` first. comin deploys a testing commit only when it
-is on top of the last deployed `main`, and otherwise only records an error, so check
-with `comin status` that the commit was deployed. Then check that SSH through the
-tunnel works and the tunnel is healthy before merging. A deployment from
+is on top of the newest `main` commit it has fetched, and otherwise only records an
+error, so check with `comin status` that the commit was deployed. Then check that SSH
+through the tunnel works and the tunnel is healthy before merging. A deployment from
 `testing-tamia` ends at the next reboot, 16:55 UTC (01:55 JST) at the latest.
 
 Anyone who can push to `testing-tamia` runs code as root on tamia without a PR or CI,
@@ -176,6 +176,7 @@ checkout of this repository. `work/` is ignored by Git.
 - A ruleset that limits pushes to `testing-tamia` (a GitHub setting; owner approval).
 - Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
   TPM2, not yet checked on this model.
-- Verify at the install: RTL8852BE on NixOS, a `network` block read through
-  wpa_supplicant's `-I` file, the hardware watchdog driver, and that Nix runs in the
-  thinkpad's WSL.
+- Verify at the install: SSH through `tamia.risunosu.com` (its certificates carry the
+  login email's local part as principal, which must be `risu`), RTL8852BE on NixOS, a
+  `network` block read through wpa_supplicant's `-I` file, the hardware watchdog driver,
+  and that Nix runs in the thinkpad's WSL.

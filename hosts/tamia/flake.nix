@@ -54,7 +54,7 @@
         secrets = pkgs.runCommand "secrets-check" { nativeBuildInputs = [ pkgs.yq-go ]; } ''
           set -euo pipefail
           file=${./secrets.yaml}
-          yq -e '[del(.sops) | .. | select(tag == "!!str")] | all_c(test("^ENC\\["))' "$file"
+          yq -e '[del(.sops) | .. | select(kind == "scalar")] | all_c(tag == "!!str" and test("^ENC\\["))' "$file"
           want=$(yq '.creation_rules[] | select(.path_regex == "^hosts/tamia/secrets\\.yaml$") | .age' \
             ${../../.sops.yaml} | tr -d ' \n' | tr , '\n' | sort)
           have=$(yq '.sops.age[].recipient' "$file" | sort)
