@@ -84,7 +84,8 @@ patch updates of 0.x tools (for example TFLint, oxfmt and rumdl) stay open for r
 The preset also updates the mise version in workflows and the hk and hk-config imports
 in `hk.pkl`.
 
-The repository adds two rules, as risu729/infra does:
+The repository adds two rules, as risu729/infra does, and the Nix rules of
+[tamia](tamia.md#dependency-updates):
 
 - Each root's `required_version` keeps its range (`rangeStrategy: "replace"`); without
   it the preset's `:pinVersions` would pin it to the exact version that mise already

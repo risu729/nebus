@@ -2,7 +2,9 @@ amends "https://raw.githubusercontent.com/risu729/hk-config/v4.0.0/presets.pkl"
 
 import "https://raw.githubusercontent.com/risu729/hk-config/v4.0.0/helpers.pkl"
 
-exclude = List("**/.terraform/**", "work/**")
+// sops writes hosts/*/secrets.yaml: ciphertext on long lines that ryl, typos and
+// betterleaks would read as text. Edit it only with `sops` (docs/tamia.md).
+exclude = List("**/.terraform/**", "work/**", "hosts/*/secrets.yaml")
 
 steps = (
   helpers.pick(new Listing {

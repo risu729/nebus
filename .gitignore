@@ -24,3 +24,6 @@ omniconfig*
 mise.local.toml
 hk.local.pkl
 work/
+# nix build output links
+result
+result-*
