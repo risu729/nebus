@@ -1,7 +1,8 @@
 # Bootstrap (phase 1)
 
-Status: pending. None of the steps below has been done; the [record](#record) says
-which have.
+Status: in progress, and steps 6 and 8 are on hold for the
+[HCP Terraform incident](#hcp-terraform-incident-2026-12-09). The
+[record](#record) says which steps are done.
 
 Phase 1 of [issue 11](https://github.com/risu729/nebus/issues/11) prepares the
 accounts, guards and credentials that Terraform, Omni and Flux need, before anything
@@ -13,6 +14,26 @@ owner does each one. An agent prepared this page; it may do a step in the owner'
 browser session only after the owner approved that step, and the owner completes
 passwords, passkeys and MFA. Paste secrets straight into the place that keeps them; do
 not save them in files, chats or this repository.
+
+## HCP Terraform incident (2026-12-09)
+
+On 2026-12-09 (UTC) HashiCorp reported unauthorized access within the HCP Terraform
+environment and suspended HCP Terraform; its investigation of customer impact is
+ongoing ([status page](https://status.hashicorp.com/),
+[HCSEC-2026-64](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)).
+The bulletin says self-managed Terraform is out of scope and no evidence of compromise
+of published releases was found. Until HashiCorp has restored HCP Terraform and said
+whether customer data such as workspace variables was affected, and the owner decided to
+go on:
+
+- Do not do steps 6 and 8: no new OCI credential goes into HCP.
+  Steps 1 to 5, 7, 9 and 10 do not depend on HCP and can go ahead.
+- The variables of workspace `nebus`'s old configuration may have been exposed. Revoke
+  any Cloudflare API token they held (step 8.1) now, in the Cloudflare dashboard; it
+  does not need HCP.
+- Whether the OCI key stays in HCP (decision 2 of
+  [issue 11](https://github.com/risu729/nebus/issues/11)) is for the owner to
+  reconsider once HashiCorp's findings are known.
 
 ## Order
 
@@ -113,7 +134,8 @@ In the OCI Console, home region `ap-osaka-1`:
 
 - Scope **Compartment**, target the root compartment, so spending anywhere in the
   tenancy counts. A compartment can have only one budget; if the root already has
-  one, add the alert rules to it.
+  one, keep it and add the alert rules it lacks (the [record](#record) says what
+  this tenancy has).
 - Schedule **Monthly**, amount 100 in the tenancy's currency.
 - Alert rule 1: **Actual Spend**, **Percentage of Budget** 1, so any real spending
   sends a mail. The design expects none.
@@ -304,20 +326,28 @@ from the Bitwarden copy.
 
 ## Record
 
-Times are UTC with Japan time in parentheses.
+Times are UTC with Japan time in parentheses. An agent did the parts marked done in
+the owner's browser session, at the owner's request of 2026-12-09 18:19 UTC (2026-12-10
+03:19 JST).
 
 | Step | Done | Notes |
 | --- | --- | --- |
-| 1 Omni account and join token | Not yet | Service accounts count against users: unknown. etcd backups on Hobby: unknown |
-| 2 Compartment and quotas | Not yet | |
-| 3 Budget alert | Not yet | |
-| 4 Credential alerts | Not yet | |
-| 5 IAM user, group and policy | Not yet | |
+| 1 Omni account and join token | Account created 2026-12-09 18:40 UTC (2026-12-10 03:40 JST), Hobby, region US, instance `nebus.na-west-2.omni.siderolabs.io`. First user `omni@takuk.me` (Admin) registered and e-mail verified 2026-12-09 19:38 UTC (2026-12-10 04:38 JST), password in Bitwarden item `Omni (nebus)`. Join token `nebus`, 30 days, created in the web UI 2026-12-09 19:39 UTC (2026-12-10 04:39 JST); its value was not displayed or copied | MFA: the Auth0 sign-up and the Omni user menu offer no MFA or passkey enrolment, so the login is a password only. Service accounts count against users: no, Omni v1.14 checks them against a separate `maxServiceAccounts` limit (`internal/backend/runtime/omni/validations/auth.go`); Hobby's value for it is unknown. etcd backups on Hobby: **Settings > Backups** offers only an S3 store the owner supplies, no Sidero-hosted store |
+| 2 Compartment and quotas | 2026-12-09 18:25 UTC (2026-12-10 03:25 JST) | Quota policy `nebus-compute` as above. Limits page for `nebus`: `standard-a1-core-count` 4 and `standard-a1-memory-count` 24 available, `standard-a4-core-count` 0 |
+| 3 Budget alert | Existing budget kept, checked 2026-12-09 18:22 UTC (2026-12-10 03:22 JST) | The root already had budget `risu` (2023-07-25): monthly JPY 100, one rule **Forecast Spend** absolute JPY 1 to the owner's OCI alert address. Real spending raises the forecast, so this rule fires no later than the two rules above; none added |
+| 4 Credential alerts | 2026-12-09 18:33 UTC (2026-12-10 03:33 JST) | Topic `nebus-alerts`, e-mail subscription confirmed; rule `nebus-credential-added` matches `uploadapikey`, `createcustomersecretkey`, `createauthtoken`. Not yet tested (step 6) |
+| 5 IAM user, group and policy | 2026-12-09 18:38 UTC (2026-12-10 03:38 JST) | Group, user (capabilities: API keys only) and policy `nebus-terraform` with the five statements above |
 | 6 API key | Not yet | Rotation date: not set |
-| 7 Audit retention | Not yet | Value: unknown |
+| 7 Audit retention | 2026-12-09 18:39 UTC (2026-12-10 03:39 JST) | Value: 365 days already; nothing changed |
 | 8 HCP workspace | Not yet | |
-| 9 GitHub environment and Omni service account | Not yet | Renewal date: not set |
-| 10 age key pair | Not yet | |
+| 9 GitHub environment and Omni service account | Environment `omni` 2026-12-09 18:42 UTC (2026-12-10 03:42 JST). Service account `nebus-ci` (role Operator, public key ID `77df7a30e0f474abc797138aff5cb7b8ba457c6b`) 2026-12-09 20:28 UTC (2026-12-10 05:28 JST) on the owner's PC with `omnictl` v1.14.2; its key went straight into secret `OMNI_SERVICE_ACCOUNT_KEY` (20:28:35 UTC), and variable `OMNI_ENDPOINT` is `https://nebus.na-west-2.omni.siderolabs.io` | Required reviewer risu729, `main` only, administrators cannot bypass. Key expires 2027-12-09 20:28 UTC; renew by 2027-11-09. Whether the stored key authenticates is first shown by phase 3's sync run |
+| 10 age key pair | 2026-12-09 20:28 UTC (2026-12-10 05:28 JST), `age-keygen` v1.4.0 on the owner's PC | Identity in Bitwarden secure note `nebus age key (SOPS)` (2089 characters, the whole file); the local file and folder were deleted after the copy was checked. Recipient below |
+
+age recipient of step 10 (public, for `.sops.yaml` in phase 3):
+
+```text
+age1pq1erygeghzjkeeguyrvxe4a3sk2yj4aswnwm7ajelxutzuzf5nqmj4ekfyrkzyrpjczdgmc567d8fkdhszq3ss39szqgf6mxzns6dp07cvr5pecmsrwacjsqvu22vhleczf785smd7ssu2tqn5u8dtzpyy3tkzkfw62cmyn5ew943g9mwvxc77ev4mh8ymts9wjpqq8ta6hkykez37ggy5u4qgdvtjhycmzkj9d9p34g9t7kgp8mqh8ypnesqjs4qjnj039z6kvfzj2hr5hyhyvkkpks8ww9d8wppzkdss3vgw90hpkdekuck2ncnj7my4kd6rxdzgn2p3p6xtvpzmxrzfv9c9ew3gkg5zsf2ezsr5ts82rkczdj6qzuwld6u384exr268kz5znp5tpv5685zkse9smvvq588d5zrqgu73x2gsamt5tj6frks3enz6ygpw8j7w3fgc636832pzvpgrs7uzffd59n3g7hcqjtnu2n9ecfs9vaqqxjeqsjdfyr492lzc4f3752srmkmxyd8pe4d78dlf2xxjt2tktm62rxhp3vkzgju9ye632pqwwjay6cand2cfq6y7wq8xjdekncetk3ncx7l3kugf7wsa9p9d7xfn8wvksu4k3wqra9qgr6k2vg35kss9jz9scgg9dseqxs7v6vehth3esg4d0f8msghl98zjwmap2jftgcvd280qrx6u97ng8uecqctvyyp9r3p8kdp3kq9uq262n8ggwc5hw87kry3pfjvhx996ynzs48rnk78u53ffga4v4qty8u9s3xnqd0x80gf5nw34sxrp0e7sn7p9yp0ck4sdzem7856vskas4uy22d8pwkp89wfx6wjnzyhp3smxyxh0wgqxhqus5regr2r5wa64c45fef7qkk48ggqr98j4xhzg2aja9q40w6sdpvaycrvjh2cwwldh6q6p8j6wav4jgretwjg25q89c95fmaj6qsn9u2zreez9g0qu5g4kvv54l92y24rtcssf9x2syq3q9y9leg9kum3x0esmq90py4mntpnzxkyrelssf86xpgadmf83zcwrdggrc5s3zft4qkg4jrpzem9ml4r8elvsdnvghfhgxschl2yqy9t9z8fnfr6nwm4ecplzl5rats65jn7s4en4fqanvszwn76qalct4s24schl48wekauhrj57g7v6pf2ur35v0gw8g48m02qq5lk27nc53jux2ct9m3r6fpsfl2fy0cw4xpwc3ys9a0rvheuculc3de043w86w64kd9qekfu33zunylp5wecmpw8224nxy3cax9jvx02y5mjcsms38jfu7l9ut62z3h56ps2gn0fxaqsj6vrfx7mtkc89xs6r8zts2vlhdzw2dmdndzcvvwrk5fpu5y8ue3gjyx6jcsf287l9hvq6yhqazc9fc0tseh2steexqdsnlqz9uaxtyjgz4k5t04cxwk74tgha69dmawas86az35shqleu29ree67zgpd6pl5qxej9323senxpuh9z674rjf24863t98a2ja4y0ffx8g33slh880uhpfwecsktr6qpjfu2s7ft3zgg3dwaxa2zje6ezuscp0cnjjtnfffnmw2klzgjxdvhypdgy02rvs3ezz8ldrzxjleuyzn50wjv2xmkqxv8jrxxknrrmlq83c9tc9p8z965zg92f4chn8jny93pk4tv3p3m9lzvgymkxuqv96ms3r4rq0rf7a9rm4mzsdltsf8fn8e34f54jy2ayqu905wmfh97r9jm7qeky6jue2zn8f2ckkeejj3swc68hx45hjc5z3pytuz5pgld0z0zayer26v96a6ysqnzdskpgqtl2u7r92x75wdsed8z395rd0dxlcfnwtchyv33n86pmuty3zlwplhzv7cls04tasz7t7g9xazud2kjzgr2sqwc
+```
 
 ## Sources
 
