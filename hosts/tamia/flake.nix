@@ -58,6 +58,7 @@
           yq -e '[del(.sops) | .. | select(kind == "scalar")] | all_c(tag == "!!str" and test("^ENC\\["))' "$file"
           want=$(yq '.creation_rules[] | select(.path_regex == "^hosts/tamia/secrets\\.yaml$") | .age' \
             ${../../.sops.yaml} | tr -d ' \n' | tr , '\n' | sort)
+          yq -e '.sops | keys | all_c(. == "age" or . == "lastmodified" or . == "mac" or . == "unencrypted_suffix" or . == "version")' "$file"
           yq -e '.sops.age | all_c(.recipient | test("^age1pq1"))' "$file"
           have=$(yq '.sops.age[].recipient' "$file" | sort)
           test -n "$want"

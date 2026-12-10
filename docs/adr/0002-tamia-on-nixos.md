@@ -64,7 +64,7 @@ above replaces it without reinstalling.
   `hosts/tamia/secrets.yaml`, encrypted with sops to the owner's age key and to tamia's
   own age key, both post-quantum hybrid (`age1pq1…`), and decrypted on tamia by
   sops-nix. The file is public, so no classical recipient is added: sops-nix's default
-  of deriving tamia's key from its Ed25519 SSH host key is turned off (owner,
+  of deriving tamia's keys from its Ed25519 and RSA SSH host keys is turned off (owner,
   2026-12-10 14:01 UTC (23:01 JST)).
 - `cloudflared` keeps the existing tunnel and token, so the infra resources and kogane
   do not change.

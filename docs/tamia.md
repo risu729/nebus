@@ -105,9 +105,10 @@ tamia decrypts with its own post-quantum age identity (`age-keygen -pq`, recipie
 `--extra-files`, so it can decrypt on its first boot. Every recipient in `.sops.yaml`
 must be `age1pq1…`: the file is public, and a classical recipient (such as one derived
 from an SSH host key with `ssh-to-age`) would let a future quantum computer decrypt it
-(owner, 2026-12-10 14:01 UTC (23:01 JST)). The SSH host keys are not used for secrets;
-NixOS makes them at the first boot. OpenSSH 10.6 has no post-quantum host key type, but
-its default key exchange, `mlkem768x25519-sha256`, is post-quantum hybrid.
+(owner, 2026-12-10 14:01 UTC (23:01 JST)). The SSH host keys are not used for secrets.
+NixOS 26.11 makes them at the first boot: RSA, Ed25519 and the hybrid post-quantum
+ML-DSA-44/Ed25519 (`services.openssh.hostKeys`), and sshd's first key exchange is the
+hybrid `mlkem768x25519-sha256`.
 
 ## Install
 
@@ -134,11 +135,13 @@ checkout of this repository. `work/` is ignored by Git.
    separated by a comma.
 
 3. Encrypt the three values to the recipients of `.sops.yaml`, the owner typing them:
-   either `sops edit hosts/tamia/secrets.yaml` after `sops updatekeys` (both need the
-   owner's identity from Bitwarden in `SOPS_AGE_KEY_FILE`), or `sops encrypt
-   --filename-override hosts/tamia/secrets.yaml` of a plaintext kept in `/dev/shm` and
-   shredded afterwards. The flake's `secrets` check (CI) fails if a value is not
-   encrypted or the file's recipients differ from `.sops.yaml`.
+   either `nix shell nixpkgs#sops -c sops edit hosts/tamia/secrets.yaml` after
+   `sops updatekeys` (both need the owner's identity from Bitwarden in
+   `SOPS_AGE_KEY_FILE`), or
+   `sops encrypt --filename-override hosts/tamia/secrets.yaml --output hosts/tamia/secrets.yaml`
+   of a plaintext kept in `/dev/shm` and shredded afterwards. The flake's `secrets`
+   check (CI) fails if a value is not encrypted or the file's recipients differ from
+   `.sops.yaml`.
 
 4. Open a PR with `.sops.yaml` and `secrets.yaml`, and merge it once CI passes.
 
