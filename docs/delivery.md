@@ -8,7 +8,8 @@ repository settings and merging.
 - [`ci.yml`](../.github/workflows/ci.yml) runs `mise run check` with the locked tools
   on every PR, every main push and on manual dispatch. Its single job, `CI Check`, is
   the status check the `main` ruleset requires. A newer push to a PR cancels its older
-  run; every main push finishes its own run.
+  run; every main push finishes its own run. The same job then installs Nix and runs
+  `nix flake check` and a build of tamia's system ([tamia](tamia.md)).
 - [`codeql.yml`](../.github/workflows/codeql.yml) analyzes the GitHub Actions workflows
   (`actions`) with the `security-extended` queries on every PR, every main push and
   weekly. It is risu729/pateat's workflow with another schedule and language list. It

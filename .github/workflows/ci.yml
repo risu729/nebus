@@ -25,7 +25,7 @@ jobs:
   verify:
     name: CI Check
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
@@ -43,3 +43,13 @@ jobs:
         env:
           # Read-only job token for the upstream lookups of pinact and zizmor's online audits.
           GITHUB_TOKEN: ${{ github.token }}
+      # tamia's NixOS flake (docs/tamia.md). Part of the required job, so a change that
+      # does not build or is not formatted cannot merge and reach tamia through comin.
+      - name: Install Nix
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Check tamia's flake
+        run: nix flake check --no-update-lock-file ./hosts/tamia
+      - name: Build tamia's system
+        run: >-
+          nix build --no-update-lock-file --no-link
+          ./hosts/tamia#nixosConfigurations.tamia.config.system.build.toplevel

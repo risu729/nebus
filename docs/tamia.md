@@ -1,0 +1,182 @@
+# tamia
+
+tamia is the owner's home server, a GMKtec NucBox G3 Plus on home Wi-Fi. It runs
+NixOS from [`hosts/tamia/`](../hosts/tamia/), deployed by comin
+([ADR 0002](adr/0002-tamia-on-nixos.md)).
+
+Status on 2026-12-10: the configuration builds (locally; CI builds it on every PR);
+tamia still runs the Ubuntu installed by hand, and the secrets in
+`hosts/tamia/secrets.yaml` are placeholders encrypted only to the owner. Nothing here
+has been applied.
+
+## What runs
+
+| File | What it sets |
+| --- | --- |
+| [`flake.nix`](../hosts/tamia/flake.nix) | Inputs: nixpkgs `nixos-26.11`, disko, sops-nix, comin; output `nixosConfigurations.tamia` |
+| [`configuration.nix`](../hosts/tamia/configuration.nix) | systemd-boot, sops-nix's file, comin |
+| [`hardware.nix`](../hosts/tamia/hardware.nix) | Kernel modules and CPU; replaced by the generated file at the install |
+| [`disko.nix`](../hosts/tamia/disko.nix) | `/dev/nvme0n1`: 1 GiB ESP on `/boot`, 4 GiB swap, ext4 root |
+| [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, wpa_supplicant, 10.1.0.10/32 on `lo` |
+| [`ssh.nix`](../hosts/tamia/ssh.nix) | sshd for Cloudflare's short-lived certificates only; user `risu` |
+| [`cloudflared.nix`](../hosts/tamia/cloudflared.nix) | Connector of tunnel `tamia` with `--token-file` |
+| [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman on 127.0.0.1:3000 |
+| [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), hardware watchdog, Nix garbage collection |
+
+- SSH: tunnel `tamia` serves `ssh://localhost:22`, and Access for Infrastructure target
+  `tamia` reaches 10.1.0.10. Policy `Owner SSH` allows the username `risu` (read from
+  the Access API on 2026-12-10). sshd trusts two CAs: the account's
+  (`GET /accounts/{account_id}/access/gateway_ca`), used by Access for Infrastructure,
+  and that of the SSH application `tamia` for `tamia.risunosu.com`
+  (`GET /accounts/{account_id}/access/apps/{app_id}/ca`). No `authorized_keys`, no
+  passwords; port 22 is closed on the LAN.
+- Chrome: reachable only on the host. A hostname on tunnel `tamia` behind an Access
+  application for the owner is pending in risu729/infra. The image runs Chrome with
+  `--no-sandbox` and gives its terminal passwordless sudo inside the container, so the
+  Access application is its only protection.
+- The daily reboot is the owner's choice (2026-12-10 02:21 UTC (11:21 JST)): whatever
+  goes wrong clears by itself.
+
+## Changes and deployment
+
+comin on tamia fetches `https://github.com/risu729/nebus.git` every 60 seconds (its
+default), builds `hosts/tamia` and:
+
+- on a new commit of `main`, runs `switch-to-configuration switch`: the change is live
+  and becomes the boot default;
+- on a new commit of branch `testing-tamia`, runs `switch-to-configuration test`: live
+  until the next reboot, which returns to the last `main` deployment.
+
+To change tamia, open a PR. CI builds the system (`CI Check`). For a change that could
+cut tamia off (network, SSH, `cloudflared`, boot), rebase the PR on the current `main`
+and push its head to `testing-tamia` first. comin deploys a testing commit only when it
+is on top of the newest `main` commit it has fetched, and otherwise only records an
+error, so check with `comin status` that the commit was deployed. Then check that SSH
+through the tunnel works and the tunnel is healthy before merging. A deployment from
+`testing-tamia` ends at the next reboot, 16:55 UTC (01:55 JST) at the latest.
+
+Anyone who can push to `testing-tamia` runs code as root on tamia without a PR or CI,
+because the `main` ruleset does not cover that branch. A ruleset for it is pending.
+
+To roll back, revert the PR. If tamia is unreachable, choose an older generation in
+the systemd-boot menu at the console.
+
+On tamia, `comin status` shows the deployed commit, and `journalctl -u comin` the
+builds.
+
+## Dependency updates
+
+Renovate ([development](development.md#updating-dependencies)):
+
+- The `nix` manager (enabled in `.github/renovate.json`) moves `nixpkgs` to a new
+  release branch and relocks all inputs in the weekly lock file maintenance.
+- disko and comin follow release tags. The `nix` manager only relocks a tag, so a
+  custom manager updates the tag in `flake.nix`. Its PR fails CI until someone runs
+  `nix flake lock ./hosts/tamia` and pushes `flake.lock`.
+- A custom manager updates the Chrome image's tag and digest.
+- Nothing under `hosts/` automerges: a merge deploys to tamia.
+
+## Secrets
+
+`hosts/tamia/secrets.yaml` is encrypted with sops to the owner's age recipient and,
+once added, tamia's. Edit it only with `sops` and never commit it decrypted.
+
+| Key | Content |
+| --- | --- |
+| `cloudflared-token` | The token of tunnel `tamia` (the one the current connector uses) |
+| `wireless-conf` | wpa_supplicant network block, below |
+| `risu-password` | Login and sudo password hash of `risu` from `mkpasswd -m yescrypt` |
+
+`wireless-conf` holds the whole block, so the network name is not in the public file
+tree. For WPA2, use the hexadecimal `psk` that `wpa_passphrase` prints rather than the
+passphrase. A WPA3-only network needs the passphrase in quotes with `key_mgmt=SAE` and
+`ieee80211w=2` instead.
+
+```text
+network={
+  ssid="<network name>"
+  psk=<64 hexadecimal characters>
+}
+```
+
+tamia's recipient is derived from its SSH host key, which is made before the install
+and given to it with `--extra-files`, so tamia can decrypt on its first boot.
+
+## Install
+
+The install erases tamia's disk. The owner approves the date and does it at home with
+a LAN cable; tunnel `tamia` (SSH, `tamia-exit`, kogane's `TAMIA` binding) is down from
+the erase until NixOS starts `cloudflared`.
+
+### Before the day
+
+On a Linux machine with Nix (on the thinkpad, Nix in WSL; not yet verified), in a
+checkout of this repository. `work/` is ignored by Git.
+
+1. Make tamia's host key and keep it, because a reinstall must reuse it:
+
+   ```sh
+   mkdir -p work/tamia/etc/ssh
+   ssh-keygen -t ed25519 -N "" -C tamia -f work/tamia/etc/ssh/ssh_host_ed25519_key
+   ```
+
+   Save both files in Bitwarden.
+
+2. Put the owner's age identity from Bitwarden in a file outside the repository and
+   point `SOPS_AGE_KEY_FILE` at it; both sops commands below need it.
+
+3. Add tamia's age recipient
+   (`nix shell nixpkgs#ssh-to-age -c ssh-to-age < work/tamia/etc/ssh/ssh_host_ed25519_key.pub`)
+   to `.sops.yaml` after the owner's, separated by a comma, then re-encrypt:
+   `nix shell nixpkgs#sops -c sops updatekeys hosts/tamia/secrets.yaml`.
+
+4. Run `nix shell nixpkgs#sops -c sops edit hosts/tamia/secrets.yaml` and enter the
+   three values. The owner types them. The flake's `secrets` check (CI) fails if a value
+   is not encrypted or the file's recipients differ from `.sops.yaml`.
+
+5. Open a PR with `.sops.yaml` and `secrets.yaml`, and merge it once CI passes.
+
+### On the day
+
+1. Connect tamia's wired port to the router and note its address. tamia is still on
+   Ubuntu and reachable through the tunnel.
+
+2. On Ubuntu, let the Nix machine log in as root over the LAN: append its SSH public
+   key to `/root/.ssh/authorized_keys`, and check that `sudo sshd -T | grep -i
+   permitrootlogin` does not say `no`.
+
+3. From the Nix machine, in the repository:
+
+   ```sh
+   nix run github:nix-community/nixos-anywhere/1.14.0 -- \
+     --flake ./hosts/tamia#tamia \
+     --generate-hardware-config nixos-generate-config ./hosts/tamia/hardware.nix \
+     --extra-files work/tamia \
+     --target-host root@<wired address>
+   ```
+
+   nixos-anywhere kexecs into its installer (wired network only), partitions with
+   `disko.nix`, installs and reboots.
+
+4. With the cable still in, on the console (port 22 is closed on the LAN), check
+   `networkctl` (the Wi-Fi interface is `routable`), `systemctl status cloudflared`,
+   and SSH through the tunnel as `risu`.
+
+5. Unplug the cable, reboot, and check SSH through the tunnel again.
+
+6. Open a PR with the generated `hardware.nix` and merge it. Until then comin deploys
+   the hand-written one from `main`.
+
+7. Check the Cloudflare dashboard: tunnel `tamia` healthy, and the exit IP through
+   `tamia-exit`.
+
+## Pending
+
+- Chrome's hostname and Access application, in risu729/infra.
+- A ruleset that limits pushes to `testing-tamia` (a GitHub setting; owner approval).
+- Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
+  TPM2, not yet checked on this model.
+- Verify at the install: SSH through `tamia.risunosu.com` (its certificates carry the
+  login email's local part as principal, which must be `risu`), RTL8852BE on NixOS, a
+  `network` block read through wpa_supplicant's `-I` file, the hardware watchdog driver,
+  and that Nix runs in the thinkpad's WSL.

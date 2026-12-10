@@ -12,6 +12,40 @@
       "description": "The OCI workflow applies merged oci/ changes automatically, so review them before merging (ADR 0001, 2026-12-09). Overrides the preset's automerge. See docs/development.md.",
       "matchFileNames": ["oci/**"],
       "automerge": false
+    },
+    {
+      "description": "linuxserver tags are <Chrome version>-<package release>-ls<build>; compare the Chrome version, then the ls build.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/linuxserver/chrome"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-\\d+-ls(?<revision>\\d+)$"
+    },
+    {
+      "description": "comin deploys every merge under hosts/ to the machine within a minute, so review host updates before merging (docs/tamia.md). Overrides the preset's automerge.",
+      "matchFileNames": ["hosts/**"],
+      "automerge": false
+    }
+  ],
+  "nix": {
+    "enabled": true
+  },
+  "customManagers": [
+    {
+      "description": "Flake inputs pinned to a release tag. The nix manager only relocks them, so it would never move the tag; this updates flake.nix, and the flake.lock change is made by hand (docs/tamia.md).",
+      "customType": "regex",
+      "managerFilePatterns": ["/^hosts/[^/]+/flake\\.nix$/"],
+      "matchStrings": [
+        "url = \"github:(?<depName>[^/\"]+/[^/\"]+)/(?<currentValue>v\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "description": "Container images of NixOS hosts, written as tag@digest.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^hosts/[^/]+/.+\\.nix$/"],
+      "matchStrings": [
+        "image = \"(?<depName>[^:\"@]+):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }
