@@ -89,11 +89,11 @@ The repository adds two rules, as risu729/infra does:
 - Each root's `required_version` keeps its range (`rangeStrategy: "replace"`); without
   it the preset's `:pinVersions` would pin it to the exact version that mise already
   pins.
-- Nothing under `oci/` automerges, because the OCI workflow applies a merge automatically
-  (owner decisions of 2026-12-09 13:27 and 13:53 UTC (22:27 and 22:53 JST),
-  [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Review the PR's speculative plan
-  and merge it when it shows only the update. `omni/`, `kubernetes/` and the workflow
-  holding the Omni key join this rule when they land.
+- Nothing under `oci/` automerges, because the OCI workflow applies a merge
+  automatically (owner decisions of 2026-12-09 13:27 and 13:53 UTC (22:27 and 22:53
+  JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Review the PR's speculative
+  plan and merge it when it shows only the update. `omni/`, `kubernetes/` and the
+  workflow holding the Omni key join this rule when they land.
 
 After changing a pinned tool version by hand, run `mise install`, review `mise.lock` and
 `.mise/locks/`, and run the full checks.

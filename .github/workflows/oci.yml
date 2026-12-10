@@ -41,7 +41,9 @@ jobs:
   plan:
     name: Plan
     # Fork PRs get no secrets and are turned off for this repository anyway.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      ${{ github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment: oci-plan
@@ -68,14 +70,15 @@ jobs:
           TF_VAR_fingerprint: ${{ vars.OCI_FINGERPRINT }}
           TF_VAR_compartment_ocid: ${{ vars.OCI_COMPARTMENT_OCID }}
         # The read-only R2 token cannot write the lock object, hence -lock=false.
-        run: |
+        run: |-
           tofu -chdir=oci init -lockfile=readonly > /dev/null
           tofu -chdir=oci plan -lock=false -out=tfplan > /dev/null
-          tofu -chdir=oci show -json tfplan | .github/scripts/plan-summary.sh >> "$GITHUB_STEP_SUMMARY"
+          tofu -chdir=oci show -json tfplan \
+            | .github/scripts/plan-summary.sh >> "${GITHUB_STEP_SUMMARY}"
 
   apply:
     name: Apply
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     environment: oci-apply
@@ -103,8 +106,9 @@ jobs:
           TF_VAR_compartment_ocid: ${{ vars.OCI_COMPARTMENT_OCID }}
         # Standard output carries attribute values, so only errors (standard error) and
         # the summary reach the log.
-        run: |
+        run: |-
           tofu -chdir=oci init -lockfile=readonly > /dev/null
           tofu -chdir=oci plan -out=tfplan > /dev/null
-          tofu -chdir=oci show -json tfplan | .github/scripts/plan-summary.sh >> "$GITHUB_STEP_SUMMARY"
+          tofu -chdir=oci show -json tfplan \
+            | .github/scripts/plan-summary.sh >> "${GITHUB_STEP_SUMMARY}"
           tofu -chdir=oci apply tfplan > /dev/null

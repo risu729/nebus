@@ -4,8 +4,8 @@ Status: written, not applied. Nothing exists in OCI yet; the root applies only a
 the [bootstrap](bootstrap.md) is done and the owner approves the first plan.
 
 [`oci/`](../oci/) is the OpenTofu root for OCI, run by the
-[`OCI` workflow](../.github/workflows/oci.yml) in GitHub Actions. It follows section 1 of
-[issue 11](https://github.com/risu729/nebus/issues/11) and
+[`OCI` workflow](../.github/workflows/oci.yml) in GitHub Actions. It follows section 1
+of [issue 11](https://github.com/risu729/nebus/issues/11) and
 [ADR 0001](adr/0001-talos-on-oci-with-omni.md).
 
 ## How it runs
