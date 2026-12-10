@@ -169,5 +169,18 @@ node's `fault_domain` in a PR so OCI picks one.
   internet gateway, the default route table and security list, subnet `nodes`, NSG
   `nodes` with its two rules and bucket `nebus-images`. The state in R2
   (`oci/terraform.tfstate`) holds only `encrypted_data`.
-- Not yet checked: that the default security list has no rules, and the image and
-  nodes.
+- 2026-12-10 11:33 UTC (20:33 JST),
+  [OCI run](https://github.com/risu729/nebus/actions/runs/48536465615) for
+  [274c65b](https://github.com/risu729/nebus/commit/274c65b): imported image
+  `talos-v1.14.8-oracle-arm64` (state `AVAILABLE`, launch mode and network type
+  `PARAVIRTUALIZED`, firmware `BIOS`, `size-in-mbs` 47,694) and made it compatible with
+  `VM.Standard.A1.Flex`, next to the x86 shapes OCI lists for any imported image. The
+  three instances failed with `400-QuotaExceeded` on `standard-a1-core-regional-count`
+  ([bootstrap step 2](bootstrap.md#2-oci-compartment-and-quotas)). After the quota was
+  fixed,
+  [a run at 11:55 UTC (20:55 JST)](https://github.com/risu729/nebus/actions/runs/48540273390)
+  failed with `500-InternalError, Out of host capacity` for all three.
+- The PR plan of [PR 44](https://github.com/risu729/nebus/pull/44) read
+  `oci_identity_availability_domains` for the tenancy with the read-only user, which
+  has no tenancy-level grant, so listing availability domains needs none.
+- Not yet checked: that the default security list has no rules, and the nodes.
