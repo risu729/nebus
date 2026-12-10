@@ -72,8 +72,8 @@ Where to start:
 - 2026-12-09 13:53 UTC (22:53 JST), answering open decision 12 of
   [issue 11](https://github.com/risu729/nebus/issues/11): Renovate does not automerge
   updates under `oci/`, `omni/` and `kubernetes/`, or in the workflow that holds the
-  Omni service account key. Tooling updates keep the shared preset's automerge. Not
-  implemented yet, because none of those files exist.
+  Omni service account key. Tooling updates keep the shared preset's automerge.
+  Implemented for `oci/` with that root; the others follow when their files land.
 - 2026-12-09 14:42 UTC (23:42 JST), accepting the recommendations for open decisions
   2, 3, 4, 5, 7, 9, 10 and 11 of [issue 11](https://github.com/risu729/nebus/issues/11):
   - Terraform reaches OCI with an API signing key of a dedicated IAM user, passed from
@@ -93,7 +93,8 @@ Where to start:
   - Speculative plans of same-repository branches, Renovate's included, run with the
     OCI key in this public repository, with the guards in issue 11: fork PRs never
     plan, only the owner and agents push branches, plan output is visible only in HCP,
-    and the quotas cap what a leaked key can start.
+    and the quotas cap what a leaked key can start. (Since 2026-12-10 PR plans use a
+    read-only key instead; see below.)
   - PostgreSQL is one CloudNativePG cluster with a database per application, for half
     the memory of a cluster per application; a separate cluster only for an
     application that needs its own version or schedule. Redis is one Valkey without a
@@ -134,6 +135,23 @@ Where to start:
   and eviction requirements. Infisical also asks to back Redis up and to replicate it,
   since a single instance is a single point of failure; neither is part of this
   decision, and the volume is tied to one node.
+- 2026-12-10 10:02 UTC (19:02 JST), after HashiCorp suspended HCP Terraform on
+  2026-12-09 following unauthorized access
+  ([HCSEC-2026-64](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)):
+  HCP Terraform is replaced by GitHub Actions, OpenTofu and R2, which keeps secrets
+  and state with providers already in use instead of another SaaS. This supersedes the
+  HCP parts of the decisions above; 10:04 UTC (19:04 JST) approved the layout:
+  - State is in R2 bucket `nebus-tfstate`, encrypted by OpenTofu with a passphrase.
+    The bucket, its two tokens (read-only and read-write, both for this bucket only)
+    and the passphrase are made by hand outside any root, and an owner's emergency
+    apply from their PC needs no workflow.
+  - PRs plan in GitHub environment `oci-plan` with the read-only R2 token and the API
+    key of a read-only IAM user, `nebus-terraform-read`, since code in a PR can read the
+    environment's secrets. A merge to `main` applies automatically in environment
+    `oci-apply`, which only `main` can use, with the read-write token and the key of
+    `nebus-terraform`.
+  - Plan output used to be visible only in HCP; Actions logs of this public repository
+    are public, so the workflow logs only the changed resources' addresses and actions.
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement

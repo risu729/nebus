@@ -41,28 +41,59 @@ mise run check
 | `hk-validate`, `pkl-format` | hk configuration |
 | `betterleaks` | Secrets |
 
-The shared catalog has no Terraform group, so `hk.pkl` adds hk's own builtins from the
-preset's hk release, as risu729/infra does: `terraform fmt`, `terraform validate` and
-TFLint's bundled `terraform` plugin with its `recommended` preset. They select `*.tf`
-files, so they run once the first Terraform root exists. The validate step sets
+The shared catalog has no OpenTofu group, so `hk.pkl` adds hk's own builtins from the
+preset's hk release: `tofu fmt`, `tofu validate` and TFLint's bundled `terraform`
+plugin with its `recommended` preset. They select `*.tf` files, so they run in every
+root: today only [`oci/`](../oci/). The validate step sets
 `TF_CLI_ARGS_init=-lockfile=readonly`, so it never rewrites a root's
 `.terraform.lock.hcl`. `.tflint.hcl` sets nothing; `TFLINT_CONFIG_FILE` points at it so
-TFLint does not read a personal `~/.tflint.hcl`. When the first root lands, commit its
-`.terraform.lock.hcl` and add a `terraform:init:<root>` task like risu729/infra's.
+TFLint does not read a personal `~/.tflint.hcl`. `mise run tofu:init:oci` installs the
+locked providers without connecting to the state backend.
 
 Checks need no cloud credentials. pinact and zizmor's online audits read upstream
 action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
 
+## OpenTofu
+
+The roots run on OpenTofu, not Terraform (owner decision 2026-12-10 10:02 UTC (19:02
+JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Each root commits its own
+`.terraform.lock.hcl`, with providers from `registry.opentofu.org`. The OpenTofu
+version is pinned exactly in `mise.toml`, which CI and the workflows install, and as a
+patch range (`~> 1.13.11`) in each root's `required_version`.
+
+When changing a provider version, regenerate the root's lock file on a machine that
+reaches the OpenTofu registry:
+
+```sh
+mise exec -- tofu -chdir=oci init -backend=false -input=false -upgrade
+mise exec -- tofu -chdir=oci providers lock -platform=linux_amd64
+```
+
+The lock file holds the `h1:` checksum for `linux_amd64` (CI, the workflows and WSL)
+and the `zh:` checksums of every platform's package. Another platform needs its own
+`-platform=` run before `-lockfile=readonly` accepts it.
+
 ## Updating dependencies
 
 Renovate inherits the [shared preset](https://github.com/risu729/renovate-config)
-through [`.github/renovate.json`](../.github/renovate.json), with no repository
-overrides. The preset pins versions and waits one day after a release where timestamps
-are available. Once the required checks pass, it automerges digest updates, minor and
-patch updates of versions 1.0 and later (`:automergeMinor`), and every update of mise
-itself. Major updates and minor and patch updates of 0.x tools (for example TFLint,
-oxfmt and rumdl) stay open for review. The preset also updates the mise version in
-workflows and the hk and hk-config imports in `hk.pkl`.
+through [`.github/renovate.json`](../.github/renovate.json). The preset pins versions
+and waits one day after a release where timestamps are available. Once the required
+checks pass, it automerges digest updates, minor and patch updates of versions 1.0 and
+later (`:automergeMinor`), and every update of mise itself. Major updates and minor and
+patch updates of 0.x tools (for example TFLint, oxfmt and rumdl) stay open for review.
+The preset also updates the mise version in workflows and the hk and hk-config imports
+in `hk.pkl`.
+
+The repository adds two rules, as risu729/infra does:
+
+- Each root's `required_version` keeps its range (`rangeStrategy: "replace"`); without
+  it the preset's `:pinVersions` would pin it to the exact version that mise already
+  pins.
+- Nothing under `oci/` automerges, because the OCI workflow applies a merge
+  automatically (owner decisions of 2026-12-09 13:27 and 13:53 UTC (22:27 and 22:53
+  JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Review the PR's speculative
+  plan and merge it when it shows only the update. `omni/`, `kubernetes/` and the
+  workflow holding the Omni key join this rule when they land.
 
 After changing a pinned tool version by hand, run `mise install`, review `mise.lock` and
 `.mise/locks/`, and run the full checks.
