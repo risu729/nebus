@@ -1,5 +1,6 @@
 # Recipients for sops. The owner's key is the post-quantum age key of bootstrap step 10
-# (docs/bootstrap.md); tamia's key is derived from its SSH host key (docs/tamia.md).
+# (docs/bootstrap.md); tamia's is its own post-quantum age key (docs/tamia.md). Every
+# recipient here must be age1pq1…, or the public ciphertext loses post-quantum protection.
 creation_rules:
   - path_regex: ^hosts/tamia/secrets\.yaml$
     age: >-

@@ -15,6 +15,12 @@
   boot.loader.efi.canTouchEfiVariables = true;
 
   sops.defaultSopsFile = ./secrets.yaml;
+  # tamia's own post-quantum age identity (age1pq1…), put there by the install
+  # (docs/tamia.md). The SSH host keys, which sops-nix would use by default, are
+  # Ed25519 and RSA, so secrets.yaml would not stay post-quantum protected.
+  sops.age.keyFile = "/var/lib/sops-nix/key.txt";
+  sops.age.sshKeyPaths = [ ];
+  sops.gnupg.sshKeyPaths = [ ];
 
   # comin pulls this repository and deploys nixosConfigurations.tamia; branch
   # testing-tamia is deployed with `switch-to-configuration test`.
