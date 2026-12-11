@@ -1,5 +1,5 @@
-# Written from the installed Ubuntu's lspci before the first install (GMKtec NucBox G3 Plus,
-# Intel N150). Replace it with the output of `nixos-anywhere --generate-hardware-config`.
+# From `nixos-generate-config` on tamia (GMKtec NucBox G3 Plus, Intel N150), without
+# `dm-snapshot`, which only the previous Ubuntu's LVM needed.
 { config, modulesPath, ... }:
 {
   imports = [ (modulesPath + "/installer/scan/not-detected.nix") ];
@@ -10,8 +10,6 @@
     "xhci_pci"
     "ahci"
     "nvme"
-    "usb_storage"
-    "sd_mod"
     "sdhci_pci"
   ];
   boot.kernelModules = [ "kvm-intel" ];

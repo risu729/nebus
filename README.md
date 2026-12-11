@@ -10,8 +10,7 @@ Omni, with infrastructure in Terraform
 proposed in [issue 11](https://github.com/risu729/nebus/issues/11).
 
 [`hosts/tamia/`](hosts/tamia/) is the NixOS configuration of the home server tamia
-([ADR 0002](docs/adr/0002-tamia-on-nixos.md), [runbook](docs/tamia.md)), not installed
-yet.
+([ADR 0002](docs/adr/0002-tamia-on-nixos.md), [runbook](docs/tamia.md)).
 
 Start with [the documentation index](docs/README.md) and
 [the development guide](docs/development.md).
