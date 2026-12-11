@@ -39,9 +39,14 @@ secure note `tamia age key (SOPS)`.
   `cloudflared` itself, not through FORWARD; Gateway network policy `Block tamia
   containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual network, made by hand on
   2026-12-11 13:38 UTC (22:38 JST), not yet in Terraform) keeps WARP clients out of
-  10.88.0.0/16 ([risu729/infra#283](https://github.com/risu729/infra/issues/283)). A
-  hostname on tunnel `tamia` behind an Access application for the owner is pending in
-  risu729/infra. The image runs Chrome with `--no-sandbox` and
+  10.88.0.0/16 ([risu729/infra#283](https://github.com/risu729/infra/issues/283)).
+  Chrome is at `https://desk.risunosu.com`: tunnel `tamia` serves it from
+  `http://localhost:3000` with "Protect with Access" (cloudflared rejects requests
+  without application `desk`'s Access token), behind Access policy `Owner access`
+  (email one-time PIN, 24-hour session); made by hand on 2026-12-11 15:10 UTC (00:10
+  JST), not yet in Terraform
+  ([risu729/infra#284](https://github.com/risu729/infra/issues/284)). The image runs
+  Chrome with `--no-sandbox` and
   `--password-store=basic`. `HARDEN_DESKTOP` removes the desktop's terminals, the
   passwordless sudo and `xdg-open` inside the container, and Selkies' file transfers:
   files reach Chrome only from tamia: `/var/lib/chrome` (its `/config`) and
@@ -49,10 +54,9 @@ secure note `tamia age key (SOPS)`.
   from the Nix store.
   `SELKIES_ALLOWED_ORIGINS = ""` restores Selkies' same-origin check, which the image
   sets to `*`: a browser opens the stream's WebSocket only from a page whose Origin
-  matches the request's Host. Selkies has no login of its own: until Chrome's hostname
-  exists, the SSH login (`ssh -L 3000:127.0.0.1:3000`) is its only gate (owner,
-  2026-12-11 14:40 UTC (23:40 JST): Access will be trusted, so no basic auth and no
-  sharing switches).
+  matches the request's Host. Selkies has no login of its own: Access is its gate, and
+  an SSH forward (`ssh -L 3000:127.0.0.1:3000`) also reaches it (owner, 2026-12-11
+  14:40 UTC (23:40 JST): Access is trusted, so no basic auth and no sharing switches).
 - Chrome's extensions (owner, 2026-12-11 14:40 UTC (23:40 JST)):
   - Claude in Chrome comes from the Chrome Web Store through the managed policy
     `ExtensionSettings` (`normal_installed`): Chrome installs and updates it, and the
@@ -311,9 +315,6 @@ has not been tried.
 
 ## Pending
 
-- Chrome's hostname and Access application, in risu729/infra. Proposed, not yet
-  decided: "Protect with Access" on the tunnel's ingress rule, so cloudflared itself
-  checks the Access token.
 - Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
   TPM2; tamia has one (`/dev/tpmrm0`), not tried for this.
 - Verify SSH through `tamia.risunosu.com` (its certificates carry the login email's

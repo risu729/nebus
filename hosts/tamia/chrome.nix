@@ -1,5 +1,5 @@
 # A resident Chrome that the owner and agents use remotely, shown in a browser by Selkies.
-# Reached through an SSH local forward until its hostname behind Cloudflare Access exists
+# Reached at desk.risunosu.com behind Cloudflare Access, through tunnel tamia
 # (docs/tamia.md).
 { pkgs, ... }:
 let
