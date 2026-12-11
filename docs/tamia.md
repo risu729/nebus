@@ -41,11 +41,11 @@ checkout. Nothing here has been applied.
   into `podman+` that do not come from it; otherwise a LAN host routing 10.88.0.0/16
   through tamia would reach Selkies. Traffic of virtual network `tamia-exit` leaves from
   `cloudflared` itself, not through FORWARD, so a WARP client on it may reach
-  10.88.0.0/16 unless split tunnels or a Gateway policy exclude it (see Pending). A hostname on tunnel `tamia`
-  behind an Access application for the owner is pending in risu729/infra. The image
-  runs Chrome with `--no-sandbox` and `--password-store=basic`, and gives its terminal
-  passwordless sudo inside the container, so the Access application is its only
-  protection (see Pending).
+  10.88.0.0/16 unless split tunnels or a Gateway policy exclude it (see Pending). A
+  hostname on tunnel `tamia` behind an Access application for the owner is pending in
+  risu729/infra. The image runs Chrome with `--no-sandbox` and
+  `--password-store=basic`, and gives its terminal passwordless sudo inside the
+  container, so the Access application is its only protection (see Pending).
 - The daily reboot is the owner's choice (2026-12-10 02:21 UTC (11:21 JST)): whatever
   goes wrong clears by itself.
 
@@ -187,9 +187,14 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
    tamia is still on Ubuntu and reachable through the tunnel.
 
 2. On Ubuntu, let the Nix machine log in as root over the LAN: append its SSH public
-   key to `/root/.ssh/authorized_keys`. Check that
-   `sudo sshd -T | grep -iE 'permitrootlogin|authorizedkeysfile|pubkeyauthentication|authenticationmethods|listenaddress|allowusers'`
-   allows it, then `ssh root@<wired address> true` from the Nix machine. Check that
+   key to `/root/.ssh/authorized_keys`. Check that sshd allows it:
+
+   ```sh
+   sudo sshd -T | grep -iE 'permitrootlogin|authorizedkeysfile|pubkeyauthentication'
+   sudo sshd -T | grep -iE 'authenticationmethods|listenaddress|allowusers'
+   ```
+
+   Then run `ssh root@<wired address> true` from the Nix machine. Check that
    `stat -c %a work/tamia/var/lib/sops-nix/key.txt` prints `600`: keep the checkout on
    WSL's own file system, since a Windows drive (`/mnt/c`) loses the mode.
 
