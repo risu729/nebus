@@ -276,9 +276,9 @@ R2 and reads its credentials from two GitHub environments.
    Create the two environments of item 4 first, then paste each token's Access Key ID
    and Secret Access Key from Cloudflare's token page, which shows them only once,
    straight into its environment's secrets (item 4 below). They are kept nowhere else,
-   so a lost value means a new token. The owner decided on 2026-12-11
-   at 11:15 UTC (20:15 JST) not to keep the tokens in Bitwarden: the workflow reads them
-   from GitHub, and an emergency apply makes its own token.
+   so a lost value means a new token. The owner decided on 2026-12-11 at 11:15 UTC
+   (20:15 JST) not to keep the tokens in Bitwarden: the workflow reads them from GitHub,
+   and an emergency apply makes its own token.
 
 3. In Bitwarden, generate a 64-character passphrase (letters and digits) in item
    `nebus tfstate passphrase`. It encrypts the state and plans (`oci/encryption.tf`); a
