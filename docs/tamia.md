@@ -4,13 +4,9 @@ tamia is the owner's home server, a GMKtec NucBox G3 Plus on home Wi-Fi. It runs
 NixOS from [`hosts/tamia/`](../hosts/tamia/), deployed by comin
 ([ADR 0002](adr/0002-tamia-on-nixos.md)).
 
-Status on 2026-12-10: the configuration builds (locally; CI builds it on every PR);
-tamia still runs the Ubuntu installed by hand, and `hosts/tamia/secrets.yaml` holds the
-real values, encrypted to the owner and tamia
-([PR 49](https://github.com/risu729/nebus/pull/49)). The steps in
-[Before the day](#before-the-day) are done; tamia's age identity is in the owner's
-Bitwarden secure note `tamia age key (SOPS)` and in `work/tamia` of the thinkpad's
-checkout. Nothing here has been applied.
+Installed on 2026-12-11 06:33 UTC (15:33 JST), replacing the Ubuntu installed by hand
+([record](#record-of-2026-12-11)). tamia's age identity is also in the owner's Bitwarden
+secure note `tamia age key (SOPS)`.
 
 ## What runs
 
@@ -18,7 +14,7 @@ checkout. Nothing here has been applied.
 | --- | --- |
 | [`flake.nix`](../hosts/tamia/flake.nix) | Inputs: nixpkgs `nixos-unstable`, disko, sops-nix, comin; output `nixosConfigurations.tamia` |
 | [`configuration.nix`](../hosts/tamia/configuration.nix) | systemd-boot, sops-nix's file, comin |
-| [`hardware.nix`](../hosts/tamia/hardware.nix) | Kernel modules and CPU; replaced by the generated file at the install |
+| [`hardware.nix`](../hosts/tamia/hardware.nix) | Kernel modules and CPU, from `nixos-generate-config` on tamia |
 | [`disko.nix`](../hosts/tamia/disko.nix) | `/dev/nvme0n1`: 1 GiB ESP on `/boot`, 4 GiB swap, ext4 root |
 | [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, wpa_supplicant, 10.1.0.10/32 on `lo` |
 | [`ssh.nix`](../hosts/tamia/ssh.nix) | sshd for Cloudflare's short-lived certificates only; user `risu` |
@@ -210,7 +206,9 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
 
    `--extra-files` copies everything under `work/tamia` to `/`, so it must hold only
    `var/lib/sops-nix/key.txt` (mode 600). nixos-anywhere kexecs into its installer
-   (wired network only), partitions with `disko.nix`, installs and reboots.
+   (wired network only), partitions with `disko.nix`, installs and reboots. If tamia
+   stops answering at the kexec, see the [record](#record-of-2026-12-11): nothing is
+   erased yet, and a power cycle starts the old system.
 
    If it fails after the disk is erased while the installer is still up, fix the cause
    and run the same command with `--phases disko,install,reboot`.
@@ -223,12 +221,35 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
 
 5. Unplug the cable, reboot, and check SSH through the tunnel again.
 
-6. Open a PR with the generated `hardware.nix`, formatted with nixfmt (the flake's
-   `format` check), and merge it. Until then comin deploys the hand-written one from
-   `main`. Then delete `work/tamia` on the Nix machine: the key is in Bitwarden.
+6. If the generated `hardware.nix` differs from `main`'s in substance, open a PR with
+   the difference, formatted with nixfmt (the flake's `format` check). Leave out what
+   only the old system needed, such as `dm-snapshot` for its LVM. Then delete
+   `work/tamia` on the Nix machine: the key is in Bitwarden.
 
 7. Check the Cloudflare dashboard: tunnel `tamia` healthy, and the exit IP through
    `tamia-exit`.
+
+### Record of 2026-12-11
+
+- nixos-anywhere's kexec from Ubuntu 24.04 (Linux 7.0.0-44) left tamia unreachable on
+  the cable and the tunnel for 50 minutes; nobody saw the screen, so the cause is not
+  known. A power cycle brought Ubuntu back, with the disk untouched.
+- What worked: the same installer (`bzImage` and `initrd` of nixos-images'
+  `nixos-kexec-installer-noninteractive`, release `nixos-26.11`) started by a normal
+  reboot. Its `initrd` got the login key, the SSH host keys, the addresses and the
+  routes appended, as its `run` script does, and Ubuntu's GRUB started it once
+  (`grub-reboot` with an entry in `/boot/grub/custom.cfg`). nixos-anywhere then ran with
+  `--phases disko,install`, followed by a reboot.
+- The thinkpad (on Wi-Fi) and tamia's Wi-Fi address could not reach each other, for a
+  reason not known. While Ubuntu had both networks up, it answered the thinkpad over
+  Wi-Fi, so it needed a route to the thinkpad's address over the cable.
+- The cable's first address came from the router's leases and was then kept as a fixed
+  one. While tamia was down, the router gave it to another device, so the install used
+  100.64.1.253, which nothing answered on.
+- On NixOS, checked at 06:38 UTC (15:38 JST) and again after a power cycle without the
+  cable at 06:42 UTC (15:42 JST): Wi-Fi with RTL8852BE, the secrets, 4 tunnel
+  connections, SSH as `risu` through 10.1.0.10, comin's first deployment, Chrome on
+  127.0.0.1:3000, the watchdog (`intel_oc_wdt`, 1 minute), and no failed units.
 
 ## Pending
 
@@ -239,8 +260,6 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
   off, and basic auth from a sops secret as a second layer (linuxserver's and Selkies'
   settings; not yet checked against this image).
 - Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
-  TPM2, not yet checked on this model.
-- Verify at the install: SSH through `tamia.risunosu.com` (its certificates carry the
-  login email's local part as principal, which must be `risu`), RTL8852BE on NixOS, a
-  `network` block read through wpa_supplicant's `-I` file, the hardware watchdog driver,
-  and that Nix runs in the thinkpad's WSL.
+  TPM2; tamia has one (`/dev/tpmrm0`), not tried for this.
+- Verify SSH through `tamia.risunosu.com` (its certificates carry the login email's
+  local part as principal, which must be `risu`), and the exit IP through `tamia-exit`.
