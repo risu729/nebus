@@ -4,7 +4,7 @@ min_version = "2026.10.19"
 
 [tools]
 aube = "v2.11.3"
-node = "26.14.0"
+node = "26.15.0"
 opentofu = "1.13.11"
 tflint = "0.66.0"
 hk = "2.16.0"
