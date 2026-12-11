@@ -147,7 +147,7 @@ version in [`images.tf`](../oci/images.tf). Running nodes ignore the change.
 | --- | --- | --- |
 | `oci_core_instance.nodes["nebus-1"]` | 1 (target 2) | 6 GB (target 8 GB) |
 | `oci_core_instance.nodes["nebus-2"]` | 1 | 6 GB (target 8 GB) |
-| `oci_core_instance.nodes["nebus-3"]` | 1 | 6 GB (target 8 GB) |
+| `oci_core_instance.nodes["nebus-3"]` | 2 (`UEFI_64` test) | 6 GB (target 8 GB) |
 
 The nodes start smaller than the design's 2/1/1 OCPU and 8 GB each
 ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)): ap-osaka-1 answered every launch at
@@ -210,4 +210,15 @@ Re-run the workflow on `main` later.
 - The PR plan of [PR 44](https://github.com/risu729/nebus/pull/44) read
   `oci_identity_availability_domains` for the tenancy with the read-only user, which
   has no tenancy-level grant, so listing availability domains needs none.
-- Not yet checked: that the default security list has no rules, and the nodes.
+- 2026-12-11 12:28 UTC (21:28 JST), after 695 dispatched runs that hit host capacity,
+  [a run](https://github.com/risu729/nebus/actions/runs/48782679759) created all three
+  nodes (nebus-1 in `FAULT-DOMAIN-3`, nebus-2 and nebus-3 in `FAULT-DOMAIN-2`; nebus-1
+  at 07:32 UTC). None reached Omni: at 16:20 UTC the join token `nebus` had been used 0
+  times, nebus-1's captured serial console history was empty (0 bytes), its VNIC had
+  sent 0 bytes since 08:00 UTC, and the Console called it unresponsive. They had
+  launched with the image's `BIOS` firmware. The tenancy's global image capability
+  schema allows `BIOS` and `UEFI_64` (default `UEFI_64`), and the image has no schema of
+  its own, so nebus-3 is relaunched with `UEFI_64` (and 2 OCPU, owner 16:30 UTC) to test
+  whether firmware is the cause. If it boots, nebus-1 and nebus-2 follow and the image's
+  firmware is changed.
+- Not yet checked: that the default security list has no rules.

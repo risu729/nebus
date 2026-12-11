@@ -10,8 +10,9 @@ resource "oci_objectstorage_bucket" "images" {
 
 # Talos v1.14.8, Image Factory's oracle-arm64 for the default schematic (no
 # extensions), converted from qcow2 to a stream-optimized VMDK because the qcow2 does
-# not boot on OCI. Firmware stays at the VMDK default, BIOS: Talos's Oracle guide says
-# UEFI_64 drops to the UEFI shell. Omni upgrades Talos in place, so this image only
+# not boot on OCI. Firmware stays at the VMDK default, BIOS, as Talos's Oracle guide says,
+# but the first A1 nodes did not boot with it; nebus-3 tests UEFI_64 (instances.tf,
+# docs/infrastructure.md). Omni upgrades Talos in place, so this image only
 # seeds new nodes.
 resource "oci_core_image" "talos" {
   compartment_id = var.compartment_ocid
