@@ -61,6 +61,10 @@ secure note `tamia age key (SOPS)`.
   is its gate, and an SSH forward (`ssh -L 3000:127.0.0.1:3000`) also reaches it (owner,
   2026-12-11 14:40 UTC (23:40 JST): Access is trusted, so no basic auth and no sharing
   switches).
+- Chrome's own password manager and address and card autofill are off by the managed
+  policy (`PasswordManagerEnabled`, `AutofillAddressEnabled`,
+  `AutofillCreditCardEnabled`); Pateat fills logins from Bitwarden (owner, 2026-12-11
+  16:07 UTC (2026-12-12 01:07 JST)).
 - Chrome's extensions (owner, 2026-12-11 14:40 UTC (23:40 JST)):
   - Claude in Chrome comes from the Chrome Web Store through the managed policy
     `ExtensionSettings` (`normal_installed`): Chrome installs and updates it, and the
