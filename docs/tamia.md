@@ -22,13 +22,14 @@ secure note `tamia age key (SOPS)`.
 | [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman on 127.0.0.1:3000, its extension folder and managed policy |
 | [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), hardware watchdog, Nix garbage collection |
 
-- SSH: tunnel `tamia` serves `ssh://localhost:22`, and Access for Infrastructure target
-  `tamia` reaches 10.1.0.10. Policy `Owner SSH` allows the username `risu` (read from
-  the Access API on 2026-12-10). sshd trusts two CAs: the account's
-  (`GET /accounts/{account_id}/access/gateway_ca`), used by Access for Infrastructure,
-  and that of the SSH application `tamia` for `tamia.risunosu.com`
-  (`GET /accounts/{account_id}/access/apps/{app_id}/ca`). No `authorized_keys` (not
-  even in a home directory), no passwords; port 22 is closed on the LAN.
+- SSH: only over WARP, through Access for Infrastructure target `tamia` (10.1.0.10).
+  Policy `Owner SSH` allows the username `risu` (read from the Access API on
+  2026-12-10). sshd trusts only the account's CA
+  (`GET /accounts/{account_id}/access/gateway_ca`). No browser-rendered SSH: the SSH
+  application `tamia.risunosu.com`, its CA and its tunnel route were deleted
+  ([risu729/infra#285](https://github.com/risu729/infra/issues/285); owner, 2026-12-11
+  16:39 UTC (2026-12-12 01:39 JST)). No `authorized_keys` (not even in a home
+  directory), no passwords; port 22 is closed on the LAN.
 - Local services listen on 127.0.0.1 where they can: comin's metrics, `cloudflared`'s
   metrics (Cloudflare's image would bind 0.0.0.0) and Chrome. Still on every address:
   sshd, and UDP 5353 for mDNS (`resolvectl status` shows `+mDNS` globally and on
@@ -40,18 +41,19 @@ secure note `tamia age key (SOPS)`.
   forward chain accepts by default, so the firewall drops new forwarded connections into
   `podman+` that do not come from it; otherwise a LAN host routing 10.88.0.0/16 through
   tamia would reach Selkies. Traffic of virtual network `tamia-exit` leaves from
-  `cloudflared` itself, not through FORWARD; Gateway network policy `Block tamia
-  containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual network, made by hand on
-  2026-12-11 13:38 UTC (22:38 JST), not yet in Terraform) keeps WARP clients out of
-  10.88.0.0/16 ([risu729/infra#283](https://github.com/risu729/infra/issues/283)).
-  Chrome is at `https://desk.risunosu.com` (owner asked for the hostname on 2026-12-11
-  15:08 UTC (2026-12-12 00:08 JST) and chose the name at 15:09 UTC (00:09 JST)). Tunnel
-  `tamia` serves it from `http://localhost:3000` behind Access application `desk`
-  (policy `Owner access`, email one-time PIN only, 24-hour session, like application
-  `tamia`). The ingress rule has "Protect with Access", so cloudflared itself rejects
-  requests without `desk`'s Access token: an agent chose it as the stricter option at no
-  cost, since Access is Selkies' only login. Made by hand on 2026-12-11 15:09-15:10 UTC
-  (2026-12-12 00:09-00:10 JST), not yet in Terraform
+  `cloudflared` itself, not through FORWARD; Gateway network policy
+  `Block tamia containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual network, made
+  by hand on 2026-12-11 13:38 UTC (22:38 JST), not yet in Terraform) keeps WARP clients
+  out of 10.88.0.0/16
+  ([risu729/infra#283](https://github.com/risu729/infra/issues/283)). Chrome is at
+  `https://desk.risunosu.com` (owner asked for the hostname on 2026-12-11 15:08 UTC
+  (2026-12-12 00:08 JST) and chose the name at 15:09 UTC (00:09 JST)). Tunnel `tamia`
+  serves it from `http://localhost:3000` behind Access application `desk` (policy
+  `Owner access`, email one-time PIN only, 24-hour session). The ingress rule has
+  "Protect with Access", so cloudflared itself rejects requests without `desk`'s Access
+  token: an agent chose it as the stricter option at no cost, since Access is Selkies'
+  only login. Made by hand on 2026-12-11 15:09-15:10 UTC (2026-12-12 00:09-00:10 JST),
+  not yet in Terraform
   ([risu729/infra#284](https://github.com/risu729/infra/issues/284)). The owner used it
   end to end on 2026-12-11 by 15:55 UTC (00:55 JST): Access login, the stream, loading
   Pateat from `/extensions` and Claude in Chrome. The image runs Chrome with
@@ -330,5 +332,3 @@ has not been tried.
 
 - Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
   TPM2; tamia has one (`/dev/tpmrm0`), not tried for this.
-- Verify SSH through `tamia.risunosu.com` (its certificates carry the login email's
-  local part as principal, which must be `risu`).
