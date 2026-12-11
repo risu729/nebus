@@ -13,9 +13,9 @@ let
       PasswordManagerEnabled = false;
       AutofillAddressEnabled = false;
       AutofillCreditCardEnabled = false;
-      # Chrome asks WARP's resolver (127.0.2.2) and never its own secure DNS, which would
-      # skip WARP's hostname routes and domain excludes (Cloudflare's Split Tunnels docs).
-      # Chrome's default is "automatic".
+      # Chrome asks WARP's resolver (127.0.2.2) and its own secure DNS cannot be turned
+      # on in its settings: it would skip WARP's hostname routes and domain excludes
+      # (Cloudflare's Split Tunnels docs).
       DnsOverHttpsMode = "off";
       ExtensionSettings = {
         # Claude in Chrome from the Chrome Web Store (publisher Anthropic), installed and
@@ -61,8 +61,8 @@ in
   };
 
   systemd.services.podman-chrome = {
-    # Chrome's network namespace is warp's: when warp stops, so does Chrome, and a
-    # restart of warp restarts Chrome.
+    # Chrome's network namespace is warp's: when warp stops, so does Chrome; warp starts
+    # it again (Upholds= in chrome-warp.nix).
     bindsTo = [ "podman-warp.service" ];
     serviceConfig = {
       Restart = lib.mkForce "always";

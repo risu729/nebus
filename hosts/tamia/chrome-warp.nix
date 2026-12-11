@@ -38,6 +38,7 @@ let
         <allow user="*"/>
         <allow own="*"/>
         <allow send_destination="*"/>
+        <allow receive_sender="*"/>
       </policy>
     </busconfig>
   '';
@@ -51,13 +52,13 @@ let
     ${lib.getExe pkgs.nftables} -f - <<'EOF'
     table inet chrome-guard {
       chain input {
-        type filter hook input priority filter - 10; policy accept;
+        type filter hook input priority filter - 10;
         iifname "CloudflareWARP" ct state new drop
       }
     }
     EOF
-    mkdir -p /run/dbus
-    ${pkgs.dbus}/bin/dbus-daemon --config-file=${busConfig} --nofork --nopidfile &
+    # --fork returns once the bus listens, so warp-svc finds it at its start.
+    ${pkgs.dbus}/bin/dbus-daemon --config-file=${busConfig} --fork
     exec ${warp}/bin/warp-svc --accept-tos
   '';
 
@@ -72,7 +73,7 @@ let
     ];
     extraCommands = ''
       # warp-svc runs nft from this path, not from PATH (as nixpkgs' services.cloudflare-warp).
-      mkdir -p usr/sbin tmp run var/lib/cloudflare-warp var/log/cloudflare-warp
+      mkdir -p usr/sbin tmp run/dbus var/lib/cloudflare-warp var/log/cloudflare-warp
       ln -s ${lib.getExe pkgs.nftables} usr/sbin/nft
       chmod 1777 tmp
     '';
@@ -84,10 +85,13 @@ let
 
   podman = lib.getExe config.virtualisation.podman.package;
 
-  # warp-svc needs a few seconds before warp-cli can reach it.
+  # warp-svc needs a few seconds before warp-cli can reach it. Before enrollment,
+  # connect fails at once.
   connectOnStart = pkgs.writeShellScript "warp-connect-on-start" ''
     for _ in {1..30}; do
-      ${podman} exec warp warp-cli --accept-tos connect && exit 0
+      if ${podman} exec warp warp-cli --accept-tos status >/dev/null 2>&1; then
+        exec ${podman} exec warp warp-cli --accept-tos connect
+      fi
       sleep 2
     done
     exit 1
@@ -98,6 +102,7 @@ let
     runtimeInputs = [
       config.virtualisation.podman.package
       pkgs.curl
+      pkgs.gnugrep
       pkgs.util-linux
     ];
     text = ''
@@ -107,7 +112,8 @@ let
         off) cli disconnect ;;
         status)
           cli status
-          # What Chrome's traffic does now, whatever warp-svc reports.
+          # What Chrome's traffic does now, whatever warp-svc reports. The name is resolved
+          # by the host; the connection leaves from warp's namespace.
           pid=$(podman inspect --format '{{.State.Pid}}' warp)
           nsenter --target "$pid" --net curl --silent --max-time 10 \
             https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|colo|warp|gateway)='
@@ -148,16 +154,21 @@ in
 
   systemd.tmpfiles.settings."10-chrome-warp"."/var/lib/chrome-warp".d.mode = "0700";
 
-  systemd.services.podman-warp.serviceConfig = {
-    # A `chrome` container left behind by a power loss or a watchdog reset joins this
-    # one's namespace, and Podman refuses to remove a container that others depend on.
-    ExecStartPre = lib.mkBefore [ "${podman} rm --force --ignore chrome" ];
-    # `chrome-warp off` lasts until the next start: WARP is on after every reboot (owner,
-    # 2026-12-11 17:09 UTC (2026-12-12 02:09 JST)). The device profile does not connect
-    # by itself (auto_connect 0). Before enrollment, connecting fails; that is ignored.
-    ExecStartPost = [ "-${connectOnStart}" ];
-    # As cloudflared: the module's Restart=on-failure after 100 ms can hit the start limit.
-    Restart = lib.mkForce "always";
-    RestartSec = 5;
+  systemd.services.podman-warp = {
+    # Chrome stops with warp (BindsTo= in chrome.nix), and a stop that systemd queues
+    # for it does not trigger its Restart=; this starts it again once warp is back.
+    upholds = [ "podman-chrome.service" ];
+    serviceConfig = {
+      # A `chrome` container left behind by a power loss or a watchdog reset joins this
+      # one's namespace, and Podman refuses to remove a container that others depend on.
+      ExecStartPre = lib.mkBefore [ "${podman} rm --force --ignore chrome" ];
+      # `chrome-warp off` lasts until the next start: WARP is on after every reboot (owner,
+      # 2026-12-11 17:09 UTC (2026-12-12 02:09 JST)). The device profile does not connect
+      # by itself (auto_connect 0). Before enrollment, connecting fails; that is ignored.
+      ExecStartPost = [ "-${connectOnStart}" ];
+      # As cloudflared: the module's Restart=on-failure after 100 ms can hit the start limit.
+      Restart = lib.mkForce "always";
+      RestartSec = 5;
+    };
   };
 }

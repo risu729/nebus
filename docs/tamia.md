@@ -39,14 +39,14 @@ secure note `tamia age key (SOPS)`.
   (`services.resolved.settings.Resolve.LLMNR`; owner, 2026-12-11 16:27 UTC
   (2026-12-12 01:27 JST)).
 - Chrome: published only on 127.0.0.1 (by container `warp`, whose network namespace
-  Chrome shares; see [Chrome's WARP](#chromes-warp)). Podman's bridge turns on IP forwarding and its
-  forward chain accepts by default, so the firewall drops new forwarded connections into
-  `podman+` that do not come from it; otherwise a LAN host routing 10.88.0.0/16 through
-  tamia would reach Selkies. Traffic of virtual network `tamia-exit` leaves from
-  `cloudflared` itself, not through FORWARD; Gateway network policy
-  `Block tamia containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual network, made
-  by hand on 2026-12-11 13:38 UTC (22:38 JST), not yet in Terraform) keeps WARP clients
-  out of 10.88.0.0/16
+  Chrome shares; see [Chrome's WARP](#chromes-warp)). Podman's bridge turns on IP
+  forwarding and its forward chain accepts by default, so the firewall drops new
+  forwarded connections into `podman+` that do not come from it; otherwise a LAN host
+  routing 10.88.0.0/16 through tamia would reach Selkies. Traffic of virtual network
+  `tamia-exit` leaves from `cloudflared` itself, not through FORWARD; Gateway network
+  policy `Block tamia containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual
+  network, made by hand on 2026-12-11 13:38 UTC (22:38 JST), not yet in Terraform) keeps
+  WARP clients out of 10.88.0.0/16
   ([risu729/infra#283](https://github.com/risu729/infra/issues/283)). Chrome is at
   `https://desk.risunosu.com` (owner asked for the hostname on 2026-12-11 15:08 UTC
   (2026-12-12 00:08 JST) and chose the name at 15:09 UTC (00:09 JST)). Tunnel `tamia`
@@ -106,24 +106,31 @@ leave through WARP.
   Chrome joins its network namespace (`--network=container:warp`), so `warp` publishes
   Selkies on 127.0.0.1:3000 and the tunnel's ingress `http://localhost:3000` is
   unchanged. Chrome has no `NET_ADMIN`; `warp` has `NET_ADMIN` and `NET_RAW` and
-  `/dev/net/tun`. When `warp` stops or restarts, Chrome does too (`BindsTo=`), so a new
-  WARP version cuts the stream once.
+  `/dev/net/tun`. When `warp` stops, Chrome does too (`BindsTo=`), and `warp` starts it
+  again when it is back (`Upholds=`), so a new WARP version or a crash of `warp-svc`
+  cuts the stream once.
+
 - Chrome's DNS: Podman gives Chrome `warp`'s own `/etc/resolv.conf`, which `warp-svc`
   points at its resolver (127.0.2.2) while connected. The policy `DnsOverHttpsMode =
-  "off"` keeps Chrome from its own secure DNS, which would skip WARP's hostname routes.
+  "off"` keeps Chrome's own secure DNS off, even from its settings, since it would skip
+  WARP's hostname routes.
+
 - Selkies stays reachable because the Default device profile excludes `10.64.0.0/10`
   (with 10.88.0.0/16, Podman's bridge) from the tunnel: the publish reaches the
   namespace from the bridge's gateway. Removing that exclude, or switching the profile
   to include mode, cuts `desk.risunosu.com` off until `chrome-warp off`.
+
 - Each WARP device gets a virtual IP (100.96.0.0/12) that other WARP devices can reach,
   and Selkies listens on every address of the namespace without a login. The entrypoint
   drops new connections that arrive on `CloudflareWARP` (nftables table
   `inet chrome-guard`), so Access application `desk` and an SSH forward stay the only
   ways in.
+
 - Enrolled as the owner, so Gateway logs show the owner, and Access applications let
   Chrome in without a login through WARP authentication (`allow_authenticate_via_warp`),
   as on the owner's PC. Agents that drive this Chrome reach what the owner's PC reaches.
   A service token was the alternative (`non_identity@`, Access logins as before).
+
 - Switching, over SSH as `risu`:
 
   ```sh
@@ -134,18 +141,22 @@ leave through WARP.
 
   `off` lasts until `warp` starts again: each start, the daily reboot included, runs
   `warp-cli connect` (owner, 2026-12-11 17:09 UTC (2026-12-12 02:09 JST)). The device
-  profile connects nothing by itself (`auto_connect: 0`). While off, after a crash or
-  without a registration, Chrome leaves from home: WARP fails open.
+  profile connects nothing by itself (`auto_connect: 0`). While off or without a
+  registration, Chrome leaves from home. `warp-svc` is the container's main process, so
+  when it crashes Chrome stops with it rather than leaving from home.
+
 - Sites that reject WARP follow risu729/infra `docs/network-adoption.md`, "Sites that
   reject WARP": the Default profile's excludes and hostname routes apply to this Chrome
   as to the owner's PC.
+
 - Enrollment, once (registration lives in `/var/lib/chrome-warp`): run
   `sudo chrome-warp cli registration new risu729`, open the URL it prints in a browser
-  and log in, then copy the `com.cloudflare.warp://risu729.cloudflareaccess.com/auth?token=…`
-  link from the success page's source and run
-  `sudo chrome-warp cli registration token '<that link>'`, then `sudo chrome-warp on`.
-  The owner pastes the token. A 401 means the token expired: reload the page for a new
-  one. The device is `tamia-chrome` in Cloudflare's device list.
+  and log in, then copy the
+  `com.cloudflare.warp://risu729.cloudflareaccess.com/auth?token=…` link from the
+  success page's source and run `sudo chrome-warp cli registration token '<that link>'`,
+  then `sudo chrome-warp on`. The owner pastes the token. A 401 means the token expired:
+  reload the page for a new one. The device is `tamia-chrome` in Cloudflare's device
+  list.
 
 ## Changes and deployment
 
