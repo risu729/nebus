@@ -36,12 +36,21 @@ secure note `tamia age key (SOPS)`.
   forward chain accepts by default, so the firewall drops new forwarded connections
   into `podman+` that do not come from it; otherwise a LAN host routing 10.88.0.0/16
   through tamia would reach Selkies. Traffic of virtual network `tamia-exit` leaves from
-  `cloudflared` itself, not through FORWARD, so a WARP client on it may reach
-  10.88.0.0/16 unless split tunnels or a Gateway policy exclude it (see Pending). A
+  `cloudflared` itself, not through FORWARD; Gateway network policy `Block tamia
+  containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual network, made by hand on
+  2026-12-11 13:38 UTC (22:38 JST), not yet in Terraform) keeps WARP clients out of
+  10.88.0.0/16 ([risu729/infra#283](https://github.com/risu729/infra/issues/283)). A
   hostname on tunnel `tamia` behind an Access application for the owner is pending in
   risu729/infra. The image runs Chrome with `--no-sandbox` and
-  `--password-store=basic`, and gives its terminal passwordless sudo inside the
-  container, so the Access application is its only protection (see Pending).
+  `--password-store=basic`. `HARDEN_DESKTOP` removes the desktop's terminals, the
+  passwordless sudo and `xdg-open` inside the container, and Selkies' file transfers:
+  files reach Chrome only through `/var/lib/chrome` (its `/config`) on tamia.
+  `SELKIES_ALLOWED_ORIGINS = ""` restores Selkies' same-origin check, which the image
+  sets to `*`: a browser opens the stream's WebSocket only from a page whose Origin
+  matches the request's Host. Selkies has no login of its own: until Chrome's hostname
+  exists, the SSH login (`ssh -L 3000:127.0.0.1:3000`) is its only gate (owner,
+  2026-12-11 14:40 UTC (23:40 JST): Access will be trusted, so no basic auth and no
+  sharing switches).
 - The daily reboot is the owner's choice (2026-12-10 02:21 UTC (11:21 JST)): whatever
   goes wrong clears by itself.
 
@@ -285,12 +294,9 @@ has not been tried.
 
 ## Pending
 
-- Check in risu729/infra that WARP clients on `tamia-exit` cannot reach 10.88.0.0/16
-  (split tunnels or a Gateway network policy).
-- Chrome's hostname and Access application, in risu729/infra. Before it, harden
-  Selkies: allowed origins set to that hostname, session sharing off, the sudo terminal
-  off, and basic auth from a sops secret as a second layer (linuxserver's and Selkies'
-  settings; not yet checked against this image).
+- Chrome's hostname and Access application, in risu729/infra. Proposed, not yet
+  decided: "Protect with Access" on the tunnel's ingress rule, so cloudflared itself
+  checks the Access token.
 - Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
   TPM2; tamia has one (`/dev/tpmrm0`), not tried for this.
 - Verify SSH through `tamia.risunosu.com` (its certificates carry the login email's
