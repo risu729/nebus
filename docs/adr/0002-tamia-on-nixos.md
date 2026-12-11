@@ -41,7 +41,7 @@ The daily reboot is deliberate: whatever goes wrong clears by itself (owner,
   check, but the image is built in public CI, so the Wi-Fi passphrase and tunnel token
   could not be in it and would be placed by hand.
 - NixOS, deployed by comin. The whole system (packages, services, Wi-Fi, encrypted
-  secrets, the container and the reboot timer) is one flake in this repository. comin
+  secrets, the containers and the reboot timer) is one flake in this repository. comin
   on tamia polls the repository and switches to `main`; a branch `testing-tamia` is
   deployed with `switch-to-configuration test`, which does not change the boot entry,
   so the next daily reboot returns to the last `main` deployment. Chosen.
@@ -58,8 +58,13 @@ above replaces it without reinstalling.
 - 2026-12-10 12:09 UTC (21:09 JST): tamia runs NixOS, deployed by comin from this
   repository. Talos, Ubuntu with Ansible and Fedora bootc are not used.
 - The configuration lives in [`hosts/tamia/`](../../hosts/tamia/), a flake of its own
-  (comin's `repositorySubdir`), on the `nixos-26.11` branch of nixpkgs. This
-  repository is public, so comin reads it without a credential.
+  (comin's `repositorySubdir`). This repository is public, so comin reads it without
+  a credential.
+- 2026-12-11 02:12 UTC (11:12 JST), owner: tamia follows the latest releases. nixpkgs
+  is on `nixos-unstable` instead of `nixos-26.11`, and Renovate relocks it daily.
+  `cloudflared` runs Cloudflare's own image, because nixpkgs had not packaged
+  2026.12.0 on any branch eight days after its release; Renovate moves the image to
+  each release.
 - Secrets (Wi-Fi network block, tunnel token, the login password hash) are in
   `hosts/tamia/secrets.yaml`, encrypted with sops to the owner's age key and to tamia's
   own age key, both post-quantum hybrid (`age1pq1…`), and decrypted on tamia by
@@ -79,6 +84,9 @@ above replaces it without reinstalling.
 - A change that breaks the network after it is merged needs the console. Risky changes
   go to `testing-tamia` first.
 - Disk encryption is not decided; tamia's disk is not encrypted today.
+- `nixos-unstable` brings new major versions without a release cycle. CI builds every
+  update, but a regression that only shows on the machine (Wi-Fi, the kernel) needs the
+  console or a rollback from the boot menu, so read the lock file PRs before merging.
 
 ## Verification
 
@@ -86,5 +94,8 @@ above replaces it without reinstalling.
   `nixosConfigurations.tamia.config.system.build.toplevel` succeeded locally; the system
   contains the `rtw89` RTL8852B firmware, and wpa_supplicant starts with
   `-I /run/secrets/wireless-conf`.
+- 2026-12-11: the same build on `nixos-unstable` (f13cc22) with `cloudflared` from
+  Cloudflare's image succeeded locally
+  ([PR 60](https://github.com/risu729/nebus/pull/60)).
 - Pending until the install: Wi-Fi on NixOS, the hardware watchdog, and the tunnel
-  coming back with the existing token.
+  coming back with the existing token from the container.
