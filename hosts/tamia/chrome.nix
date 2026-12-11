@@ -1,7 +1,8 @@
 # A resident Chrome that the owner and agents use remotely, shown in a browser by Selkies.
 # Reached at desk.risunosu.com behind Cloudflare Access, through tunnel tamia
-# (docs/tamia.md).
-{ pkgs, ... }:
+# (docs/tamia.md). It leaves through Cloudflare WARP, in the network namespace of container
+# `warp` (chrome-warp.nix).
+{ lib, pkgs, ... }:
 let
   # Google Chrome on Linux reads managed policies from /etc/opt/chrome/policies/managed.
   chromePolicy = pkgs.writeText "chrome-policy.json" (
@@ -12,6 +13,10 @@ let
       PasswordManagerEnabled = false;
       AutofillAddressEnabled = false;
       AutofillCreditCardEnabled = false;
+      # Chrome asks WARP's resolver (127.0.2.2) and never its own secure DNS, which would
+      # skip WARP's hostname routes and domain excludes (Cloudflare's Split Tunnels docs).
+      # Chrome's default is "automatic".
+      DnsOverHttpsMode = "off";
       ExtensionSettings = {
         # Claude in Chrome from the Chrome Web Store (publisher Anthropic), installed and
         # kept updated by Chrome; the owner can turn it off (owner, 2026-12-11 14:40 UTC
@@ -27,7 +32,9 @@ in
 {
   virtualisation.oci-containers.containers.chrome = {
     image = "ghcr.io/linuxserver/chrome:159.0.8154.58-1-ls144@sha256:7f77a48c60ec99712e795ca51ffa017409887eae089ae4f64b8a0535c7b58417";
-    ports = [ "127.0.0.1:3000:3000" ];
+    # Container `warp` publishes 127.0.0.1:3000 for Selkies.
+    networks = [ "container:warp" ];
+    dependsOn = [ "warp" ];
     volumes = [
       "/var/lib/chrome:/config"
       # Unpacked extensions (Pateat) that risu copies in over SSH, loaded from
@@ -51,6 +58,16 @@ in
     };
     # linuxserver's documented size for sites such as YouTube.
     extraOptions = [ "--shm-size=1g" ];
+  };
+
+  systemd.services.podman-chrome = {
+    # Chrome's network namespace is warp's: when warp stops, so does Chrome, and a
+    # restart of warp restarts Chrome.
+    bindsTo = [ "podman-warp.service" ];
+    serviceConfig = {
+      Restart = lib.mkForce "always";
+      RestartSec = 5;
+    };
   };
 
   systemd.tmpfiles.settings."10-chrome" = {

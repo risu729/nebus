@@ -19,7 +19,8 @@ secure note `tamia age key (SOPS)`.
 | [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, resolved without LLMNR, wpa_supplicant, 10.1.0.10/32 on `lo` |
 | [`ssh.nix`](../hosts/tamia/ssh.nix) | sshd for Cloudflare's short-lived certificates only; user `risu` |
 | [`cloudflared.nix`](../hosts/tamia/cloudflared.nix) | Connector of tunnel `tamia`: Cloudflare's image in Podman, host network, `--token-file` |
-| [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman on 127.0.0.1:3000, its extension folder and managed policy |
+| [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman, in container `warp`'s network namespace, its extension folder and managed policy |
+| [`chrome-warp.nix`](../hosts/tamia/chrome-warp.nix) | Container `warp`: Cloudflare WARP for Chrome only, Selkies' publish on 127.0.0.1:3000, `chrome-warp` |
 | [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), hardware watchdog, Nix garbage collection |
 
 - SSH: only over WARP, through Access for Infrastructure target `tamia` (10.1.0.10).
@@ -37,7 +38,8 @@ secure note `tamia age key (SOPS)`.
   reachable over WARP. resolved's LLMNR is off
   (`services.resolved.settings.Resolve.LLMNR`; owner, 2026-12-11 16:27 UTC
   (2026-12-12 01:27 JST)).
-- Chrome: published only on 127.0.0.1. Podman's bridge turns on IP forwarding and its
+- Chrome: published only on 127.0.0.1 (by container `warp`, whose network namespace
+  Chrome shares; see [Chrome's WARP](#chromes-warp)). Podman's bridge turns on IP forwarding and its
   forward chain accepts by default, so the firewall drops new forwarded connections into
   `podman+` that do not come from it; otherwise a LAN host routing 10.88.0.0/16 through
   tamia would reach Selkies. Traffic of virtual network `tamia-exit` leaves from
@@ -90,6 +92,61 @@ secure note `tamia age key (SOPS)`.
 - The daily reboot is the owner's choice (2026-12-10 02:21 UTC (11:21 JST)): whatever
   goes wrong clears by itself.
 
+### Chrome's WARP
+
+Chrome leaves through Cloudflare WARP like the owner's PC, and tamia itself does not
+(owner asked 2026-12-11 16:38 UTC (2026-12-12 01:38 JST); design approved and enrollment
+as the owner chosen 17:07 UTC (02:07 JST)). WARP on the host would also carry
+`cloudflared`, so tunnel `tamia` and the egress of virtual network `tamia-exit` would
+leave through WARP.
+
+- Container `warp` runs `warp-svc` from nixpkgs' `cloudflare-warp` (headless), with the
+  version overridden to the latest Linux GA while nixpkgs is behind. The image is built
+  by Nix (`dockerTools.streamLayeredImage`) and loaded at each start; no registry.
+  Chrome joins its network namespace (`--network=container:warp`), so `warp` publishes
+  Selkies on 127.0.0.1:3000 and the tunnel's ingress `http://localhost:3000` is
+  unchanged. Chrome has no `NET_ADMIN`; `warp` has `NET_ADMIN` and `NET_RAW` and
+  `/dev/net/tun`. When `warp` stops or restarts, Chrome does too (`BindsTo=`), so a new
+  WARP version cuts the stream once.
+- Chrome's DNS: Podman gives Chrome `warp`'s own `/etc/resolv.conf`, which `warp-svc`
+  points at its resolver (127.0.2.2) while connected. The policy `DnsOverHttpsMode =
+  "off"` keeps Chrome from its own secure DNS, which would skip WARP's hostname routes.
+- Selkies stays reachable because the Default device profile excludes `10.64.0.0/10`
+  (with 10.88.0.0/16, Podman's bridge) from the tunnel: the publish reaches the
+  namespace from the bridge's gateway. Removing that exclude, or switching the profile
+  to include mode, cuts `desk.risunosu.com` off until `chrome-warp off`.
+- Each WARP device gets a virtual IP (100.96.0.0/12) that other WARP devices can reach,
+  and Selkies listens on every address of the namespace without a login. The entrypoint
+  drops new connections that arrive on `CloudflareWARP` (nftables table
+  `inet chrome-guard`), so Access application `desk` and an SSH forward stay the only
+  ways in.
+- Enrolled as the owner, so Gateway logs show the owner, and Access applications let
+  Chrome in without a login through WARP authentication (`allow_authenticate_via_warp`),
+  as on the owner's PC. Agents that drive this Chrome reach what the owner's PC reaches.
+  A service token was the alternative (`non_identity@`, Access logins as before).
+- Switching, over SSH as `risu`:
+
+  ```sh
+  sudo chrome-warp off     # Chrome leaves from home directly
+  sudo chrome-warp on
+  sudo chrome-warp status  # warp-cli's status and cdn-cgi/trace from the namespace
+  ```
+
+  `off` lasts until `warp` starts again: each start, the daily reboot included, runs
+  `warp-cli connect` (owner, 2026-12-11 17:09 UTC (2026-12-12 02:09 JST)). The device
+  profile connects nothing by itself (`auto_connect: 0`). While off, after a crash or
+  without a registration, Chrome leaves from home: WARP fails open.
+- Sites that reject WARP follow risu729/infra `docs/network-adoption.md`, "Sites that
+  reject WARP": the Default profile's excludes and hostname routes apply to this Chrome
+  as to the owner's PC.
+- Enrollment, once (registration lives in `/var/lib/chrome-warp`): run
+  `sudo chrome-warp cli registration new risu729`, open the URL it prints in a browser
+  and log in, then copy the `com.cloudflare.warp://risu729.cloudflareaccess.com/auth?token=…`
+  link from the success page's source and run
+  `sudo chrome-warp cli registration token '<that link>'`, then `sudo chrome-warp on`.
+  The owner pastes the token. A 401 means the token expired: reload the page for a new
+  one. The device is `tamia-chrome` in Cloudflare's device list.
+
 ## Changes and deployment
 
 comin on tamia fetches `https://github.com/risu729/nebus.git` every 60 seconds (its
@@ -141,6 +198,10 @@ Renovate ([development](development.md#updating-dependencies)):
 - A custom manager updates the tags and digests of the images: Chrome, and
   `cloudflared`, which runs Cloudflare's image because nixpkgs packages its releases
   late.
+- A custom manager reads Cloudflare's APT repository (`deb` datasource) for
+  `cloudflare-warp` and updates the version in `chrome-warp.nix`. Renovate cannot update
+  the Nix hash, so the PR fails CI; an agent takes the hash from the failed build and
+  pushes it to Renovate's branch.
 - Nothing under `hosts/` automerges: a merge deploys to tamia. An agent reviews these
   PRs (changelog, CI's build) and merges them (owner, 2026-12-11 03:47 UTC (12:47 JST)):
   lock file maintenance and image PRs directly, a disko or comin tag PR after pushing
