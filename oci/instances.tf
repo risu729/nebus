@@ -13,16 +13,27 @@
 # image whose firmware is UEFI_64 (images.tf). nebus-3 booted and reached Omni, so
 # nebus-1 and nebus-2 are relaunched from the same image (owner, 2026-12-11 17:27 UTC
 # (02:27 JST on 12-12)).
+#
+# Changing source_id does not relaunch a node: the provider replaces the boot volume in
+# place, and the instance keeps its firmware. boot records which image each node was
+# launched from, and terraform_data.boot replaces a node when it changes. It is added
+# before replace_triggered_by uses it, because a new terraform_data also triggers.
 data "oci_identity_availability_domains" "this" {
   compartment_id = var.tenancy_ocid
 }
 
 locals {
   nodes = {
-    nebus-1 = { ocpus = 1 }
-    nebus-2 = { ocpus = 1 }
-    nebus-3 = { ocpus = 2 }
+    nebus-1 = { ocpus = 1, boot = "bios" }
+    nebus-2 = { ocpus = 1, boot = "bios" }
+    nebus-3 = { ocpus = 2, boot = "uefi" }
   }
+}
+
+resource "terraform_data" "boot" {
+  for_each = local.nodes
+
+  input = each.value.boot
 }
 
 resource "oci_core_instance" "nodes" {
@@ -61,11 +72,10 @@ resource "oci_core_instance" "nodes" {
     are_legacy_imds_endpoints_disabled = true
   }
 
-  # OCI cannot change user data after launch, so a new join token reaches only new
-  # nodes. A new image replaces the boot volume: source_id is not ignored for now so
-  # that nebus-1 and nebus-2 move to the UEFI image, and is ignored again once they run.
+  # OCI cannot change user data after launch and a new image replaces the boot
+  # volume, so a new join token or image reaches only new nodes.
   lifecycle {
-    ignore_changes = [metadata]
+    ignore_changes = [metadata, source_details[0].source_id]
   }
 
   depends_on = [oci_core_shape_management.talos_a1, oci_core_shape_management.talos_uefi_a1]

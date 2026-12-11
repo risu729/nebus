@@ -238,5 +238,8 @@ Re-run the workflow on `main` later.
   Omni's Machines page listed it as connected, in maintenance (Talos `v1.14.8`,
   `platform:oracle`, 2 cores, 6 GiB, `arch:arm64`). So on A1 the image needs `UEFI_64`,
   against Talos's v1.14 guide. nebus-1 and nebus-2 are relaunched from the same image
-  (owner, 17:27 UTC).
+  (owner, 17:27 UTC). The plan of a first attempt showed that changing `source_id`
+  updates an instance in place (a boot volume replacement, which keeps the firmware), so
+  `terraform_data.boot` records each node's image, and a later change replaces the node
+  through `replace_triggered_by`.
 - Not yet checked: that the default security list has no rules.
