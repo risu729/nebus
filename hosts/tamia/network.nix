@@ -21,6 +21,11 @@
     restartUnits = [ "wpa_supplicant.service" ];
   };
 
+  # resolved answers LLMNR (UDP and TCP 5355) on every address by default, 10.1.0.10
+  # included, which WARP clients reach through cloudflared. tamia needs no single-label
+  # names from the LAN (owner, 2026-12-11 16:27 UTC (2026-12-12 01:27 JST)).
+  services.resolved.settings.Resolve.LLMNR = false;
+
   # Cloudflare's WARP route 10.1.0.10/32 and Access target `tamia` point at this address
   # (risu729/infra cloudflare/network-routing.tf and network-targets.tf).
   networking.interfaces.lo.ipv4.addresses = [

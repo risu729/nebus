@@ -31,7 +31,9 @@ secure note `tamia age key (SOPS)`.
   even in a home directory), no passwords; port 22 is closed on the LAN.
 - Local services listen on 127.0.0.1 where they can: comin's metrics, `cloudflared`'s
   metrics (Cloudflare's image would bind 0.0.0.0) and Chrome. Still on every address:
-  sshd, and resolved's LLMNR. 10.1.0.10 on `lo` is reachable over WARP.
+  sshd. 10.1.0.10 on `lo` is reachable over WARP. resolved's LLMNR is off
+  (`services.resolved.settings.Resolve.LLMNR`; owner, 2026-12-11 16:27 UTC
+  (2026-12-12 01:27 JST)).
 - Chrome: published only on 127.0.0.1. Podman's bridge turns on IP forwarding and its
   forward chain accepts by default, so the firewall drops new forwarded connections into
   `podman+` that do not come from it; otherwise a LAN host routing 10.88.0.0/16 through
