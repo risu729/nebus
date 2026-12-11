@@ -33,9 +33,9 @@ secure note `tamia age key (SOPS)`.
   metrics (Cloudflare's image would bind 0.0.0.0) and Chrome. Still on every address:
   sshd, and resolved's LLMNR. 10.1.0.10 on `lo` is reachable over WARP.
 - Chrome: published only on 127.0.0.1. Podman's bridge turns on IP forwarding and its
-  forward chain accepts by default, so the firewall drops new forwarded connections
-  into `podman+` that do not come from it; otherwise a LAN host routing 10.88.0.0/16
-  through tamia would reach Selkies. Traffic of virtual network `tamia-exit` leaves from
+  forward chain accepts by default, so the firewall drops new forwarded connections into
+  `podman+` that do not come from it; otherwise a LAN host routing 10.88.0.0/16 through
+  tamia would reach Selkies. Traffic of virtual network `tamia-exit` leaves from
   `cloudflared` itself, not through FORWARD; Gateway network policy `Block tamia
   containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual network, made by hand on
   2026-12-11 13:38 UTC (22:38 JST), not yet in Terraform) keeps WARP clients out of
@@ -50,17 +50,17 @@ secure note `tamia age key (SOPS)`.
   (2026-12-12 00:09-00:10 JST), not yet in Terraform
   ([risu729/infra#284](https://github.com/risu729/infra/issues/284)). The owner used it
   end to end on 2026-12-11 by 15:55 UTC (00:55 JST): Access login, the stream, loading
-  Pateat from `/extensions` and Claude in Chrome. The image runs Chrome with `--no-sandbox` and
-  `--password-store=basic`. `HARDEN_DESKTOP` removes the desktop's terminals, the
-  passwordless sudo and `xdg-open` inside the container, and Selkies' file transfers:
-  files reach Chrome only from tamia: `/var/lib/chrome` (its `/config`) and
-  `/var/lib/chrome-extensions` (read-only `/extensions`, see below), and the policy file
-  from the Nix store.
-  `SELKIES_ALLOWED_ORIGINS = ""` restores Selkies' same-origin check, which the image
-  sets to `*`: a browser opens the stream's WebSocket only from a page whose Origin
-  matches the request's Host. Selkies has no login of its own: Access is its gate, and
-  an SSH forward (`ssh -L 3000:127.0.0.1:3000`) also reaches it (owner, 2026-12-11
-  14:40 UTC (23:40 JST): Access is trusted, so no basic auth and no sharing switches).
+  Pateat from `/extensions` and Claude in Chrome. The image runs Chrome with
+  `--no-sandbox` and `--password-store=basic`. `HARDEN_DESKTOP` removes the desktop's
+  terminals, the passwordless sudo and `xdg-open` inside the container, and Selkies'
+  file transfers: files reach Chrome only from tamia: `/var/lib/chrome` (its `/config`)
+  and `/var/lib/chrome-extensions` (read-only `/extensions`, see below), and the policy
+  file from the Nix store. `SELKIES_ALLOWED_ORIGINS = ""` restores Selkies' same-origin
+  check, which the image sets to `*`: a browser opens the stream's WebSocket only from a
+  page whose Origin matches the request's Host. Selkies has no login of its own: Access
+  is its gate, and an SSH forward (`ssh -L 3000:127.0.0.1:3000`) also reaches it (owner,
+  2026-12-11 14:40 UTC (23:40 JST): Access is trusted, so no basic auth and no sharing
+  switches).
 - Chrome's extensions (owner, 2026-12-11 14:40 UTC (23:40 JST)):
   - Claude in Chrome comes from the Chrome Web Store through the managed policy
     `ExtensionSettings` (`normal_installed`): Chrome installs and updates it, and the
