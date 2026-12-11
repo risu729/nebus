@@ -28,8 +28,10 @@
 
   # As the old unit: the module's Restart=on-failure with no delay can give up on a failed
   # image pull, and then the tunnel and SSH stay down until the daily reboot.
+  # The module's TimeoutStartSec=0 would leave a stalled pull activating forever.
   systemd.services.podman-cloudflared.serviceConfig = {
     Restart = lib.mkForce "always";
     RestartSec = 5;
+    TimeoutStartSec = lib.mkForce "10min";
   };
 }

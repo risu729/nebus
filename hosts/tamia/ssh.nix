@@ -7,6 +7,8 @@
     enable = true;
     # Nothing on the LAN needs port 22; the tunnel connects from this host.
     openFirewall = false;
+    # Certificates only: no key in a home directory becomes a login that skips Access.
+    authorizedKeysInHomedir = false;
     settings = {
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;

@@ -1,7 +1,8 @@
 # Delivery
 
-Nothing is deployed from this repository yet. This page covers the GitHub side: CI,
-repository settings and merging.
+This page covers the GitHub side: CI, repository settings and merging. What merges
+deploy is in [infrastructure](infrastructure.md) (`oci/`) and [tamia](tamia.md)
+(`hosts/tamia/`).
 
 ## Workflows
 
@@ -70,8 +71,11 @@ head commit. Before merging, read the PR's description and comments: an open que
 to the owner blocks the merge. Never change the ruleset to get a merge through, and do
 not use the administrator bypass.
 
-Renovate PRs merge through the shared preset's automerge. An agent merges another bot's
-PR only when the owner asks, and never pushes to, closes or reopens a PR it did not
+Renovate PRs merge through the shared preset's automerge, except under `oci/` and
+`hosts/`. An agent reviews Renovate's `hosts/` PRs and merges them, and may push the
+relocked `flake.lock` to such a PR's branch ([tamia](tamia.md#dependency-updates);
+owner, 2026-12-11 03:47 UTC (12:47 JST)). Otherwise an agent merges another bot's PR
+only when the owner asks, and never pushes to, closes or reopens a PR it did not
 open, except to close a PR that its own merged PR superseded, with a comment linking it.
 
 Delete branches whose contents are no longer needed, such as an agent branch whose PR
