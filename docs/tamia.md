@@ -19,7 +19,7 @@ secure note `tamia age key (SOPS)`.
 | [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, wpa_supplicant, 10.1.0.10/32 on `lo` |
 | [`ssh.nix`](../hosts/tamia/ssh.nix) | sshd for Cloudflare's short-lived certificates only; user `risu` |
 | [`cloudflared.nix`](../hosts/tamia/cloudflared.nix) | Connector of tunnel `tamia`: Cloudflare's image in Podman, host network, `--token-file` |
-| [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman on 127.0.0.1:3000 |
+| [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman on 127.0.0.1:3000, its extension folder and managed policy |
 | [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), hardware watchdog, Nix garbage collection |
 
 - SSH: tunnel `tamia` serves `ssh://localhost:22`, and Access for Infrastructure target
@@ -44,13 +44,23 @@ secure note `tamia age key (SOPS)`.
   risu729/infra. The image runs Chrome with `--no-sandbox` and
   `--password-store=basic`. `HARDEN_DESKTOP` removes the desktop's terminals, the
   passwordless sudo and `xdg-open` inside the container, and Selkies' file transfers:
-  files reach Chrome only through `/var/lib/chrome` (its `/config`) on tamia.
+  files reach Chrome only from tamia: `/var/lib/chrome` (its `/config`) and
+  `/var/lib/chrome-extensions` (read-only `/extensions`, see below).
   `SELKIES_ALLOWED_ORIGINS = ""` restores Selkies' same-origin check, which the image
   sets to `*`: a browser opens the stream's WebSocket only from a page whose Origin
   matches the request's Host. Selkies has no login of its own: until Chrome's hostname
   exists, the SSH login (`ssh -L 3000:127.0.0.1:3000`) is its only gate (owner,
   2026-12-11 14:40 UTC (23:40 JST): Access will be trusted, so no basic auth and no
   sharing switches).
+- Chrome's extensions (owner, 2026-12-11 14:40 UTC (23:40 JST)):
+  - Claude in Chrome comes from the Chrome Web Store through the managed policy
+    `ExtensionSettings` (`normal_installed`): Chrome installs and updates it, and the
+    owner can still turn it off. Chrome shows that it is managed.
+  - Pateat is not published. risu copies a build of `apps/extension/.output/chrome-mv3/`
+    from risu729/pateat into `/var/lib/chrome-extensions/pateat/` over SSH (no sudo:
+    risu owns the folder), then loads `/extensions/pateat` with "Load unpacked" in
+    `chrome://extensions` (developer mode). Its manifest key fixes the extension ID. To
+    update, copy a new build over it and press the reload button there.
 - The daily reboot is the owner's choice (2026-12-10 02:21 UTC (11:21 JST)): whatever
   goes wrong clears by itself.
 
