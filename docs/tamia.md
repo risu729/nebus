@@ -40,13 +40,16 @@ secure note `tamia age key (SOPS)`.
   containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual network, made by hand on
   2026-12-11 13:38 UTC (22:38 JST), not yet in Terraform) keeps WARP clients out of
   10.88.0.0/16 ([risu729/infra#283](https://github.com/risu729/infra/issues/283)).
-  Chrome is at `https://desk.risunosu.com`: tunnel `tamia` serves it from
-  `http://localhost:3000` with "Protect with Access" (cloudflared rejects requests
-  without application `desk`'s Access token), behind Access policy `Owner access`
-  (email one-time PIN, 24-hour session); made by hand on 2026-12-11 15:10 UTC (00:10
-  JST), not yet in Terraform
-  ([risu729/infra#284](https://github.com/risu729/infra/issues/284)). The image runs
-  Chrome with `--no-sandbox` and
+  Chrome is at `https://desk.risunosu.com` (owner asked for the hostname on 2026-12-11
+  15:08 UTC (2026-12-12 00:08 JST) and chose the name at 15:09 UTC (00:09 JST)). Tunnel
+  `tamia` serves it from `http://localhost:3000` behind Access application `desk`
+  (policy `Owner access`, email one-time PIN only, 24-hour session, like application
+  `tamia`). The ingress rule has "Protect with Access", so cloudflared itself rejects
+  requests without `desk`'s Access token: an agent chose it as the stricter option at no
+  cost, since Access is Selkies' only login. Made by hand on 2026-12-11 15:09-15:10 UTC
+  (2026-12-12 00:09-00:10 JST), not yet in Terraform
+  ([risu729/infra#284](https://github.com/risu729/infra/issues/284)); not yet tested end
+  to end (Access login, then the stream). The image runs Chrome with `--no-sandbox` and
   `--password-store=basic`. `HARDEN_DESKTOP` removes the desktop's terminals, the
   passwordless sudo and `xdg-open` inside the container, and Selkies' file transfers:
   files reach Chrome only from tamia: `/var/lib/chrome` (its `/config`) and
@@ -174,8 +177,8 @@ hybrid `mlkem768x25519-sha256`.
 ## Install
 
 The install erases tamia's disk. The owner approves the date and does it at home with
-a LAN cable; tunnel `tamia` (SSH, `tamia-exit`, kogane's `TAMIA` binding) is down from
-the erase until NixOS starts `cloudflared`.
+a LAN cable; tunnel `tamia` (SSH, `desk.risunosu.com`, `tamia-exit`, kogane's `TAMIA`
+binding) is down from the erase until NixOS starts `cloudflared`.
 
 ### Before the day
 
