@@ -14,10 +14,8 @@
   boot.loader.systemd-boot.enable = true;
   # The console must not give root through a kernel command line such as init=/bin/sh.
   boot.loader.systemd-boot.editor = false;
-  # A firmware that refuses an EFI variable write must not fail a deployment (bootctl
-  # already turns this on inside the install's chroot).
-  boot.loader.systemd-boot.graceful = true;
-  boot.loader.efi.canTouchEfiVariables = true;
+  # Do not turn on boot.loader.efi.canTouchEfiVariables: each deployment then writes boot
+  # entries, and this machine resets about 8 seconds later (docs/tamia.md, "Firmware").
 
   sops.defaultSopsFile = ./secrets.yaml;
   # tamia's own post-quantum age identity (age1pq1…), put there by the install

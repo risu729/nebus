@@ -230,6 +230,26 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
 7. Check the Cloudflare dashboard: tunnel `tamia` healthy, and the exit IP through
    `tamia-exit`.
 
+### Firmware
+
+Do not write EFI boot entries on tamia (`bootctl install` or `update` without
+`--variables=no`, `efibootmgr`). With `canTouchEfiVariables = true`, NixOS runs
+`bootctl` at every deployment. On tamia's firmware (AMI, version 5.27 of 2024-11-06) it
+did not recognize the entries it had made before, so it added two more each time
+(`Linux Boot Manager` and `Fallback Linux Boot Manager`), and the machine was reset
+without a shutdown about 8 seconds later. Seen on 2026-12-11 in all 3 deployments that
+wrote them: comin's at 06:35 and 06:55 UTC (15:35 and 15:55 JST), and
+`switch-to-configuration switch` by hand at 07:09 UTC (16:09 JST). In the same test,
+`systemctl daemon-reload` and `switch-to-configuration test`, which leave the boot
+loader alone, did not reset it. Nor did the install, which wrote the first pair of
+entries from the installer. Why the machine resets is not known.
+
+`canTouchEfiVariables` is therefore left at its default, `false`; `bootctl` still
+updates systemd-boot and the generations on `/boot`. A reinstall then makes no entry for
+the new disk layout, and the firmware starts `\EFI\BOOT\BOOTX64.EFI`, for which it makes
+the entry `UEFI OS` itself. The surplus entries (`Boot0005` to `Boot000A`) are left in
+place, because removing them is such a write too.
+
 ### Record of 2026-12-11
 
 - nixos-anywhere's kexec from Ubuntu 24.04 (Linux 7.0.0-44) left tamia unreachable on
