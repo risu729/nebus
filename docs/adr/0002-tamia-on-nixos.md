@@ -41,7 +41,7 @@ The daily reboot is deliberate: whatever goes wrong clears by itself (owner,
   check, but the image is built in public CI, so the Wi-Fi passphrase and tunnel token
   could not be in it and would be placed by hand.
 - NixOS, deployed by comin. The whole system (packages, services, Wi-Fi, encrypted
-  secrets, the container and the reboot timer) is one flake in this repository. comin
+  secrets, the containers and the reboot timer) is one flake in this repository. comin
   on tamia polls the repository and switches to `main`; a branch `testing-tamia` is
   deployed with `switch-to-configuration test`, which does not change the boot entry,
   so the next daily reboot returns to the last `main` deployment. Chosen.
@@ -94,5 +94,8 @@ above replaces it without reinstalling.
   `nixosConfigurations.tamia.config.system.build.toplevel` succeeded locally; the system
   contains the `rtw89` RTL8852B firmware, and wpa_supplicant starts with
   `-I /run/secrets/wireless-conf`.
+- 2026-12-11: the same build on `nixos-unstable` (f13cc22) with `cloudflared` from
+  Cloudflare's image succeeded locally
+  ([PR 60](https://github.com/risu729/nebus/pull/60)).
 - Pending until the install: Wi-Fi on NixOS, the hardware watchdog, and the tunnel
-  coming back with the existing token.
+  coming back with the existing token from the container.

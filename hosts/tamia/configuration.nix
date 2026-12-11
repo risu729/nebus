@@ -12,6 +12,8 @@
   ];
 
   boot.loader.systemd-boot.enable = true;
+  # Daily updates would otherwise fill the 1 GiB ESP with kernels (about 60 MB each).
+  boot.loader.systemd-boot.configurationLimit = 10;
   boot.loader.efi.canTouchEfiVariables = true;
 
   sops.defaultSopsFile = ./secrets.yaml;
