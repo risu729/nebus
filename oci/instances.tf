@@ -9,16 +9,22 @@
 # The first three, launched with the image's BIOS firmware on 2026-12-11, never booted:
 # their serial console history was empty and they sent no traffic. nebus-3 is relaunched
 # with UEFI_64 and 2 OCPU to test the fix (owner, 2026-12-11 16:30 UTC (01:30 JST on
-# 12-12)); firmware is force-new, so setting it replaces the instance.
+# 12-12)). OCI rejects a firmware override at launch, so nebus-3 boots from a second
+# image whose firmware is UEFI_64 (images.tf).
 data "oci_identity_availability_domains" "this" {
   compartment_id = var.tenancy_ocid
 }
 
 locals {
   nodes = {
-    nebus-1 = { ocpus = 1, firmware = null }
-    nebus-2 = { ocpus = 1, firmware = null }
-    nebus-3 = { ocpus = 2, firmware = "UEFI_64" }
+    nebus-1 = { ocpus = 1, image = "bios" }
+    nebus-2 = { ocpus = 1, image = "bios" }
+    nebus-3 = { ocpus = 2, image = "uefi" }
+  }
+
+  images = {
+    bios = oci_core_image.talos.id
+    uefi = oci_core_image.talos_uefi.id
   }
 }
 
@@ -39,7 +45,7 @@ resource "oci_core_instance" "nodes" {
   # say what size an image of about 100 MB gets when none is given.
   source_details {
     source_type             = "image"
-    source_id               = oci_core_image.talos.id
+    source_id               = local.images[each.value.image]
     boot_volume_size_in_gbs = 50
   }
 
@@ -58,22 +64,13 @@ resource "oci_core_instance" "nodes" {
     are_legacy_imds_endpoints_disabled = true
   }
 
-  # Only for nodes that set firmware: leaving the block out keeps the image's BIOS and
-  # changes nothing on nodes already running.
-  dynamic "launch_options" {
-    for_each = each.value.firmware == null ? [] : [each.value.firmware]
-    content {
-      firmware = launch_options.value
-    }
-  }
-
   # OCI cannot change user data after launch and a new image replaces the boot
   # volume, so a new join token or image reaches only new nodes.
   lifecycle {
     ignore_changes = [metadata, source_details[0].source_id]
   }
 
-  depends_on = [oci_core_shape_management.talos_a1]
+  depends_on = [oci_core_shape_management.talos_a1, oci_core_shape_management.talos_uefi_a1]
 }
 
 # Only the apply job on main has the real value (environment oci-apply). PR plans pass

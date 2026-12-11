@@ -128,6 +128,7 @@ MB, inside the 10 GB of Standard storage that is free for this Pay As You Go ten
 | Conversion | `qemu-img convert -f qcow2 -O vmdk -o subformat=streamOptimized` (qemu-img 8.2.2) |
 | Object | `nebus-images/talos-v1.14.8-oracle-arm64.vmdk`, 108,402,176 bytes, SHA-256 `b3577bd17540835344f8bb8d7e405a0153ff8355491189fa3bc98a5029bc956a` (also in its `opc-meta-sha256` metadata) |
 | Uploaded | 2026-12-10 11:18 UTC (20:18 JST) by an agent, through a write-only pre-authenticated request for that one object, created in the owner's Cloud Shell with a 30-minute expiry and deleted right after the upload |
+| UEFI object | `nebus-images/talos-v1.14.8-oracle-arm64-uefi.oci`, 106,333,734 bytes, SHA-256 `6299bf828e4147bd3760e21709852a9740358224ec796bba03700aff3420c45f` (also in `opc-meta-sha256`): `tar zcf` of the same qcow2 (checksum above, downloaded again) and an `image_metadata.json` copied from Talos's [v1.12 Oracle guide](https://docs.siderolabs.com/talos/v1.12/platform-specific-installations/cloud-platforms/oracle) with `operatingSystemVersion` set to `v1.14.8` (firmware `UEFI_64`, paravirtualized launch options, shape `VM.Standard.A1.Flex`). Uploaded 2026-12-11 16:43 UTC (01:43 JST on 12-12) by an agent from the owner's Cloud Shell with `oci os object put` |
 
 Talos's
 [Oracle guide](https://docs.siderolabs.com/talos/v1.14/platform-specific-installations/cloud-platforms/oracle)
@@ -141,13 +142,17 @@ in place, so a new image is needed only for a new node of a much newer Talos: co
 and upload it the same way under a new object name, and change the object name and
 version in [`images.tf`](../oci/images.tf). Running nodes ignore the change.
 
+`oci_core_image.talos_uefi` imports the UEFI object for the nebus-3 test (Verification
+below): OCI rejects a firmware override in an instance's launch options, so a node gets
+`UEFI_64` only from an image whose firmware is `UEFI_64`.
+
 ## Nodes
 
 | Instance | OCPU | Memory |
 | --- | --- | --- |
 | `oci_core_instance.nodes["nebus-1"]` | 1 (target 2) | 6 GB (target 8 GB) |
 | `oci_core_instance.nodes["nebus-2"]` | 1 | 6 GB (target 8 GB) |
-| `oci_core_instance.nodes["nebus-3"]` | 2 (`UEFI_64` test) | 6 GB (target 8 GB) |
+| `oci_core_instance.nodes["nebus-3"]` | 2 (`UEFI_64` image test) | 6 GB (target 8 GB) |
 
 The nodes start smaller than the design's 2/1/1 OCPU and 8 GB each
 ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)): ap-osaka-1 answered every launch at
@@ -221,4 +226,9 @@ Re-run the workflow on `main` later.
   its own, so nebus-3 is relaunched with `UEFI_64` (and 2 OCPU, owner 16:30 UTC) to test
   whether firmware is the cause. If it boots, nebus-1 and nebus-2 follow and the image's
   firmware is changed.
+- 2026-12-11 16:37 UTC (01:37 JST on 12-12),
+  [the run for PR 84](https://github.com/risu729/nebus/actions/runs/48827034762)
+  terminated nebus-3 and then failed to launch it with `400-InvalidParameter,
+  Overriding Firmware in LaunchOptions is not supported`. nebus-3 is launched again
+  from `oci_core_image.talos_uefi`, whose firmware is `UEFI_64`.
 - Not yet checked: that the default security list has no rules.
