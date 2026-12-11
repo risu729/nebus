@@ -48,8 +48,9 @@ secure note `tamia age key (SOPS)`.
   requests without `desk`'s Access token: an agent chose it as the stricter option at no
   cost, since Access is Selkies' only login. Made by hand on 2026-12-11 15:09-15:10 UTC
   (2026-12-12 00:09-00:10 JST), not yet in Terraform
-  ([risu729/infra#284](https://github.com/risu729/infra/issues/284)); not yet tested end
-  to end (Access login, then the stream). The image runs Chrome with `--no-sandbox` and
+  ([risu729/infra#284](https://github.com/risu729/infra/issues/284)). The owner used it
+  end to end on 2026-12-11 by 15:55 UTC (00:55 JST): Access login, the stream, loading
+  Pateat from `/extensions` and Claude in Chrome. The image runs Chrome with `--no-sandbox` and
   `--password-store=basic`. `HARDEN_DESKTOP` removes the desktop's terminals, the
   passwordless sudo and `xdg-open` inside the container, and Selkies' file transfers:
   files reach Chrome only from tamia: `/var/lib/chrome` (its `/config`) and
