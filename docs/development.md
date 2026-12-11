@@ -19,7 +19,7 @@ mise run check
 
 | Task | What it does |
 | --- | --- |
-| `mise run check` | `hk check --all --no-fail-fast`: every check on every file, no rewrites |
+| `mise run check` | `hk check --all --no-fail-fast`: every check on every file, no rewrites; on GitHub Actions also `--github-annotations` (findings as annotations and in the job summary) |
 | `mise run fix` | `hk fix --all --no-fail-fast`: apply formatting and supported fixes |
 | `mise run hooks:install` | Install the pre-commit hook (`hk install --mise`) |
 
