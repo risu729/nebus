@@ -1,20 +1,24 @@
 # Connector of the remotely managed tunnel `tamia` (risu729/infra cloudflare/network-tunnel.tf).
-# nixpkgs' services.cloudflared runs only locally managed tunnels, so this is a plain unit.
-{ config, pkgs, ... }:
+# Cloudflare's own image rather than nixpkgs' package, which follows a release days or weeks
+# later; Renovate moves the tag and digest to each release (docs/tamia.md).
+{ config, ... }:
 {
-  sops.secrets.cloudflared-token.restartUnits = [ "cloudflared.service" ];
+  sops.secrets.cloudflared-token = {
+    # The image runs as 65532:65532.
+    uid = 65532;
+    restartUnits = [ "podman-cloudflared.service" ];
+  };
 
-  systemd.services.cloudflared = {
-    description = "Cloudflare Tunnel connector";
-    wantedBy = [ "multi-user.target" ];
-    wants = [ "network-online.target" ];
-    after = [ "network-online.target" ];
-    serviceConfig = {
-      ExecStart = "${pkgs.cloudflared}/bin/cloudflared tunnel run --token-file %d/token";
-      LoadCredential = "token:${config.sops.secrets.cloudflared-token.path}";
-      DynamicUser = true;
-      Restart = "always";
-      RestartSec = 5;
-    };
+  virtualisation.oci-containers.containers.cloudflared = {
+    image = "docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254";
+    cmd = [
+      "tunnel"
+      "run"
+      "--token-file"
+      "/etc/cloudflared/token"
+    ];
+    volumes = [ "${config.sops.secrets.cloudflared-token.path}:/etc/cloudflared/token:ro" ];
+    # The tunnel reaches SSH and Chrome on 127.0.0.1, and tamia-exit traffic leaves from tamia.
+    extraOptions = [ "--network=host" ];
   };
 }

@@ -16,13 +16,13 @@ checkout. Nothing here has been applied.
 
 | File | What it sets |
 | --- | --- |
-| [`flake.nix`](../hosts/tamia/flake.nix) | Inputs: nixpkgs `nixos-26.11`, disko, sops-nix, comin; output `nixosConfigurations.tamia` |
+| [`flake.nix`](../hosts/tamia/flake.nix) | Inputs: nixpkgs `nixos-unstable`, disko, sops-nix, comin; output `nixosConfigurations.tamia` |
 | [`configuration.nix`](../hosts/tamia/configuration.nix) | systemd-boot, sops-nix's file, comin |
 | [`hardware.nix`](../hosts/tamia/hardware.nix) | Kernel modules and CPU; replaced by the generated file at the install |
 | [`disko.nix`](../hosts/tamia/disko.nix) | `/dev/nvme0n1`: 1 GiB ESP on `/boot`, 4 GiB swap, ext4 root |
 | [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, wpa_supplicant, 10.1.0.10/32 on `lo` |
 | [`ssh.nix`](../hosts/tamia/ssh.nix) | sshd for Cloudflare's short-lived certificates only; user `risu` |
-| [`cloudflared.nix`](../hosts/tamia/cloudflared.nix) | Connector of tunnel `tamia` with `--token-file` |
+| [`cloudflared.nix`](../hosts/tamia/cloudflared.nix) | Connector of tunnel `tamia`: Cloudflare's image in Podman, host network, `--token-file` |
 | [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman on 127.0.0.1:3000 |
 | [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), hardware watchdog, Nix garbage collection |
 
@@ -72,12 +72,17 @@ builds.
 
 Renovate ([development](development.md#updating-dependencies)):
 
-- The `nix` manager (enabled in `.github/renovate.json`) moves `nixpkgs` to a new
-  release branch and relocks all inputs in the weekly lock file maintenance.
+- tamia follows the latest releases ([ADR 0002](adr/0002-tamia-on-nixos.md)). The
+  `nix` manager (enabled in `.github/renovate.json`) relocks all inputs, `nixpkgs` on
+  `nixos-unstable` and sops-nix's default branch, in the lock file maintenance, which
+  runs daily between 00:00 and 04:00 UTC (09:00 and 13:00 JST) instead of the preset's
+  weekly.
 - disko and comin follow release tags. The `nix` manager only relocks a tag, so a
   custom manager updates the tag in `flake.nix`. Its PR fails CI until someone runs
   `nix flake lock ./hosts/tamia` and pushes `flake.lock`.
-- A custom manager updates the Chrome image's tag and digest.
+- A custom manager updates the tags and digests of the images: Chrome, and
+  `cloudflared`, which runs Cloudflare's image because nixpkgs packages its releases
+  late.
 - Nothing under `hosts/` automerges: a merge deploys to tamia.
 
 ## Secrets
@@ -109,7 +114,7 @@ tamia decrypts with its own post-quantum age identity (`age-keygen -pq`, recipie
 must be `age1pq1…`: the file is public, and a classical recipient (such as one derived
 from an SSH host key with `ssh-to-age`) would let a future quantum computer decrypt it
 (owner, 2026-12-10 14:01 UTC (23:01 JST)). The SSH host keys are not used for secrets.
-NixOS 26.11 makes them at the first boot: RSA, Ed25519 and the hybrid post-quantum
+NixOS makes them at the first boot: RSA, Ed25519 and the hybrid post-quantum
 ML-DSA-44/Ed25519 (`services.openssh.hostKeys`), and sshd's first key exchange is the
 hybrid `mlkem768x25519-sha256`.
 
@@ -173,8 +178,8 @@ repository. `work/` is ignored by Git.
    (wired network only), partitions with `disko.nix`, installs and reboots.
 
 4. With the cable still in, on the console (port 22 is closed on the LAN), check
-   `networkctl` (the Wi-Fi interface is `routable`), `systemctl status cloudflared`,
-   and SSH through the tunnel as `risu`.
+   `networkctl` (the Wi-Fi interface is `routable`),
+   `systemctl status podman-cloudflared`, and SSH through the tunnel as `risu`.
 
 5. Unplug the cable, reboot, and check SSH through the tunnel again.
 

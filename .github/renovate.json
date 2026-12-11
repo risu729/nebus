@@ -25,6 +25,10 @@
       "automerge": false
     }
   ],
+  "lockFileMaintenance": {
+    "description": "Daily rather than the preset's weekly, so tamia's nixpkgs (nixos-unstable) and sops-nix follow their latest commits (owner, 2026-12-11). See docs/tamia.md.",
+    "schedule": ["* 0-3 * * *"]
+  },
   "nix": {
     "enabled": true
   },
