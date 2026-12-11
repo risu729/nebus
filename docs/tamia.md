@@ -45,7 +45,8 @@ secure note `tamia age key (SOPS)`.
   `--password-store=basic`. `HARDEN_DESKTOP` removes the desktop's terminals, the
   passwordless sudo and `xdg-open` inside the container, and Selkies' file transfers:
   files reach Chrome only from tamia: `/var/lib/chrome` (its `/config`) and
-  `/var/lib/chrome-extensions` (read-only `/extensions`, see below).
+  `/var/lib/chrome-extensions` (read-only `/extensions`, see below), and the policy file
+  from the Nix store.
   `SELKIES_ALLOWED_ORIGINS = ""` restores Selkies' same-origin check, which the image
   sets to `*`: a browser opens the stream's WebSocket only from a page whose Origin
   matches the request's Host. Selkies has no login of its own: until Chrome's hostname
@@ -56,11 +57,17 @@ secure note `tamia age key (SOPS)`.
   - Claude in Chrome comes from the Chrome Web Store through the managed policy
     `ExtensionSettings` (`normal_installed`): Chrome installs and updates it, and the
     owner can still turn it off. Chrome shows that it is managed.
-  - Pateat is not published. risu copies a build of `apps/extension/.output/chrome-mv3/`
-    from risu729/pateat into `/var/lib/chrome-extensions/pateat/` over SSH (no sudo:
-    risu owns the folder), then loads `/extensions/pateat` with "Load unpacked" in
-    `chrome://extensions` (developer mode). Its manifest key fixes the extension ID. To
-    update, copy a new build over it and press the reload button there.
+  - Pateat is not on the Chrome Web Store. risu copies a build of
+    `apps/extension/.output/chrome-mv3/` from risu729/pateat into
+    `/var/lib/chrome-extensions/pateat/` over SSH, then loads `/extensions/pateat` with
+    "Load unpacked" in `chrome://extensions` (developer mode). Its manifest key fixes
+    the extension ID. To update, replace the folder with files the container user can
+    read, e.g. `rsync -r --delete --chmod=D755,F644 .output/chrome-mv3/
+    tamia:/var/lib/chrome-extensions/pateat/`, and press the reload button there. The
+    mount is read-only, which suits Pateat's current permissions (no
+    declarativeNetRequest rulesets, which Chrome would index into the folder).
+  - Accepted: a session as `risu` can change Pateat's code without sudo, and Chrome
+    runs it at the next reload or the daily reboot. Only the owner logs in as `risu`.
 - The daily reboot is the owner's choice (2026-12-10 02:21 UTC (11:21 JST)): whatever
   goes wrong clears by itself.
 

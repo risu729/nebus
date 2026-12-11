@@ -7,9 +7,9 @@ let
   chromePolicy = pkgs.writeText "chrome-policy.json" (
     builtins.toJSON {
       ExtensionSettings = {
-        # Claude in Chrome from the Chrome Web Store (publisher Anthropic), installed once
-        # and kept updated by Chrome; the owner can still turn it off or remove it (owner,
-        # 2026-12-11 14:40 UTC (23:40 JST)).
+        # Claude in Chrome from the Chrome Web Store (publisher Anthropic), installed and
+        # kept updated by Chrome; the owner can turn it off (owner, 2026-12-11 14:40 UTC
+        # (23:40 JST)). update_url is required for this installation_mode.
         fcoeoabgfenejglbffodgkkbkcdhcgfn = {
           installation_mode = "normal_installed";
           update_url = "https://clients2.google.com/service/update2/crx";
