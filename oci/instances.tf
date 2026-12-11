@@ -5,15 +5,20 @@
 # resized in place to 2/1/1 OCPU and 8 GB (ADR 0001): a shape_config change reboots an
 # instance and does not replace it. Each boots Talos with the Omni join config as user
 # data and connects out to Omni; nothing listens on the internet.
+#
+# The first three, launched with the image's BIOS firmware on 2026-12-11, never booted:
+# their serial console history was empty and they sent no traffic. nebus-3 is relaunched
+# with UEFI_64 and 2 OCPU to test the fix (owner, 2026-12-11 16:30 UTC (01:30 JST on
+# 12-12)); firmware is force-new, so setting it replaces the instance.
 data "oci_identity_availability_domains" "this" {
   compartment_id = var.tenancy_ocid
 }
 
 locals {
   nodes = {
-    nebus-1 = { ocpus = 1 }
-    nebus-2 = { ocpus = 1 }
-    nebus-3 = { ocpus = 1 }
+    nebus-1 = { ocpus = 1, firmware = null }
+    nebus-2 = { ocpus = 1, firmware = null }
+    nebus-3 = { ocpus = 2, firmware = "UEFI_64" }
   }
 }
 
@@ -51,6 +56,15 @@ resource "oci_core_instance" "nodes" {
 
   instance_options {
     are_legacy_imds_endpoints_disabled = true
+  }
+
+  # Only for nodes that set firmware: leaving the block out keeps the image's BIOS and
+  # changes nothing on nodes already running.
+  dynamic "launch_options" {
+    for_each = each.value.firmware == null ? [] : [each.value.firmware]
+    content {
+      firmware = launch_options.value
+    }
   }
 
   # OCI cannot change user data after launch and a new image replaces the boot
