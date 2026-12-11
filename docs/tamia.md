@@ -101,6 +101,9 @@ Renovate ([development](development.md#updating-dependencies)):
   lock file maintenance and image PRs directly, a disko or comin tag PR after pushing
   the relocked `flake.lock` to Renovate's branch. A broken image is reverted like any
   PR: comin polls GitHub directly, and the old image stays in local storage.
+- A scheduled agent run does this review every day at 23:37 UTC (08:37 JST), so a lock
+  file maintenance PR opened in the 00:00 to 04:00 UTC window waits until the next run
+  (owner, 2026-12-11 07:56 UTC (16:56 JST)).
 - The lock file maintenance PR covers every lock file, `mise.lock` and
   `oci/.terraform.lock.hcl` included, so merging it can run the OCI apply; read its
   plan first.
