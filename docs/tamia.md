@@ -22,13 +22,14 @@ secure note `tamia age key (SOPS)`.
 | [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman on 127.0.0.1:3000, its extension folder and managed policy |
 | [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), hardware watchdog, Nix garbage collection |
 
-- SSH: tunnel `tamia` serves `ssh://localhost:22`, and Access for Infrastructure target
-  `tamia` reaches 10.1.0.10. Policy `Owner SSH` allows the username `risu` (read from
-  the Access API on 2026-12-10). sshd trusts two CAs: the account's
-  (`GET /accounts/{account_id}/access/gateway_ca`), used by Access for Infrastructure,
-  and that of the SSH application `tamia` for `tamia.risunosu.com`
-  (`GET /accounts/{account_id}/access/apps/{app_id}/ca`). No `authorized_keys` (not
-  even in a home directory), no passwords; port 22 is closed on the LAN.
+- SSH: only over WARP, through Access for Infrastructure target `tamia` (10.1.0.10).
+  Policy `Owner SSH` allows the username `risu` (read from the Access API on
+  2026-12-10). sshd trusts only the account's CA
+  (`GET /accounts/{account_id}/access/gateway_ca`). No browser-rendered SSH: the SSH
+  application `tamia.risunosu.com`, its CA and its tunnel route were deleted
+  ([infra issue 285](https://github.com/risu729/infra/issues/285); owner, 2026-12-11
+  16:39 UTC (2026-12-12 01:39 JST)). No `authorized_keys` (not even in a home
+  directory), no passwords; port 22 is closed on the LAN.
 - Local services listen on 127.0.0.1 where they can: comin's metrics, `cloudflared`'s
   metrics (Cloudflare's image would bind 0.0.0.0) and Chrome. Still on every address:
   sshd, and UDP 5353 for mDNS (`resolvectl status` shows `+mDNS` globally and on
@@ -330,5 +331,3 @@ has not been tried.
 
 - Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
   TPM2; tamia has one (`/dev/tpmrm0`), not tried for this.
-- Verify SSH through `tamia.risunosu.com` (its certificates carry the login email's
-  local part as principal, which must be `risu`).
