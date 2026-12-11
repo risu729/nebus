@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>risu729/renovate-config#3.24.2"],
+  "extends": ["github>risu729/renovate-config#3.24.5"],
   "packageRules": [
     {
       "description": "Keep the roots' OpenTofu version range; mise pins the exact version. See docs/development.md.",
