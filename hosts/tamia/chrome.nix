@@ -1,11 +1,34 @@
 # A resident Chrome that the owner and agents use remotely, shown in a browser by Selkies.
 # Reached through an SSH local forward until its hostname behind Cloudflare Access exists
 # (docs/tamia.md).
+{ pkgs, ... }:
+let
+  # Google Chrome on Linux reads managed policies from /etc/opt/chrome/policies/managed.
+  chromePolicy = pkgs.writeText "chrome-policy.json" (
+    builtins.toJSON {
+      ExtensionSettings = {
+        # Claude in Chrome from the Chrome Web Store (publisher Anthropic), installed and
+        # kept updated by Chrome; the owner can turn it off (owner, 2026-12-11 14:40 UTC
+        # (23:40 JST)). update_url is required for this installation_mode.
+        fcoeoabgfenejglbffodgkkbkcdhcgfn = {
+          installation_mode = "normal_installed";
+          update_url = "https://clients2.google.com/service/update2/crx";
+        };
+      };
+    }
+  );
+in
 {
   virtualisation.oci-containers.containers.chrome = {
     image = "ghcr.io/linuxserver/chrome:159.0.8154.58-1-ls144@sha256:7f77a48c60ec99712e795ca51ffa017409887eae089ae4f64b8a0535c7b58417";
     ports = [ "127.0.0.1:3000:3000" ];
-    volumes = [ "/var/lib/chrome:/config" ];
+    volumes = [
+      "/var/lib/chrome:/config"
+      # Unpacked extensions (Pateat) that risu copies in over SSH, loaded from
+      # chrome://extensions; read-only inside the container (docs/tamia.md).
+      "/var/lib/chrome-extensions:/extensions:ro"
+      "${chromePolicy}:/etc/opt/chrome/policies/managed/nebus.json:ro"
+    ];
     environment = {
       TZ = "Asia/Tokyo";
       # Turns off the desktop's terminals, sudo and xdg-open, and Selkies' file transfers,
@@ -24,7 +47,15 @@
     extraOptions = [ "--shm-size=1g" ];
   };
 
-  systemd.tmpfiles.settings."10-chrome"."/var/lib/chrome".d.mode = "0700";
+  systemd.tmpfiles.settings."10-chrome" = {
+    "/var/lib/chrome".d.mode = "0700";
+    # risu writes here without sudo; the container reads it (world-readable).
+    "/var/lib/chrome-extensions".d = {
+      mode = "0755";
+      user = "risu";
+      group = "users";
+    };
+  };
 
   # Podman's bridge turns on IP forwarding and its own rules accept new connections into
   # the container network, so a LAN host routing 10.88.0.0/16 via tamia would reach
