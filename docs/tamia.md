@@ -207,8 +207,9 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
    `--extra-files` copies everything under `work/tamia` to `/`, so it must hold only
    `var/lib/sops-nix/key.txt` (mode 600). nixos-anywhere kexecs into its installer
    (wired network only), partitions with `disko.nix`, installs and reboots. If tamia
-   stops answering at the kexec, see the [record](#record-of-2026-12-11): nothing is
-   erased yet, and a power cycle starts the old system.
+   stops answering at the kexec, nothing is erased yet and a power cycle starts the old
+   system; then start the installer from the boot loader instead, as in the
+   [record](#record-of-2026-12-11).
 
    If it fails after the disk is erased while the installer is still up, fix the cause
    and run the same command with `--phases disko,install,reboot`.
@@ -245,11 +246,12 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
   Wi-Fi, so it needed a route to the thinkpad's address over the cable.
 - The cable's first address came from the router's leases and was then kept as a fixed
   one. While tamia was down, the router gave it to another device, so the install used
-  100.64.1.253, which nothing answered on.
+  a fixed one that nothing answered on.
 - On NixOS, checked at 06:38 UTC (15:38 JST) and again after a power cycle without the
   cable at 06:42 UTC (15:42 JST): Wi-Fi with RTL8852BE, the secrets, 4 tunnel
-  connections, SSH as `risu` through 10.1.0.10, comin's first deployment, Chrome on
-  127.0.0.1:3000, the watchdog (`intel_oc_wdt`, 1 minute), and no failed units.
+  connections, SSH as `risu` through 10.1.0.10, the exit IP through `tamia-exit`,
+  comin's first deployment, Chrome on 127.0.0.1:3000, the watchdog (`intel_oc_wdt`, 1
+  minute), and no failed units.
 
 ## Pending
 
@@ -262,4 +264,4 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
 - Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
   TPM2; tamia has one (`/dev/tpmrm0`), not tried for this.
 - Verify SSH through `tamia.risunosu.com` (its certificates carry the login email's
-  local part as principal, which must be `risu`), and the exit IP through `tamia-exit`.
+  local part as principal, which must be `risu`).

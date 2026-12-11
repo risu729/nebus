@@ -97,6 +97,7 @@ above replaces it without reinstalling.
 - 2026-12-11: the same build on `nixos-unstable` (f13cc22) with `cloudflared` from
   Cloudflare's image succeeded locally
   ([PR 60](https://github.com/risu729/nebus/pull/60)).
-- 2026-12-11 06:42 UTC (15:42 JST): installed. Wi-Fi, the hardware watchdog and the
+- 2026-12-11 06:33 UTC (15:33 JST): installed. Wi-Fi, the hardware watchdog and the
   tunnel with the existing token from the container work, also after a power cycle
-  without the cable ([record](../tamia.md#record-of-2026-12-11)).
+  without the cable at 06:42 UTC (15:42 JST)
+  ([record](../tamia.md#record-of-2026-12-11)).
