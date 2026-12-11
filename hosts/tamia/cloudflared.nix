@@ -22,7 +22,8 @@
       "/etc/cloudflared/token"
     ];
     volumes = [ "${config.sops.secrets.cloudflared-token.path}:/etc/cloudflared/token:ro" ];
-    # The tunnel reaches SSH and Chrome on 127.0.0.1, and tamia-exit traffic leaves from tamia.
+    # The tunnel reaches SSH on 10.1.0.10 and Chrome on 127.0.0.1, and tamia-exit traffic
+    # leaves from tamia.
     extraOptions = [ "--network=host" ];
   };
 

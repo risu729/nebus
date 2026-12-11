@@ -27,7 +27,7 @@ secure note `tamia age key (SOPS)`.
   2026-12-10). sshd trusts only the account's CA
   (`GET /accounts/{account_id}/access/gateway_ca`). No browser-rendered SSH: the SSH
   application `tamia.risunosu.com`, its CA and its tunnel route were deleted
-  ([infra issue 285](https://github.com/risu729/infra/issues/285); owner, 2026-12-11
+  ([risu729/infra#285](https://github.com/risu729/infra/issues/285); owner, 2026-12-11
   16:39 UTC (2026-12-12 01:39 JST)). No `authorized_keys` (not even in a home
   directory), no passwords; port 22 is closed on the LAN.
 - Local services listen on 127.0.0.1 where they can: comin's metrics, `cloudflared`'s
@@ -48,8 +48,7 @@ secure note `tamia age key (SOPS)`.
   Chrome is at `https://desk.risunosu.com` (owner asked for the hostname on 2026-12-11
   15:08 UTC (2026-12-12 00:08 JST) and chose the name at 15:09 UTC (00:09 JST)). Tunnel
   `tamia` serves it from `http://localhost:3000` behind Access application `desk`
-  (policy `Owner access`, email one-time PIN only, 24-hour session, like application
-  `tamia`). The ingress rule has "Protect with Access", so cloudflared itself rejects
+  (policy `Owner access`, email one-time PIN only, 24-hour session). The ingress rule has "Protect with Access", so cloudflared itself rejects
   requests without `desk`'s Access token: an agent chose it as the stricter option at no
   cost, since Access is Selkies' only login. Made by hand on 2026-12-11 15:09-15:10 UTC
   (2026-12-12 00:09-00:10 JST), not yet in Terraform
