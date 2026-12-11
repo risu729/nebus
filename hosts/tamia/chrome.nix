@@ -1,5 +1,5 @@
 # A resident Chrome that the owner and agents use remotely, shown in a browser by Selkies.
-# Reached through an SSH local forward until its hostname behind Cloudflare Access exists
+# Reached at desk.risunosu.com behind Cloudflare Access, through tunnel tamia
 # (docs/tamia.md).
 { pkgs, ... }:
 let
@@ -39,7 +39,7 @@ in
       # Overrides the image's "*" with Selkies' own default: a browser may open the
       # stream's WebSocket only from a page whose Origin matches the request's Host, so a
       # page on another site in an authenticated browser cannot (cross-site WebSocket
-      # hijacking). Covers any SSH forward port and a future hostname alike (Selkies 2.3.0
+      # hijacking). Covers desk.risunosu.com and any SSH forward port alike (Selkies 2.3.0
       # crates/selkies/src/http/auth.rs, is_origin_allowed).
       SELKIES_ALLOWED_ORIGINS = "";
     };
