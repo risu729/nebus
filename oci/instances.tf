@@ -1,4 +1,5 @@
-# Three A1 nodes, one per fault domain of ap-osaka-1's single availability domain.
+# Three A1 nodes in ap-osaka-1's single availability domain. No fault domain is set, so
+# OCI places each where it has capacity (owner, 2026-12-11 00:01 UTC (09:01 JST)).
 # They start at 1 OCPU and 6 GB each, because ap-osaka-1 had no A1 host capacity for
 # 2/1/1 OCPU and 8 GB (owner, 2026-12-10 14:47 UTC (23:47 JST)). Once all three run, they are
 # resized in place to 2/1/1 OCPU and 8 GB (ADR 0001): a shape_config change reboots an
@@ -10,9 +11,9 @@ data "oci_identity_availability_domains" "this" {
 
 locals {
   nodes = {
-    nebus-1 = { ocpus = 1, fault_domain = "FAULT-DOMAIN-1" }
-    nebus-2 = { ocpus = 1, fault_domain = "FAULT-DOMAIN-2" }
-    nebus-3 = { ocpus = 1, fault_domain = "FAULT-DOMAIN-3" }
+    nebus-1 = { ocpus = 1 }
+    nebus-2 = { ocpus = 1 }
+    nebus-3 = { ocpus = 1 }
   }
 }
 
@@ -21,7 +22,6 @@ resource "oci_core_instance" "nodes" {
 
   compartment_id      = var.compartment_ocid
   availability_domain = data.oci_identity_availability_domains.this.availability_domains[0].name
-  fault_domain        = each.value.fault_domain
   display_name        = each.key
   shape               = "VM.Standard.A1.Flex"
 
