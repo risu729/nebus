@@ -142,9 +142,17 @@ in place, so a new image is needed only for a new node of a much newer Talos: co
 and upload it the same way under a new object name, and change the object name and
 version in [`images.tf`](../oci/images.tf). Running nodes ignore the change.
 
-`oci_core_image.talos_uefi` imports the UEFI object for the nebus-3 test (Verification
-below): OCI rejects a firmware override in an instance's launch options, so a node gets
-`UEFI_64` only from an image whose firmware is `UEFI_64`.
+On A1 that did not hold: nodes launched from the BIOS image never booted, and the same
+qcow2 imported with `UEFI_64` boots (Verification below). Every node now boots from
+`oci_core_image.talos_uefi`, the UEFI object. OCI rejects a firmware override in an
+instance's launch options, so a node gets `UEFI_64` only from an image whose firmware
+is `UEFI_64`. A new image therefore follows the UEFI object's recipe, not the VMDK
+one. `oci_core_image.talos` and its VMDK object are no longer used by any node.
+
+Changing an instance's `source_id` replaces its boot volume in place and keeps its
+firmware, so `source_id` is ignored. To relaunch a node from a new image, change its
+`boot` value in [`instances.tf`](../oci/instances.tf): `terraform_data.boot` then
+replaces it through `replace_triggered_by`.
 
 ## Nodes
 
@@ -246,4 +254,10 @@ Re-run the workflow on `main` later.
   [the run for PR 88](https://github.com/risu729/nebus/actions/runs/48837554045)
   created `terraform_data.boot` for the three nodes and changed no instance. Then
   nebus-1 and nebus-2 were set to `uefi`, which replaces them.
+- 2026-12-11 17:37 UTC (02:37 JST on 12-12),
+  [the run for PR 89](https://github.com/risu729/nebus/actions/runs/48838377379)
+  relaunched nebus-1 and nebus-2 from `oci_core_image.talos_uefi` on the first try. By
+  17:42 UTC Omni's Machines page listed all three nodes as connected, in maintenance
+  (Talos `v1.14.8`, `arch:arm64`; nebus-1 and nebus-2 with 1 core, nebus-3 with 2, 6 GiB
+  each). None is in a cluster yet.
 - Not yet checked: that the default security list has no rules.
