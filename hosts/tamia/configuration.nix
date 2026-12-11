@@ -12,8 +12,11 @@
   ];
 
   boot.loader.systemd-boot.enable = true;
-  # Daily updates would otherwise fill the 1 GiB ESP with kernels (about 60 MB each).
-  boot.loader.systemd-boot.configurationLimit = 10;
+  # The console must not give root through a kernel command line such as init=/bin/sh.
+  boot.loader.systemd-boot.editor = false;
+  # bootctl runs inside nixos-anywhere's installer after the disk is erased; do not let
+  # firmware that refuses an EFI variable write abort the install.
+  boot.loader.systemd-boot.graceful = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
   sops.defaultSopsFile = ./secrets.yaml;
@@ -35,7 +38,13 @@
       }
     ];
     repositorySubdir = "hosts/tamia";
+    # Its metrics would otherwise listen on every address, 10.1.0.10 (reachable over
+    # WARP) included.
+    exporter.listen_address = "127.0.0.1";
   };
+  # The module restarts it after 100 ms, so a crash loop would hit systemd's start limit
+  # and leave tamia without deployments until the daily reboot.
+  systemd.services.comin.serviceConfig.RestartSec = 5;
 
   nix.settings.experimental-features = [
     "nix-command"

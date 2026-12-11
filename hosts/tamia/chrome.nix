@@ -11,4 +11,16 @@
   };
 
   systemd.tmpfiles.settings."10-chrome"."/var/lib/chrome".d.mode = "0700";
+
+  # Podman's bridge turns on IP forwarding and its own rules accept new connections into
+  # the container network, so a LAN host routing 10.88.0.0/16 via tamia would reach
+  # Selkies (no login, a sudo terminal). Only connections from the containers or answers
+  # pass; the 127.0.0.1:3000 publish is DNATed locally and does not cross FORWARD.
+  networking.firewall.extraCommands = ''
+    iptables -D FORWARD ! -i podman+ -o podman+ -m conntrack --ctstate NEW -j DROP 2>/dev/null || true
+    iptables -I FORWARD ! -i podman+ -o podman+ -m conntrack --ctstate NEW -j DROP
+  '';
+  networking.firewall.extraStopCommands = ''
+    iptables -D FORWARD ! -i podman+ -o podman+ -m conntrack --ctstate NEW -j DROP 2>/dev/null || true
+  '';
 }

@@ -31,12 +31,19 @@ checkout. Nothing here has been applied.
   the Access API on 2026-12-10). sshd trusts two CAs: the account's
   (`GET /accounts/{account_id}/access/gateway_ca`), used by Access for Infrastructure,
   and that of the SSH application `tamia` for `tamia.risunosu.com`
-  (`GET /accounts/{account_id}/access/apps/{app_id}/ca`). No `authorized_keys`, no
-  passwords; port 22 is closed on the LAN.
-- Chrome: reachable only on the host. A hostname on tunnel `tamia` behind an Access
-  application for the owner is pending in risu729/infra. The image runs Chrome with
-  `--no-sandbox` and gives its terminal passwordless sudo inside the container, so the
-  Access application is its only protection.
+  (`GET /accounts/{account_id}/access/apps/{app_id}/ca`). No `authorized_keys` (not
+  even in a home directory), no passwords; port 22 is closed on the LAN.
+- Local services listen on 127.0.0.1 where they can: comin's metrics, `cloudflared`'s
+  metrics (Cloudflare's image would bind 0.0.0.0) and Chrome. Still on every address:
+  sshd, and resolved's LLMNR. 10.1.0.10 on `lo` is reachable over WARP.
+- Chrome: reachable only on the host. Podman's bridge turns on IP forwarding and its
+  rules accept new connections into the container network, so the firewall drops new
+  forwarded connections into `podman+` that do not come from it; otherwise a LAN host
+  routing 10.88.0.0/16 through tamia would reach Selkies. A hostname on tunnel `tamia`
+  behind an Access application for the owner is pending in risu729/infra. The image
+  runs Chrome with `--no-sandbox` and `--password-store=basic`, and gives its terminal
+  passwordless sudo inside the container, so the Access application is its only
+  protection (see Pending).
 - The daily reboot is the owner's choice (2026-12-10 02:21 UTC (11:21 JST)): whatever
   goes wrong clears by itself.
 
@@ -56,14 +63,22 @@ and push its head to `testing-tamia` first. comin deploys a testing commit only 
 is on top of the newest `main` commit it has fetched, and otherwise only records an
 error, so check with `comin status` that the commit was deployed. Then check that SSH
 through the tunnel works and the tunnel is healthy before merging. A deployment from
-`testing-tamia` ends at the next reboot, 16:55 UTC (01:55 JST) at the latest.
+`testing-tamia` ends at the next commit of `main` of any kind (Renovate merges tool
+updates often) or at the next reboot, 16:55 UTC (01:55 JST), whichever comes first.
+After the PR is merged, the old `testing-tamia` is no longer on top of `main`, and comin
+records an error on every poll until the branch is moved.
+
+If a commit of `main` fails to evaluate or build on tamia, comin records the error,
+keeps the running system and does not retry that commit; it tries again at the next
+commit or when comin restarts, at the daily reboot at the latest.
 
 Pushing to `testing-tamia` runs code as root on tamia without a PR or CI, so the
 `testing-tamia` ruleset lets only the repository admin create, update or delete it
 ([delivery](delivery.md#repository-configuration)).
 
 To roll back, revert the PR. If tamia is unreachable, choose an older generation in
-the systemd-boot menu at the console.
+the systemd-boot menu at the console. comin keeps boot entries for its last 3
+deployments (`retention.deployment_boot_entry_capacity`), plus the install's.
 
 On tamia, `comin status` shows the deployed commit, and `journalctl -u comin` the
 builds.
@@ -83,7 +98,14 @@ Renovate ([development](development.md#updating-dependencies)):
 - A custom manager updates the tags and digests of the images: Chrome, and
   `cloudflared`, which runs Cloudflare's image because nixpkgs packages its releases
   late.
-- Nothing under `hosts/` automerges: a merge deploys to tamia.
+- Nothing under `hosts/` automerges: a merge deploys to tamia. An agent reviews these
+  PRs (changelog, CI's build) and merges them (owner, 2026-12-11 03:47 UTC (12:47 JST)):
+  lock file maintenance and image PRs directly, a disko or comin tag PR after pushing
+  the relocked `flake.lock` to Renovate's branch. A broken image is reverted like any
+  PR: comin polls GitHub directly, and the old image stays in local storage.
+- The lock file maintenance PR covers every lock file, `mise.lock` and
+  `oci/.terraform.lock.hcl` included, so merging it can run the OCI apply; read its
+  plan first.
 
 ## Secrets
 
@@ -156,12 +178,18 @@ repository. `work/` is ignored by Git.
 
 ### On the day
 
-1. Connect tamia's wired port to the router and note its address. tamia is still on
-   Ubuntu and reachable through the tunnel.
+Have a monitor, a keyboard and a NixOS USB stick at hand: if tamia cannot decrypt its
+secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has none.
+
+1. Connect tamia's wired port to the router and note its address (`ip -br addr`).
+   tamia is still on Ubuntu and reachable through the tunnel.
 
 2. On Ubuntu, let the Nix machine log in as root over the LAN: append its SSH public
-   key to `/root/.ssh/authorized_keys`, and check that `sudo sshd -T | grep -i
-   permitrootlogin` does not say `no`.
+   key to `/root/.ssh/authorized_keys`. Check that
+   `sudo sshd -T | grep -iE 'permitrootlogin|authorizedkeysfile|pubkeyauthentication|authenticationmethods|listenaddress|allowusers'`
+   allows it, then `ssh root@<wired address> true` from the Nix machine. Check that
+   `stat -c %a work/tamia/var/lib/sops-nix/key.txt` prints `600`: keep the checkout on
+   WSL's own file system, since a Windows drive (`/mnt/c`) loses the mode.
 
 3. From the Nix machine, in the repository:
 
@@ -177,21 +205,30 @@ repository. `work/` is ignored by Git.
    `var/lib/sops-nix/key.txt` (mode 600). nixos-anywhere kexecs into its installer
    (wired network only), partitions with `disko.nix`, installs and reboots.
 
+   If it fails after the disk is erased while the installer is still up, fix the cause
+   and run the same command with `--phases disko,install,reboot`.
+
 4. With the cable still in, on the console (port 22 is closed on the LAN), check
-   `networkctl` (the Wi-Fi interface is `routable`),
-   `systemctl status podman-cloudflared`, and SSH through the tunnel as `risu`.
+   `networkctl` (the Wi-Fi interface is `routable`), `ls -l /run/secrets/`,
+   `stat -c %a /var/lib/sops-nix/key.txt` (`600`),
+   `systemctl status podman-cloudflared`, `bootctl status`, `wdctl`, and SSH through the
+   tunnel as `risu`.
 
 5. Unplug the cable, reboot, and check SSH through the tunnel again.
 
-6. Open a PR with the generated `hardware.nix` and merge it. Until then comin deploys
-   the hand-written one from `main`.
+6. Open a PR with the generated `hardware.nix`, formatted with nixfmt (the flake's
+   `format` check), and merge it. Until then comin deploys the hand-written one from
+   `main`. Then delete `work/tamia` on the Nix machine: the key is in Bitwarden.
 
 7. Check the Cloudflare dashboard: tunnel `tamia` healthy, and the exit IP through
    `tamia-exit`.
 
 ## Pending
 
-- Chrome's hostname and Access application, in risu729/infra.
+- Chrome's hostname and Access application, in risu729/infra. Before it, harden
+  Selkies: allowed origins set to that hostname, session sharing off, the sudo terminal
+  off, and basic auth from a sops secret as a second layer (linuxserver's and Selkies'
+  settings; not yet checked against this image).
 - Disk encryption: tamia's disk is not encrypted. Unlocking at each daily reboot needs a
   TPM2, not yet checked on this model.
 - Verify at the install: SSH through `tamia.risunosu.com` (its certificates carry the
