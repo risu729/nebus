@@ -232,23 +232,30 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
 
 ### Firmware
 
-Do not write EFI boot entries on tamia (`bootctl install` or `update` without
-`--variables=no`, `efibootmgr`). With `canTouchEfiVariables = true`, NixOS runs
-`bootctl` at every deployment. On tamia's firmware (AMI, version 5.27 of 2024-11-06) it
-did not recognize the entries it had made before, so it added two more each time
-(`Linux Boot Manager` and `Fallback Linux Boot Manager`), and the machine was reset
-without a shutdown about 8 seconds later. Seen on 2026-12-11 in all 3 deployments that
-wrote them: comin's at 06:35 and 06:55 UTC (15:35 and 15:55 JST), and
+Deployments must not write EFI boot entries on tamia, so
+`boot.loader.efi.canTouchEfiVariables` is left at its default, `false`. `bootctl` still
+updates systemd-boot, and the generations are on `/boot`.
+
+On 2026-12-11 it was `true`, together with `systemd-boot.graceful`. Each of 3
+deployments then added two entries, and tamia was reset without a shutdown about 8
+seconds later: comin's at 06:35 and 06:55 UTC (15:35 and 15:55 JST), and
 `switch-to-configuration switch` by hand at 07:09 UTC (16:09 JST). In the same test,
 `systemctl daemon-reload` and `switch-to-configuration test`, which leave the boot
-loader alone, did not reset it. Nor did the install, which wrote the first pair of
-entries from the installer. Why the machine resets is not known.
+loader alone, did not reset it.
 
-`canTouchEfiVariables` is therefore left at its default, `false`; `bootctl` still
-updates systemd-boot and the generations on `/boot`. A reinstall then makes no entry for
-the new disk layout, and the firmware starts `\EFI\BOOT\BOOTX64.EFI`, for which it makes
-the entry `UEFI OS` itself. The surplus entries (`Boot0005` to `Boot000A`) are left in
-place, because removing them is such a write too.
+The added entries are malformed: they point at partition 0 with an all-zero GUID, as in
+[nixpkgs issue 598294](https://github.com/NixOS/nixpkgs/issues/598294), because NixOS
+updates the loader through `bootctl`'s Varlink interface without naming the ESP. The
+install names it, its entries (`Boot0001` and `Boot0002`) are valid, and it did not
+reset the machine. That the malformed entries cause the reset is likely, not proven; the
+way the firmware (AMI, version 5.27 of 2024-11-06) does it is not known.
+
+The malformed entries, from `Boot0005` on, are left in place: tamia starts from
+`Boot0001`, and removing them is a write of the same kind.
+
+A reinstall makes no entry for the new disk layout. The firmware should then start
+`\EFI\BOOT\BOOTX64.EFI`, for which it already lists an entry of its own, `UEFI OS`; this
+has not been tried.
 
 ### Record of 2026-12-11
 
