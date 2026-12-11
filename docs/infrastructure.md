@@ -152,7 +152,7 @@ below): OCI rejects a firmware override in an instance's launch options, so a no
 | --- | --- | --- |
 | `oci_core_instance.nodes["nebus-1"]` | 1 (target 2) | 6 GB (target 8 GB) |
 | `oci_core_instance.nodes["nebus-2"]` | 1 | 6 GB (target 8 GB) |
-| `oci_core_instance.nodes["nebus-3"]` | 2 (`UEFI_64` image test) | 6 GB (target 8 GB) |
+| `oci_core_instance.nodes["nebus-3"]` | 2 | 6 GB (target 8 GB) |
 
 The nodes start smaller than the design's 2/1/1 OCPU and 8 GB each
 ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)): ap-osaka-1 answered every launch at
@@ -231,4 +231,12 @@ Re-run the workflow on `main` later.
   terminated nebus-3 and then failed to launch it with `400-InvalidParameter,
   Overriding Firmware in LaunchOptions is not supported`. nebus-3 is launched again
   from `oci_core_image.talos_uefi`, whose firmware is `UEFI_64`.
+- 2026-12-11 16:56 UTC (01:56 JST on 12-12),
+  [a run](https://github.com/risu729/nebus/actions/runs/48829376835) launched nebus-3
+  from `oci_core_image.talos_uefi` with 2 OCPU (`FAULT-DOMAIN-3`). It booted: its serial
+  console showed Talos's maintenance service and the SideroLink connection to Omni, and
+  Omni's Machines page listed it as connected, in maintenance (Talos `v1.14.8`,
+  `platform:oracle`, 2 cores, 6 GiB, `arch:arm64`). So on A1 the image needs `UEFI_64`,
+  against Talos's v1.14 guide. nebus-1 and nebus-2 are relaunched from the same image
+  (owner, 17:27 UTC).
 - Not yet checked: that the default security list has no rules.

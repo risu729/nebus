@@ -10,21 +10,18 @@
 # their serial console history was empty and they sent no traffic. nebus-3 is relaunched
 # with UEFI_64 and 2 OCPU to test the fix (owner, 2026-12-11 16:30 UTC (01:30 JST on
 # 12-12)). OCI rejects a firmware override at launch, so nebus-3 boots from a second
-# image whose firmware is UEFI_64 (images.tf).
+# image whose firmware is UEFI_64 (images.tf). nebus-3 booted and reached Omni, so
+# nebus-1 and nebus-2 are relaunched from the same image (owner, 2026-12-11 17:27 UTC
+# (02:27 JST on 12-12)).
 data "oci_identity_availability_domains" "this" {
   compartment_id = var.tenancy_ocid
 }
 
 locals {
   nodes = {
-    nebus-1 = { ocpus = 1, image = "bios" }
-    nebus-2 = { ocpus = 1, image = "bios" }
-    nebus-3 = { ocpus = 2, image = "uefi" }
-  }
-
-  images = {
-    bios = oci_core_image.talos.id
-    uefi = oci_core_image.talos_uefi.id
+    nebus-1 = { ocpus = 1 }
+    nebus-2 = { ocpus = 1 }
+    nebus-3 = { ocpus = 2 }
   }
 }
 
@@ -45,7 +42,7 @@ resource "oci_core_instance" "nodes" {
   # say what size an image of about 100 MB gets when none is given.
   source_details {
     source_type             = "image"
-    source_id               = local.images[each.value.image]
+    source_id               = oci_core_image.talos_uefi.id
     boot_volume_size_in_gbs = 50
   }
 
@@ -64,10 +61,11 @@ resource "oci_core_instance" "nodes" {
     are_legacy_imds_endpoints_disabled = true
   }
 
-  # OCI cannot change user data after launch and a new image replaces the boot
-  # volume, so a new join token or image reaches only new nodes.
+  # OCI cannot change user data after launch, so a new join token reaches only new
+  # nodes. A new image replaces the boot volume: source_id is not ignored for now so
+  # that nebus-1 and nebus-2 move to the UEFI image, and is ignored again once they run.
   lifecycle {
-    ignore_changes = [metadata, source_details[0].source_id]
+    ignore_changes = [metadata]
   }
 
   depends_on = [oci_core_shape_management.talos_a1, oci_core_shape_management.talos_uefi_a1]

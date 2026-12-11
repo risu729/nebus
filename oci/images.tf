@@ -40,7 +40,8 @@ resource "oci_core_shape_management" "talos_a1" {
 # not boot. OCI rejects a firmware override at launch, so the firmware has to come from
 # the image: the object is an OCI-format archive of the qcow2 and an
 # image_metadata.json with UEFI_64 and paravirtualized launch options, as in Talos's
-# v1.12 Oracle guide (docs/infrastructure.md). Only nebus-3 boots from it.
+# v1.12 Oracle guide (docs/infrastructure.md). nebus-3 booted from it and reached Omni,
+# so every node now boots from it.
 resource "oci_core_image" "talos_uefi" {
   compartment_id = var.compartment_ocid
   display_name   = "talos-v1.14.8-oracle-arm64-uefi"
