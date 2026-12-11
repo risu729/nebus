@@ -14,8 +14,8 @@
   boot.loader.systemd-boot.enable = true;
   # The console must not give root through a kernel command line such as init=/bin/sh.
   boot.loader.systemd-boot.editor = false;
-  # bootctl runs inside nixos-anywhere's installer after the disk is erased; do not let
-  # firmware that refuses an EFI variable write abort the install.
+  # A firmware that refuses an EFI variable write must not fail a deployment (bootctl
+  # already turns this on inside the install's chroot).
   boot.loader.systemd-boot.graceful = true;
   boot.loader.efi.canTouchEfiVariables = true;
 

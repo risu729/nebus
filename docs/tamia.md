@@ -36,10 +36,12 @@ checkout. Nothing here has been applied.
 - Local services listen on 127.0.0.1 where they can: comin's metrics, `cloudflared`'s
   metrics (Cloudflare's image would bind 0.0.0.0) and Chrome. Still on every address:
   sshd, and resolved's LLMNR. 10.1.0.10 on `lo` is reachable over WARP.
-- Chrome: reachable only on the host. Podman's bridge turns on IP forwarding and its
-  rules accept new connections into the container network, so the firewall drops new
-  forwarded connections into `podman+` that do not come from it; otherwise a LAN host
-  routing 10.88.0.0/16 through tamia would reach Selkies. A hostname on tunnel `tamia`
+- Chrome: published only on 127.0.0.1. Podman's bridge turns on IP forwarding and its
+  forward chain accepts by default, so the firewall drops new forwarded connections
+  into `podman+` that do not come from it; otherwise a LAN host routing 10.88.0.0/16
+  through tamia would reach Selkies. Traffic of virtual network `tamia-exit` leaves from
+  `cloudflared` itself, not through FORWARD, so a WARP client on it may reach
+  10.88.0.0/16 unless split tunnels or a Gateway policy exclude it (see Pending). A hostname on tunnel `tamia`
   behind an Access application for the owner is pending in risu729/infra. The image
   runs Chrome with `--no-sandbox` and `--password-store=basic`, and gives its terminal
   passwordless sudo inside the container, so the Access application is its only
@@ -225,6 +227,8 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
 
 ## Pending
 
+- Check in risu729/infra that WARP clients on `tamia-exit` cannot reach 10.88.0.0/16
+  (split tunnels or a Gateway network policy).
 - Chrome's hostname and Access application, in risu729/infra. Before it, harden
   Selkies: allowed origins set to that hostname, session sharing off, the sudo terminal
   off, and basic auth from a sops secret as a second layer (linuxserver's and Selkies'
