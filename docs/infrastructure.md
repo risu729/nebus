@@ -242,4 +242,8 @@ Re-run the workflow on `main` later.
   updates an instance in place (a boot volume replacement, which keeps the firmware), so
   `terraform_data.boot` records each node's image, and a later change replaces the node
   through `replace_triggered_by`.
+- 2026-12-11 17:33 UTC (02:33 JST on 12-12),
+  [the run for PR 88](https://github.com/risu729/nebus/actions/runs/48837554045)
+  created `terraform_data.boot` for the three nodes and changed no instance. Then
+  nebus-1 and nebus-2 were set to `uefi`, which replaces them.
 - Not yet checked: that the default security list has no rules.
