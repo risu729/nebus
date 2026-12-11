@@ -6,6 +6,12 @@ let
   # Google Chrome on Linux reads managed policies from /etc/opt/chrome/policies/managed.
   chromePolicy = pkgs.writeText "chrome-policy.json" (
     builtins.toJSON {
+      # The owner turned off Chrome's own password saving and address and card autofill;
+      # logins come from Pateat and Bitwarden (2026-12-11 16:07 UTC (2026-12-12 01:07
+      # JST)). Entries saved before stay until deleted.
+      PasswordManagerEnabled = false;
+      AutofillAddressEnabled = false;
+      AutofillCreditCardEnabled = false;
       ExtensionSettings = {
         # Claude in Chrome from the Chrome Web Store (publisher Anthropic), installed and
         # kept updated by Chrome; the owner can turn it off (owner, 2026-12-11 14:40 UTC

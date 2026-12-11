@@ -61,6 +61,11 @@ secure note `tamia age key (SOPS)`.
   is its gate, and an SSH forward (`ssh -L 3000:127.0.0.1:3000`) also reaches it (owner,
   2026-12-11 14:40 UTC (23:40 JST): Access is trusted, so no basic auth and no sharing
   switches).
+- The owner turned off Chrome's own password saving and address and card autofill
+  (2026-12-11 16:07 UTC (2026-12-12 01:07 JST)) with the managed policies
+  `PasswordManagerEnabled`, `AutofillAddressEnabled` and `AutofillCreditCardEnabled`;
+  logins come from Pateat and Bitwarden. Chrome stops saving new entries, but entries
+  saved before stay until deleted in its settings.
 - Chrome's extensions (owner, 2026-12-11 14:40 UTC (23:40 JST)):
   - Claude in Chrome comes from the Chrome Web Store through the managed policy
     `ExtensionSettings` (`normal_installed`): Chrome installs and updates it, and the
