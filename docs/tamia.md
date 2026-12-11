@@ -139,6 +139,7 @@ leave through WARP.
   sudo chrome-warp status  # warp-cli's status and cdn-cgi/trace from the namespace
   ```
 
+  These three need no password (`security.sudo.extraRules`); `chrome-warp cli` does.
   `off` lasts until `warp` starts again: each start, the daily reboot included, runs
   `warp-cli connect` (owner, 2026-12-11 17:09 UTC (2026-12-12 02:09 JST)). The device
   profile connects nothing by itself (`auto_connect: 0`). While off or without a

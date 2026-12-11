@@ -135,6 +135,24 @@ in
 
   environment.systemPackages = [ chrome-warp ];
 
+  # Switching needs no password over SSH; `chrome-warp cli` (enrollment) still asks.
+  security.sudo.extraRules = [
+    {
+      users = [ "risu" ];
+      commands =
+        map
+          (action: {
+            command = "/run/current-system/sw/bin/chrome-warp ${action}";
+            options = [ "NOPASSWD" ];
+          })
+          [
+            "on"
+            "off"
+            "status"
+          ];
+    }
+  ];
+
   virtualisation.oci-containers.containers.warp = {
     image = "${image.imageName}:${image.imageTag}";
     imageStream = image;
