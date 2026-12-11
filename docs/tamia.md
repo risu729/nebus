@@ -16,7 +16,7 @@ secure note `tamia age key (SOPS)`.
 | [`configuration.nix`](../hosts/tamia/configuration.nix) | systemd-boot, sops-nix's file, comin |
 | [`hardware.nix`](../hosts/tamia/hardware.nix) | Kernel modules and CPU, from `nixos-generate-config` on tamia |
 | [`disko.nix`](../hosts/tamia/disko.nix) | `/dev/nvme0n1`: 1 GiB ESP on `/boot`, 4 GiB swap, ext4 root |
-| [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, wpa_supplicant, 10.1.0.10/32 on `lo` |
+| [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, resolved without LLMNR, wpa_supplicant, 10.1.0.10/32 on `lo` |
 | [`ssh.nix`](../hosts/tamia/ssh.nix) | sshd for Cloudflare's short-lived certificates only; user `risu` |
 | [`cloudflared.nix`](../hosts/tamia/cloudflared.nix) | Connector of tunnel `tamia`: Cloudflare's image in Podman, host network, `--token-file` |
 | [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman on 127.0.0.1:3000, its extension folder and managed policy |
