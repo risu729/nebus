@@ -21,7 +21,7 @@ let
       src = pkgs.fetchurl {
         name = "cloudflare-warp_${version}_amd64.deb";
         url = "https://downloads.cloudflareclient.com/v1/download/noble-intel/version/${version}";
-        hash = lib.fakeHash;
+        hash = "sha256-G9Hb0wtbWboX3VEjQO5KJJ1Oo3BJHvsbIl2rQ7Ew/2M=";
       };
     }
   );
