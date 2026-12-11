@@ -54,7 +54,7 @@ If GitHub Actions is unavailable or the workflow itself is broken, the owner can
 the same root from their PC with the same state:
 
 ```sh
-export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...   # Bitwarden: nebus tfstate R2 write
+export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...   # a new R2 token, see below
 export TF_VAR_state_passphrase=...                       # Bitwarden: nebus tfstate passphrase
 export TF_VAR_tenancy_ocid=... TF_VAR_user_ocid=... TF_VAR_fingerprint=... TF_VAR_compartment_ocid=...
 export TF_VAR_private_key="$(cat <key of nebus-terraform>)"
@@ -64,10 +64,12 @@ mise exec -- tofu -chdir=oci plan -out=tfplan
 mise exec -- tofu -chdir=oci apply tfplan
 ```
 
-The OCIDs and the fingerprint are the `oci-apply` environment's variables. The private
-key of `nebus-terraform` is not kept anywhere but GitHub: add a new API key to the user
-for this (bootstrap step 6), and delete it afterwards. Nothing in this path depends on
-a Terraform root, so a broken root or workflow cannot lock the owner out of the state.
+The OCIDs and the fingerprint are the `oci-apply` environment's variables. The R2
+tokens and the private key of `nebus-terraform` are not kept anywhere but GitHub: create
+an R2 Account API token with Object Read & Write on `nebus-tfstate` only (bootstrap
+step 8, item 2) and add a new API key to the user (bootstrap step 6) for this, and
+delete both afterwards. Nothing in this path depends on a Terraform root, so a broken
+root or workflow cannot lock the owner out of the state.
 
 ## Order
 

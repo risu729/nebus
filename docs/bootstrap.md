@@ -34,8 +34,8 @@ needs no HCP.
 The R2 bucket, its tokens and the passphrase are made by hand here, never by an
 OpenTofu root that GitHub Actions runs: a root that managed the place keeping its own
 state, or the token it runs with, could lock itself out. If GitHub Actions is down,
-the owner applies from their own device with the write token and the passphrase from
-Bitwarden.
+the owner applies from their own device with a new write token and the passphrase from
+Bitwarden ([emergency apply](infrastructure.md#emergency-apply)).
 
 ## Order
 
@@ -65,7 +65,7 @@ and 6.
 | OCI API private key of `nebus-terraform` | GitHub environment `oci-apply` secret `OCI_PRIVATE_KEY` | The OCI workflow's apply |
 | OCI API private key of `nebus-terraform-read` | GitHub environment `oci-plan` secret `OCI_PRIVATE_KEY` | The OCI workflow's PR plans |
 | Tenancy, user and compartment OCIDs, key fingerprints | Variables of both environments | The OCI workflow |
-| R2 tokens `nebus-tfstate-read` and `nebus-tfstate-write` | Bitwarden; secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` of `oci-plan` and `oci-apply` | The OCI workflow; the owner for an emergency apply |
+| R2 tokens `nebus-tfstate-read` and `nebus-tfstate-write` | Secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` of `oci-plan` and `oci-apply` | The OCI workflow |
 | State passphrase | Bitwarden; secret `STATE_PASSPHRASE` of both environments | OpenTofu, to encrypt state and plans |
 | Omni service account key `nebus-ci` | GitHub environment `omni` secret `OMNI_SERVICE_ACCOUNT_KEY` | The template sync workflow (phase 3) |
 | age identity (`AGE-SECRET-KEY-PQ-1…`) | Bitwarden; Secret `flux-system/sops-age` from phase 3 | Flux |
@@ -271,10 +271,13 @@ R2 and reads its credentials from two GitHub environments.
    | Token | Permission | Used by |
    | --- | --- | --- |
    | `nebus-tfstate-read` | Object Read only | PR plans (`-lock=false`, because it cannot write the lock object) |
-   | `nebus-tfstate-write` | Object Read & Write | Applies on `main` and the emergency apply |
+   | `nebus-tfstate-write` | Object Read & Write | Applies on `main` |
 
-   Paste each token's Access Key ID and Secret Access Key into its own Bitwarden login
-   item (folder 開発・クラウド, no URI). The token values are shown only once.
+   Paste each token's Access Key ID and Secret Access Key straight into its
+   environment's secrets (step 4); they are kept nowhere else. The token values are
+   shown only once, so a lost value means a new token. The owner decided on 2026-12-11
+   at 11:15 UTC (20:15 JST) not to keep the tokens in Bitwarden: the workflow reads them
+   from GitHub, and an emergency apply makes its own token.
 
 3. In Bitwarden, generate a 64-character passphrase (letters and digits) in item
    `nebus tfstate passphrase`. It encrypts the state and plans (`oci/encryption.tf`); a
@@ -288,7 +291,8 @@ R2 and reads its credentials from two GitHub environments.
    | `oci-plan` | Any | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (read token), `STATE_PASSPHRASE`, `OCI_PRIVATE_KEY` (plan key) | `OCI_TENANCY_OCID`, `OCI_COMPARTMENT_OCID`, `OCI_USER_OCID` and `OCI_FINGERPRINT` of `nebus-terraform-read` |
    | `oci-apply` | Selected, `main` only; administrators cannot bypass; no reviewers | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (write token), `STATE_PASSPHRASE`, `OCI_PRIVATE_KEY` (apply key) | The same with `nebus-terraform`'s user OCID and fingerprint |
 
-   The owner pastes the R2 and passphrase secrets from Bitwarden; nobody else sees them.
+   The owner pastes the R2 secrets from the token pages and the passphrase from
+   Bitwarden; nobody else sees them.
 
 A merge to `main` that touches `oci/` changes OCI without a further approval (owner
 decision 2026-12-09 13:27 UTC (22:27 JST)). An agent merges such a PR only when the
