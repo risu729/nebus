@@ -16,16 +16,17 @@
 #
 # Changing source_id does not relaunch a node: the provider replaces the boot volume in
 # place, and the instance keeps its firmware. boot records which image each node was
-# launched from, and terraform_data.boot replaces a node when it changes. It is added
-# before replace_triggered_by uses it, because a new terraform_data also triggers.
+# launched from, and terraform_data.boot replaces a node when it changes. It was added
+# in an apply of its own before replace_triggered_by used it, because a new
+# terraform_data also triggers.
 data "oci_identity_availability_domains" "this" {
   compartment_id = var.tenancy_ocid
 }
 
 locals {
   nodes = {
-    nebus-1 = { ocpus = 1, boot = "bios" }
-    nebus-2 = { ocpus = 1, boot = "bios" }
+    nebus-1 = { ocpus = 1, boot = "uefi" }
+    nebus-2 = { ocpus = 1, boot = "uefi" }
     nebus-3 = { ocpus = 2, boot = "uefi" }
   }
 }
@@ -75,7 +76,8 @@ resource "oci_core_instance" "nodes" {
   # OCI cannot change user data after launch and a new image replaces the boot
   # volume, so a new join token or image reaches only new nodes.
   lifecycle {
-    ignore_changes = [metadata, source_details[0].source_id]
+    ignore_changes       = [metadata, source_details[0].source_id]
+    replace_triggered_by = [terraform_data.boot[each.key]]
   }
 
   depends_on = [oci_core_shape_management.talos_a1, oci_core_shape_management.talos_uefi_a1]
