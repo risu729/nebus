@@ -10,22 +10,30 @@
 # their serial console history was empty and they sent no traffic. nebus-3 is relaunched
 # with UEFI_64 and 2 OCPU to test the fix (owner, 2026-12-11 16:30 UTC (01:30 JST on
 # 12-12)). OCI rejects a firmware override at launch, so nebus-3 boots from a second
-# image whose firmware is UEFI_64 (images.tf).
+# image whose firmware is UEFI_64 (images.tf). nebus-3 booted and reached Omni, so
+# nebus-1 and nebus-2 are relaunched from the same image (owner, 2026-12-11 17:27 UTC
+# (02:27 JST on 12-12)).
+#
+# Changing source_id does not relaunch a node: the provider replaces the boot volume in
+# place, and the instance keeps its firmware. boot records which image each node was
+# launched from, and terraform_data.boot replaces a node when it changes. It is added
+# before replace_triggered_by uses it, because a new terraform_data also triggers.
 data "oci_identity_availability_domains" "this" {
   compartment_id = var.tenancy_ocid
 }
 
 locals {
   nodes = {
-    nebus-1 = { ocpus = 1, image = "bios" }
-    nebus-2 = { ocpus = 1, image = "bios" }
-    nebus-3 = { ocpus = 2, image = "uefi" }
+    nebus-1 = { ocpus = 1, boot = "bios" }
+    nebus-2 = { ocpus = 1, boot = "bios" }
+    nebus-3 = { ocpus = 2, boot = "uefi" }
   }
+}
 
-  images = {
-    bios = oci_core_image.talos.id
-    uefi = oci_core_image.talos_uefi.id
-  }
+resource "terraform_data" "boot" {
+  for_each = local.nodes
+
+  input = each.value.boot
 }
 
 resource "oci_core_instance" "nodes" {
@@ -45,7 +53,7 @@ resource "oci_core_instance" "nodes" {
   # say what size an image of about 100 MB gets when none is given.
   source_details {
     source_type             = "image"
-    source_id               = local.images[each.value.image]
+    source_id               = oci_core_image.talos_uefi.id
     boot_volume_size_in_gbs = 50
   }
 
