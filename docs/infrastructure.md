@@ -141,11 +141,11 @@ version in [`images.tf`](../oci/images.tf). Running nodes ignore the change.
 
 ## Nodes
 
-| Instance | OCPU | Memory | Fault domain |
-| --- | --- | --- | --- |
-| `oci_core_instance.nodes["nebus-1"]` | 1 (target 2) | 6 GB (target 8 GB) | `FAULT-DOMAIN-1` |
-| `oci_core_instance.nodes["nebus-2"]` | 1 | 6 GB (target 8 GB) | `FAULT-DOMAIN-2` |
-| `oci_core_instance.nodes["nebus-3"]` | 1 | 6 GB (target 8 GB) | `FAULT-DOMAIN-3` |
+| Instance | OCPU | Memory |
+| --- | --- | --- |
+| `oci_core_instance.nodes["nebus-1"]` | 1 (target 2) | 6 GB (target 8 GB) |
+| `oci_core_instance.nodes["nebus-2"]` | 1 | 6 GB (target 8 GB) |
+| `oci_core_instance.nodes["nebus-3"]` | 1 | 6 GB (target 8 GB) |
 
 The nodes start smaller than the design's 2/1/1 OCPU and 8 GB each
 ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)): ap-osaka-1 answered every launch at
@@ -173,9 +173,18 @@ data after launch, and a new image would replace the boot volume, so the instanc
 ignore changes to `metadata` and `source_details[0].source_id`: a new join token or
 image reaches only new nodes. Omni decides each node's role in phase 3.
 
+No node sets a fault domain, so OCI places each where it has capacity, and two nodes
+can share one. The nodes were first pinned to `FAULT-DOMAIN-1`, `-2` and `-3`; every
+launch still failed for host capacity at 1 OCPU and 6 GB (244 dispatched runs from
+2026-12-10 14:55 UTC to 2026-12-11 00:01 UTC (09:01 JST), one of them a provider
+download timeout), and the owner chose then to drop the pinning. Once all three run,
+check each instance's fault domain. The provider's `fault_domain` is optional, computed
+and not force-new, and it sends a change in `UpdateInstance` (oracle/oci v9.15.0,
+`core_instance_resource.go`), so spreading the nodes later changes them in place instead
+of replacing them; that move may also need host capacity.
+
 If A1 reports "Out of host capacity", the apply stops with the nodes it could place.
-Re-run the workflow on `main` later; if one fault domain keeps failing, remove that
-node's `fault_domain` in a PR so OCI picks one.
+Re-run the workflow on `main` later.
 
 ## Verification
 
