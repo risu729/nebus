@@ -65,9 +65,12 @@ secure note `tamia age key (SOPS)`.
   file from the Nix store. `SELKIES_ALLOWED_ORIGINS = ""` restores Selkies' same-origin
   check, which the image sets to `*`: a browser opens the stream's WebSocket only from a
   page whose Origin matches the request's Host. Selkies has no login of its own: Access
-  is its gate, and an SSH forward (`ssh -L 3000:127.0.0.1:3000`) also reaches it (owner,
-  2026-12-11 14:40 UTC (23:40 JST): Access is trusted, so no basic auth and no sharing
-  switches).
+  is its gate (owner, 2026-12-11 14:40 UTC (23:40 JST): Access is trusted, so no basic
+  auth and no sharing switches). An SSH forward does not reach it: Access for
+  Infrastructure does not support local or remote port forwarding
+  ([known limitations](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-infrastructure-access/#known-limitations)),
+  and `ssh -L 13000:127.0.0.1:3000 risu@10.1.0.10` was refused with "administratively
+  prohibited" on 2026-12-12 02:45 UTC (11:45 JST).
 - The owner turned off Chrome's own password saving and address and card autofill
   (2026-12-11 16:07 UTC (2026-12-12 01:07 JST)) with the managed policies
   `PasswordManagerEnabled`, `AutofillAddressEnabled` and `AutofillCreditCardEnabled`;

@@ -52,8 +52,8 @@ in
       # Overrides the image's "*" with Selkies' own default: a browser may open the
       # stream's WebSocket only from a page whose Origin matches the request's Host, so a
       # page on another site in an authenticated browser cannot (cross-site WebSocket
-      # hijacking). Covers desk.risunosu.com and any SSH forward port alike (Selkies 2.3.0
-      # crates/selkies/src/http/auth.rs, is_origin_allowed).
+      # hijacking). Holds for any hostname that reaches it, desk.risunosu.com today
+      # (Selkies 2.3.0 crates/selkies/src/http/auth.rs, is_origin_allowed).
       SELKIES_ALLOWED_ORIGINS = "";
     };
     # linuxserver's documented size for sites such as YouTube.
