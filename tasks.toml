@@ -1,7 +1,8 @@
 #:schema https://mise.jdx.dev/schema/mise-task.json
 
 [check]
-description = "Run the complete check graph without rewriting source files."
+description = "Run the complete check graph. Rewrites nothing but omni/cilium/cilium.yaml, which omni:check renders first."
+depends = ["omni:check"]
 # On GitHub Actions, also report findings as annotations and in the job summary.
 run = "hk check --all --no-fail-fast{% if env.GITHUB_ACTIONS is defined %} --github-annotations{% endif %}"
 
@@ -16,3 +17,18 @@ run = "hk install --mise"
 ["tofu:init:oci"]
 description = "Install locked providers without connecting to the state backend."
 run = "tofu -chdir=oci init -backend=false -input=false -lockfile=readonly"
+
+["omni:render"]
+description = "Render Cilium from omni/cilium/ into omni/cilium/cilium.yaml (docs/cluster.md)."
+run = [
+  "helm dependency build omni/cilium > /dev/null",
+  "helm template cilium omni/cilium --namespace kube-system > omni/cilium/cilium.yaml",
+]
+
+["omni:check"]
+description = "Fail if omni/cilium/cilium.yaml is stale, and validate the cluster template offline."
+depends = ["omni:render"]
+run = [
+  "git diff --exit-code -- omni/cilium/cilium.yaml",
+  "omnictl cluster template validate --file omni/cluster-template.yaml",
+]

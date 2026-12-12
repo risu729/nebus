@@ -1,0 +1,169 @@
+# Cluster
+
+Status: written, not synced. Cluster `nebus` does not exist in Omni yet; the first run
+of the [Omni workflow](#delivery) after this page merges creates it. Phase 3 of
+[issue 11](https://github.com/risu729/nebus/issues/11).
+
+[`omni/cluster-template.yaml`](../omni/cluster-template.yaml) is the cluster: Omni
+creates and keeps the Talos and Kubernetes configuration of the three nodes from it,
+and holds the cluster's secrets ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
+Nothing in this repository holds a `talosconfig`, `kubeconfig` or machine config.
+
+## Control planes
+
+All three nodes are control planes and run workloads (owner, 2026-12-12 03:24 UTC
+(12:24 JST)); there are no workers. etcd keeps working with one member down only from
+three members on (one, two, three and five members tolerate 0, 0, 1 and 2 failures;
+[etcd FAQ](https://etcd.io/docs/v3.6/faq/)), and Omni recommends at least three control
+planes for high availability
+([cluster templates](https://docs.siderolabs.com/omni/reference/cluster-templates)).
+Talos and Kubernetes upgrades then replace one node at a time without stopping the API.
+
+The cost: Talos asks for 2 cores on a control plane
+([system requirements](https://docs.siderolabs.com/talos/v1.14/getting-started/system-requirements)),
+and `nebus-2` and `nebus-3` have one ([infrastructure](infrastructure.md#nodes)). Talos
+does not enforce it, and etcd runs outside Kubernetes with twice the kubelet's CPU
+weight (`pkg/machinery/constants/constants.go` in Talos v1.14.8). Whether one core is
+enough is measured by the [load test](#load-test) while the cluster is empty. If it
+fails, the owner chooses between limiting applications with requests and limits, and
+recreating the empty cluster with `nebus-1` as the only control plane.
+
+| Machine (Omni UUID) | Host | OCPU | OCI instance |
+| --- | --- | --- | --- |
+| `4ed1e53f-113e-4641-88fc-e6c5f41c5caa` | `nebus-1` | 2 | `ocid1.instance.oc1.ap-osaka-1.anvwsljrgmynxaychk666644iqjn2askzzr3z7izel664wh3crr3royfv5fa` |
+| `d47f720b-b2ab-40af-a6a1-c848fec91d96` | `nebus-2` | 1 | `ocid1.instance.oc1.ap-osaka-1.anvwsljrgmynxayc6spio5po7putrist32nr2nz33hbmy7ha6tc6cmaysj3a` |
+| `04975690-bff1-4065-a6ac-436e51611f57` | `nebus-3` | 1 | `ocid1.instance.oc1.ap-osaka-1.anvwsljrgmynxaycbavhvoboetpkmenxbtopp4i5avxmi2hc7nbdlv7x5p2a` |
+
+Each machine was matched to its instance by the `instance_id` in its Omni
+`MachineStatus` (platform metadata) on 2026-12-12 03:17 UTC (12:17 JST). The template
+names the machines; no machine class is used, so an unknown machine never joins. It sets
+no install disk: the nodes booted from the Talos disk image, so Omni resolves each
+machine's install disk to its system disk, `/dev/sda` on the boot volume
+(`internal/backend/runtime/omni/controllers/omni/installdisk/resolve.go` in Omni
+v1.14.2).
+
+## Template
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Talos | `v1.14.8` | The version the nodes booted |
+| Kubernetes | `v1.37.4` | Owner decision 2026-12-09 15:41 UTC ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)); Talos v1.14 supports 1.32 to 1.37 (`pkg/machinery/compatibility/talos114`) |
+| `KubeFlannelCNIConfig` | deleted | Cilium is the CNI |
+| `KubeProxyConfig` | `enabled: false` | Cilium replaces kube-proxy |
+| `KubeNetworkConfig` | pods `10.244.0.0/16`, `fc00:db8:10::/56`; services `10.96.0.0/12`, `fc00:db8:20::/112` | [Dual-stack](#dual-stack) |
+| `KubeNodeConfig` | the `node-role.kubernetes.io/control-plane` taint deleted | Workloads run on the control planes |
+| etcd `extraArgs` | `listen-metrics-urls: http://127.0.0.1:2381` | etcd metrics for the [load test](#load-test), on loopback only; Talos sets no metrics URL by default |
+| `VolumeConfig` `EPHEMERAL` | `maxSize: 20GB` | Leaves about 29 GB of the boot volume for the Local Path Provisioner volume of phase 5. Talos creates EPHEMERAL once the node has a config (none in maintenance mode), so the cap must be in the first sync |
+
+The patches use Talos 1.14's documents for Kubernetes (`KubeNetworkConfig` and the
+rest), which Talos generates for a 1.14 cluster instead of the `cluster` section of the
+`v1alpha1` document; etcd has no such document yet. Omni forbids patching the documents
+that hold the cluster's identity and keys (`KubeClusterConfig`, the CA documents and
+`KubeEtcdEncryptionConfig`). Talos's own defaults stay: KubePrism on port 7445,
+workload isolation (`SecurityProfileConfig`), and OCI's DNS and NTP from the Oracle
+platform.
+
+Checked on 2026-12-12: `omnictl cluster template validate` passes, and `talosctl gen
+config` v1.14.8 with the patches applied gives a control-plane config that `talosctl
+validate --mode cloud` accepts, without Flannel, with kube-proxy off, both ranges, no
+control-plane taint, the etcd flag and EPHEMERAL capped at 20 GB.
+
+### Dual-stack
+
+Kubernetes gets an IPv6 range next to each IPv4 one (owner, 2026-12-12 02:17 UTC
+(11:17 JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). The ranges are Talos's
+defaults for each family (`pkg/machinery/constants/constants.go`); none overlaps the
+VCN's `10.0.0.0/16` or its IPv6 `/56`. Pod addresses are private (`fc00:db8:10::/56`),
+so Cilium masquerades pod IPv6 traffic to the node's global address
+(`enable-ipv6-masquerade`, the chart's default), as it does for IPv4.
+
+With a service range of each family, Talos lets the kubelet pick one node IP of each:
+the VNIC's `10.0.0.x` and its `2603:c023:1f:8900::/64` address. SideroLink's address is
+never picked (`internal/app/machined/pkg/controllers/k8s/nodeip_config.go` and
+`network/node_address.go`).
+
+## Cilium
+
+Omni applies the rendered Cilium manifest once the API server answers, in mode `full`:
+it keeps every object in step with the file and prunes objects removed from it (owner
+decision 4, 2026-12-09, [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Sidero's guide
+recommends installing the CNI this way on Omni
+([deploying Cilium](https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium)).
+
+- [`omni/cilium/Chart.yaml`](../omni/cilium/Chart.yaml) only pins the chart (Cilium
+  1.20.5 from `oci://quay.io/cilium/charts`), so Renovate can update it.
+- [`omni/cilium/values.yaml`](../omni/cilium/values.yaml) holds the values: the guide's
+  Talos settings (`ipam.mode: kubernetes`, no kube-proxy through KubePrism, the
+  capabilities without `SYS_MODULE`, no cgroup mount), `ipv6.enabled`, and
+  `hubble.tls.auto.method: cronJob`, so the render holds no keys and is the same every
+  time.
+- `mise run omni:render` writes [`omni/cilium/cilium.yaml`](../omni/cilium/cilium.yaml);
+  `mise run omni:check` (part of `mise run check`) fails when the committed file
+  differs from a fresh render, and validates the template offline.
+
+Cilium 1.20 tests Kubernetes up to 1.36
+([requirements](https://docs.cilium.io/en/v1.20/network/kubernetes/requirements/)).
+After the cluster is created, `cilium connectivity test` runs first; if it fails, the
+still-empty cluster is recreated on Kubernetes 1.36, since Kubernetes cannot be
+downgraded in place ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
+
+## Delivery
+
+- PRs: `CI Check` runs `mise run check`, which includes `omni:check`. Nothing on a PR
+  reaches Omni.
+- Main: [`omni.yml`](../.github/workflows/omni.yml) runs after a merge that touches
+  `omni/` or the workflow, and on manual dispatch. Tool updates in the mise files do
+  not sync: they change no cluster state, and `CI Check` validates the template with
+  the new `omnictl` and Helm on their PRs. In environment
+  `omni` (`main` only, no required reviewer;
+  [bootstrap](bootstrap.md#9-github-environment-and-omni-service-account)) it repeats
+  `omni:check`, logs `omnictl cluster template diff`, runs `sync`, and waits up to 20
+  minutes for `status` to report the cluster ready. The template holds no secrets, so
+  its diff may be logged in this public repository. One sync runs at a time; a newer
+  pending run replaces an older pending one, which syncs a later commit anyway.
+- A merge to `main` therefore changes the cluster. An agent merges a change to `omni/`
+  only after the owner approved it, except Renovate's updates below.
+
+### Updates
+
+Renovate updates the Talos and Kubernetes patch versions in the template (from the
+`# renovate:` comments) and the Cilium chart in `Chart.yaml`, and never automerges
+them (decision 12, [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Minor and major
+Talos and Kubernetes updates are turned off: they are planned upgrades, checked against
+Talos's supported Kubernetes range first. A Cilium update leaves `cilium.yaml` stale,
+so its `CI Check` fails until an agent runs `mise run omni:render` on the branch and
+reviews the change; then it merges like Renovate's `oci/` PRs
+([merging](delivery.md#merging)). Omni upgrades Talos and Kubernetes one node at a time.
+
+## Load test
+
+Runs once the cluster is up and before any application, so that a failure costs only
+recreating an empty cluster. It needs access through Omni (the service account key) and
+is written as its own PR. Each scenario runs 30 minutes, in namespace `load-test`,
+deleted afterwards:
+
+| Scenario | Load |
+| --- | --- |
+| 0 | Nothing (15 minutes, the baseline) |
+| 1 | `stress-ng --cpu 1` on `nebus-2`, no requests or limits |
+| 2 | 1, plus disk writes on the same node (`fio` into an `emptyDir`, the same boot volume as etcd) |
+| 3 | 2 on `nebus-2` and `nebus-3` |
+| 4 | 3, plus 10 ConfigMaps created and deleted per second |
+| 5 | 4, while `nebus-1` reboots (`talosctl reboot`): the two 1-core nodes must elect a leader and carry on |
+
+It passes when:
+
+- `etcd_server_leader_changes_seen_total` does not grow in scenarios 1 to 4, and grows
+  at most once in 5 (once if `nebus-1` was the leader);
+- the p99 of `etcd_disk_wal_fsync_duration_seconds` stays under 10 ms
+  ([etcd FAQ](https://etcd.io/docs/v3.6/faq/),
+  [metrics](https://etcd.io/docs/v3.6/metrics/));
+- the p99 of mutating `apiserver_request_duration_seconds` stays at or under 1 s (the
+  [Kubernetes API call latency SLO](https://github.com/kubernetes/community/blob/master/sig-scalability/slos/slos.md));
+- etcd logs no `slow fdatasync` or `took too long` warnings;
+- etcd's recommended `fio` run (`--rw=write --ioengine=sync --fdatasync=1 --size=22m
+  --bs=2300`) on each node gives an fdatasync p99 under 10 ms.
+
+## Verification
+
+Recorded when the first sync runs.

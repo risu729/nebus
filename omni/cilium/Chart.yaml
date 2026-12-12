@@ -1,0 +1,12 @@
+# Wraps the Cilium chart only to pin it: Renovate updates the dependency, and
+# `mise run omni:render` renders it into cilium.yaml for the cluster template.
+# See docs/cluster.md.
+apiVersion: v2
+name: nebus-cilium
+description: Cilium for cluster nebus, rendered into cilium.yaml.
+type: application
+version: 0.0.0
+dependencies:
+  - name: cilium
+    version: 1.20.5
+    repository: oci://quay.io/cilium/charts

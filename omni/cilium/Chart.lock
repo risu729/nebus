@@ -1,0 +1,6 @@
+dependencies:
+- name: cilium
+  repository: oci://quay.io/cilium/charts
+  version: 1.20.5
+digest: sha256:d8bdfcdc68ba5fe9eb7f2b3a0027d57e0fe22c0ec9661bc5339287e976ab0e02
+generated: "2026-12-12T03:30:25.146307516Z"

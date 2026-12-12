@@ -1,0 +1,74 @@
+# Cluster nebus, synced to Omni by the Omni workflow after a merge to main.
+# See docs/cluster.md. Validate locally with `mise run omni:check`.
+kind: Cluster
+name: nebus
+kubernetes:
+  # renovate: datasource=github-releases depName=kubernetes/kubernetes
+  version: v1.37.4
+  manifests:
+    # Omni applies it once the API server answers and keeps it in step (`full`
+    # prunes removed objects): Omni owns the CNI (ADR 0001, 2026-12-09).
+    - name: cilium
+      file: cilium/cilium.yaml
+      mode: full
+talos:
+  # renovate: datasource=github-releases depName=siderolabs/talos
+  version: v1.14.8
+patches:
+  # Cilium replaces Flannel and kube-proxy (Talos 1.14 multi-document form).
+  - name: no-flannel
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeFlannelCNIConfig
+      $patch: delete
+  - name: no-kube-proxy
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeProxyConfig
+      enabled: false
+  # Dual-stack (ADR 0001, 2026-12-12): Talos's default IPv4 and IPv6 ranges. These
+  # lists replace Talos's, so the IPv4 defaults are repeated. The kubelet then takes
+  # one node IP of each family (the VNIC's 10.0.0.x and its global IPv6 address;
+  # SideroLink is excluded).
+  - name: dual-stack
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNetworkConfig
+      podSubnets:
+        - 10.244.0.0/16
+        - fc00:db8:10::/56
+      serviceSubnets:
+        - 10.96.0.0/12
+        - fc00:db8:20::/112
+  # All three nodes are control planes that also run workloads.
+  - name: schedulable-control-planes
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      taints:
+        node-role.kubernetes.io/control-plane:
+          $patch: delete
+  # etcd's metrics on loopback only, for the load test (docs/cluster.md#load-test).
+  - name: etcd-metrics
+    inline:
+      cluster:
+        etcd:
+          extraArgs:
+            listen-metrics-urls: http://127.0.0.1:2381
+  # EPHEMERAL stops at 20 GB, leaving the rest of the 50 GB boot volume for the
+  # Local Path Provisioner volume of phase 5. It must exist before EPHEMERAL is made.
+  - name: ephemeral-size
+    inline:
+      apiVersion: v1alpha1
+      kind: VolumeConfig
+      name: EPHEMERAL
+      provisioning:
+        maxSize: 20GB
+# A template is one file of several YAML documents, hence the separator.
+--- # ryl disable-line rule:document-start
+# No Machine documents: Omni installs to the system disk, the boot volume.
+kind: ControlPlane
+machines:
+  - 4ed1e53f-113e-4641-88fc-e6c5f41c5caa # nebus-1, 2 OCPU
+  - d47f720b-b2ab-40af-a6a1-c848fec91d96 # nebus-2, 1 OCPU
+  - 04975690-bff1-4065-a6ac-436e51611f57 # nebus-3, 1 OCPU
