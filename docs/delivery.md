@@ -20,6 +20,8 @@ deploy is in [infrastructure](infrastructure.md) (`oci/`) and [tamia](tamia.md)
   merge ([infrastructure](infrastructure.md)).
 - [`omni.yml`](../.github/workflows/omni.yml) syncs the cluster template to Omni after a
   merge ([cluster](cluster.md#delivery)).
+- [`cluster-check.yml`](../.github/workflows/cluster-check.yml) checks the running
+  cluster on manual dispatch ([cluster](cluster.md#cluster-check)).
 
 Every workflow starts with `permissions: {}` and grants each job only what it needs;
 actions are pinned to full commit SHAs and checked by pinact, ghalint and zizmor.
