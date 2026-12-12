@@ -84,7 +84,7 @@ Phase 2 takes two merges, because the workflow does not convert images:
 
 | Resource | What it is |
 | --- | --- |
-| `oci_core_vcn.nebus` | VCN `nebus`, `10.0.0.0/16`, IPv4 only |
+| `oci_core_vcn.nebus` | VCN `nebus`, `10.0.0.0/16` and an Oracle-allocated IPv6 `/56` |
 | `oci_core_internet_gateway.nebus` | Internet gateway for outbound traffic |
 | `oci_core_default_route_table.nebus` | The VCN's default route table: `0.0.0.0/0` to the internet gateway |
 | `oci_core_default_security_list.nebus` | The VCN's default security list, emptied |
@@ -100,10 +100,20 @@ anywhere and some ICMP; the empty `oci_core_default_security_list` removes those
 rules, and the NSG holds the rules that remain. There is no NAT gateway: each node's
 ephemeral public IPv4 address is used for its outbound traffic only.
 
-IPv6 and DNS labels are left out. IPv6 is decided with the later exit VM (section 8 of
-[issue 11](https://github.com/risu729/nebus/issues/11)); a VCN can get it without being
-recreated. A DNS label can be set only when a VCN or subnet is created, and nothing in
-the design resolves nodes by VCN hostname: Talos uses OCI's resolver at
+The network becomes dual-stack (owner, 2026-12-12 02:17 UTC (11:17 JST): IPv6
+regardless of the exit), in two changes, because a plan cannot know the VCN's IPv6
+prefix before it is added (`oci_core_vcn.ipv6cidr_blocks` stays `[]` in the plan of the
+update that enables it):
+
+1. The VCN gets an Oracle-allocated `/56` (`is_ipv6enabled`,
+   `is_oracle_gua_allocation_enabled`), in place. OCI cannot remove IPv6 from a VCN
+   again
+   ([OCI IPv6 docs](https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/ipv6.htm)).
+2. Subnet `nodes` gets the first `/64` of it, the route table `::/0`, the NSG IPv6
+   rules, and each node one IPv6 address on its VNIC.
+
+DNS labels are left out. A DNS label can be set only when a VCN or subnet is created,
+and nothing in the design resolves nodes by VCN hostname: Talos uses OCI's resolver at
 `169.254.169.254` for outside names.
 
 OCI deletes the default route table and security list only with the VCN. Removing
