@@ -37,6 +37,7 @@ jobs:
       # The kubeconfig holds a token valid for two hours; it stays in the runner's
       # temporary directory and is never printed.
       - name: Get a kubeconfig
+        id: kubeconfig
         env:
           OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
           OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
@@ -55,7 +56,7 @@ jobs:
           cilium connectivity test
           --namespace-labels pod-security.kubernetes.io/enforce=privileged
       - name: Remove the test namespaces
-        if: ${{ always() }}
+        if: ${{ always() && steps.kubeconfig.outcome == 'success' }}
         run: >-
           kubectl delete namespace --selector app.kubernetes.io/name=cilium-cli
           --ignore-not-found --wait=false

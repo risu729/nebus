@@ -138,21 +138,26 @@ reviews the change; then it merges like Renovate's `oci/` PRs
 ## Cluster check
 
 [`cluster-check.yml`](../.github/workflows/cluster-check.yml) runs on manual dispatch
-from `main`, in environment `omni`. `omnictl kubeconfig --service-account` gives it a
-kubeconfig of service account `nebus-ci` (group `system:masters`, Omni's default) whose
-token lasts two hours; it stays in the runner's temporary directory. The job:
+from `main`, in environment `omni`. With the key of service account `nebus-ci`,
+`omnictl kubeconfig --service-account` issues a kubeconfig for Kubernetes user
+`cluster-check` in group `system:masters` (Omni's default), which Omni's Kubernetes
+proxy impersonates. Its token lasts two hours and stays in the runner's temporary
+directory. The job:
 
 1. checks that every node has an `InternalIP` and a pod range of each family
    ([`check-dual-stack.sh`](../.github/scripts/check-dual-stack.sh)), and writes them
    to the job summary;
 2. waits for `cilium status`;
-3. runs `cilium connectivity test` (cilium-cli 0.20.3) in a namespace labelled
+3. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
+   (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
    `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use the
    host network, which Talos's default level `baseline` rejects;
-4. deletes the test namespaces (label `app.kubernetes.io/name=cilium-cli`), also when
-   a step failed.
+4. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
+   test failed.
 
-It changes nothing but its own test namespaces. Its first run after the cluster was
+Some tests also apply cluster-wide policies and CIDR groups that select only the test
+namespaces; cilium-cli deletes each after its test, also when interrupted (it is left
+only if the job is killed during that cleanup). Its first run after the cluster was
 created decides between Kubernetes 1.37 and 1.36 ([Cilium](#cilium)).
 
 ## Load test
