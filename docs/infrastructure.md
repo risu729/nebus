@@ -125,29 +125,21 @@ MB, inside the 10 GB of Standard storage that is free for this Pay As You Go ten
 | --- | --- |
 | Source | Image Factory `oracle-arm64.qcow2`, Talos `v1.14.8`, default schematic `376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba` (`customization: {}`, no extensions) |
 | qcow2 SHA-256 | `d1bbb604e2f145bbfc96d564202e225bbfa255a36ed54cc9a79f32549b3b017c` (107,118,592 bytes) |
-| Conversion | `qemu-img convert -f qcow2 -O vmdk -o subformat=streamOptimized` (qemu-img 8.2.2) |
-| Object | `nebus-images/talos-v1.14.8-oracle-arm64.vmdk`, 108,402,176 bytes, SHA-256 `b3577bd17540835344f8bb8d7e405a0153ff8355491189fa3bc98a5029bc956a` (also in its `opc-meta-sha256` metadata) |
-| Uploaded | 2026-12-10 11:18 UTC (20:18 JST) by an agent, through a write-only pre-authenticated request for that one object, created in the owner's Cloud Shell with a 30-minute expiry and deleted right after the upload |
-| UEFI object | `nebus-images/talos-v1.14.8-oracle-arm64-uefi.oci`, 106,333,734 bytes, SHA-256 `6299bf828e4147bd3760e21709852a9740358224ec796bba03700aff3420c45f` (also in `opc-meta-sha256`): `tar zcf` of the same qcow2 (checksum above, downloaded again) and an `image_metadata.json` copied from Talos's [v1.12 Oracle guide](https://docs.siderolabs.com/talos/v1.12/platform-specific-installations/cloud-platforms/oracle) with `operatingSystemVersion` set to `v1.14.8` (firmware `UEFI_64`, paravirtualized launch options, shape `VM.Standard.A1.Flex`). Uploaded 2026-12-11 16:43 UTC (01:43 JST on 12-12) by an agent from the owner's Cloud Shell with `oci os object put` |
+| Object | `nebus-images/talos-v1.14.8-oracle-arm64-uefi.oci`, 106,333,734 bytes, SHA-256 `6299bf828e4147bd3760e21709852a9740358224ec796bba03700aff3420c45f` (also in `opc-meta-sha256`): `tar zcf` of the same qcow2 (checksum above, downloaded again) and an `image_metadata.json` copied from Talos's [v1.12 Oracle guide](https://docs.siderolabs.com/talos/v1.12/platform-specific-installations/cloud-platforms/oracle) with `operatingSystemVersion` set to `v1.14.8` (firmware `UEFI_64`, paravirtualized launch options, shape `VM.Standard.A1.Flex`). Uploaded 2026-12-11 16:43 UTC (01:43 JST on 12-12) by an agent from the owner's Cloud Shell with `oci os object put` |
 
+`oci_core_image.talos_uefi` imports the object, and
+`oci_core_shape_management.talos_uefi_a1` adds `VM.Standard.A1.Flex` to its shapes.
 Talos's
-[Oracle guide](https://docs.siderolabs.com/talos/v1.14/platform-specific-installations/cloud-platforms/oracle)
-says the qcow2 does not boot on OCI and the VMDK does, imported with the default `BIOS`
-firmware; `UEFI_64` drops to the UEFI shell
-([siderolabs/talos#12557](https://github.com/siderolabs/talos/issues/12557) has
-reports both ways). `oci_core_image.talos` imports it with launch mode
-`PARAVIRTUALIZED`, and `oci_core_shape_management.talos_a1` marks it compatible with
-`VM.Standard.A1.Flex`, which an imported image is not on its own. Omni upgrades Talos
-in place, so a new image is needed only for a new node of a much newer Talos: convert
-and upload it the same way under a new object name, and change the object name and
-version in [`images.tf`](../oci/images.tf). Running nodes ignore the change.
-
-On A1 that did not hold: nodes launched from the BIOS image never booted, and the same
-qcow2 imported with `UEFI_64` boots (Verification below). Every node now boots from
-`oci_core_image.talos_uefi`, the UEFI object. OCI rejects a firmware override in an
-instance's launch options, so a node gets `UEFI_64` only from an image whose firmware
-is `UEFI_64`. A new image therefore follows the UEFI object's recipe, not the VMDK
-one. `oci_core_image.talos` and its VMDK object are no longer used by any node.
+[v1.14 Oracle guide](https://docs.siderolabs.com/talos/v1.14/platform-specific-installations/cloud-platforms/oracle)
+says the qcow2 does not boot on OCI and recommends a stream-optimized VMDK imported with
+the default `BIOS` firmware. On A1 that did not hold: nodes launched from such an image
+(`talos-v1.14.8-oracle-arm64.vmdk`, removed 2026-12-12) never booted, and the qcow2 in
+this archive with `UEFI_64` boots (Verification below). OCI rejects a firmware override
+in an instance's launch options, so a node gets `UEFI_64` only from an image whose
+firmware is `UEFI_64`. Omni upgrades Talos in place, so a new image is needed only for
+a new node of a much newer Talos: build and upload the archive the same way under a
+new object name, and change the object name and version in
+[`images.tf`](../oci/images.tf).
 
 Changing an instance's `source_id` replaces its boot volume in place and keeps its
 firmware, so `source_id` is ignored. A node moves to a new image or size by the
@@ -287,4 +279,10 @@ Re-run the workflow on `main` later.
   nebus-2 and nebus-3 1 OCPU, 8 GB each). At 01:49 UTC the agent set the A1 quota in
   `nebus-compute` back to 4 OCPU and 24 GB, and at about 01:52 UTC deleted the three
   old machines (6 GiB) from Omni's Machines page, leaving the three new ones.
+- 2026-12-12 (owner, 01:56 UTC (10:56 JST)): the unused BIOS image
+  `oci_core_image.talos` and its shape entry were removed from the configuration, and
+  the VMDK object `talos-v1.14.8-oracle-arm64.vmdk` (108,402,176 bytes, SHA-256
+  `b3577bd17540835344f8bb8d7e405a0153ff8355491189fa3bc98a5029bc956a`, uploaded
+  2026-12-10 through a write-only pre-authenticated request) was deleted from
+  `nebus-images`.
 - Not yet checked: that the default security list has no rules.

@@ -65,7 +65,7 @@ resource "oci_core_instance" "talos" {
     ignore_changes = [metadata, source_details[0].source_id]
   }
 
-  depends_on = [oci_core_shape_management.talos_a1, oci_core_shape_management.talos_uefi_a1]
+  depends_on = [oci_core_shape_management.talos_uefi_a1]
 }
 
 # Only the apply job on main has the real value (environment oci-apply). PR plans pass
