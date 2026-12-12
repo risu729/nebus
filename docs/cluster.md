@@ -1,7 +1,8 @@
 # Cluster
 
 Status: synced; cluster `nebus` runs (2026-12-12, [verification](#verification)). The
-[cluster check](#cluster-check) and the [load test](#load-test) are next. Phase 3 of
+[load test](#load-test) failed narrowly (2026-12-12), and the owner's choice between the
+two fallbacks under [control planes](#control-planes) is pending. Phase 3 of
 [issue 11](https://github.com/risu729/nebus/issues/11).
 
 [`omni/cluster-template.yaml`](../omni/cluster-template.yaml) is the cluster: Omni
@@ -239,12 +240,14 @@ namespace and the ClusterRole and its binding (label
   `RUNNING Ready (3/3)` with `Kubernetes Upgrade Done` about two minutes later. A node
   becomes Ready only with a working CNI, so Cilium was running; its connectivity test
   is the [cluster check](#cluster-check).
+
 - 2026-12-12 04:42 UTC (13:42 JST), the first
   [cluster check](https://github.com/risu729/nebus/actions/runs/48932160794): every node
   had an `InternalIP` and a pod range of each family, and `cilium status` was ready. The
   connectivity test ran until the job's old 60-minute limit cancelled it at 05:42 UTC
   (14:42 JST), in test 109 of 138 (`dns-only`): the 69 tests that finished passed and 39
   were skipped. It decided nothing about Kubernetes 1.36 yet.
+
 - 2026-12-12 05:45 UTC (14:45 JST), a trial
   [load test](https://github.com/risu729/nebus/actions/runs/48937946408) with
   `minutes: 2`. The scenarios, the etcd `fio` run and the reboot of `nebus-1` (back in
@@ -257,3 +260,28 @@ namespace and the ClusterRole and its binding (label
   [PR 109](https://github.com/risu729/nebus/pull/109) answered with SPDY, retries, a
   summed histogram and the time of each failed try; whether that is enough is for the
   next trial.
+
+- 2026-12-12 09:49 UTC (18:49 JST), a second trial
+  [load test](https://github.com/risu729/nebus/actions/runs/48959797521) with
+  `minutes: 2`, after [PR 109](https://github.com/risu729/nebus/pull/109): every scrape
+  succeeded on its first try, so SPDY and the summed histogram fixed the scrapes.
+
+- 2026-12-12 10:13 UTC (19:13 JST) to 13:03 UTC (22:03 JST), the
+  [load test](https://github.com/risu729/nebus/actions/runs/48961901064) with
+  `minutes: 30`. It failed narrowly:
+
+  | Scenario | Leader changes | WAL fsync p99 (slowest node) | Mutating API p99 | etcd warnings | ConfigMaps per second (created / deleted) | Result |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 0 | 0 | 5.4 ms (`nebus-2`) | 24.8 ms | 0 | | pass |
+  | 1 | 0 | 9.2 ms (`nebus-2`) | 24.9 ms | 0 | | pass |
+  | 2 | 0 | 7.9 ms (`nebus-2`) | 24.9 ms | 0 | | pass |
+  | 3 | 0 | 10.3 ms (`nebus-3`) | 24.9 ms | 0 | | fail |
+  | 4 | 0 | 7.9 ms (`nebus-3`) | 24.9 ms | 2 | 10.0 / 10.0 | fail |
+  | 5 | 0 | 7.9 ms (`nebus-3`) | 32.3 ms | 21 | 9.6 / 9.6 | fail |
+
+  etcd's `fio` run gave fdatasync p99s of 1.7, 3.9 and 2.5 ms on `nebus-1`, `nebus-2`
+  and `nebus-3`. No leader changed, even while `nebus-1` rebooted (12:38 UTC (21:38
+  JST), back in about 80 seconds), and the API's p99 stayed below 35 ms against the 1 s
+  objective. The failures are a WAL fsync p99 0.3 ms over 10 ms with disk and CPU load
+  on both 1-core nodes, and etcd warnings in scenarios 4 and 5. The report counts the
+  warnings but does not show their text.
