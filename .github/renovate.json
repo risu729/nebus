@@ -19,7 +19,13 @@
       "automerge": false
     },
     {
-      "description": "Talos and Kubernetes move between minor versions only as a planned upgrade, checked against Talos's supported Kubernetes range (docs/cluster.md#updates).",
+      "description": "Talos and Kubernetes move between minor versions only as a planned upgrade, checked against Talos's supported Kubernetes range (docs/cluster.md#updates). Patch updates get their own PRs, since Renovate otherwise offers only the newest minor.",
+      "matchFileNames": ["omni/cluster-template.yaml"],
+      "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "The minor and major updates split off by the rule above stay off.",
       "matchFileNames": ["omni/cluster-template.yaml"],
       "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
       "matchUpdateTypes": ["major", "minor"],

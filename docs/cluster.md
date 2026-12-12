@@ -53,7 +53,7 @@ v1.14.2).
 | `KubeNetworkConfig` | pods `10.244.0.0/16`, `fc00:db8:10::/56`; services `10.96.0.0/12`, `fc00:db8:20::/112` | [Dual-stack](#dual-stack) |
 | `KubeNodeConfig` | the `node-role.kubernetes.io/control-plane` taint deleted | Workloads run on the control planes |
 | etcd `extraArgs` | `listen-metrics-urls: http://127.0.0.1:2381` | etcd metrics for the [load test](#load-test), on loopback only; Talos sets no metrics URL by default |
-| `VolumeConfig` `EPHEMERAL` | `maxSize: 20GB` | Leaves about 30 GB of the boot volume for the Local Path Provisioner volume of phase 5. Talos creates EPHEMERAL once the node has a config (none in maintenance mode), so the cap must be in the first sync |
+| `VolumeConfig` `EPHEMERAL` | `maxSize: 20GB` | Leaves about 29 GB of the boot volume for the Local Path Provisioner volume of phase 5. Talos creates EPHEMERAL once the node has a config (none in maintenance mode), so the cap must be in the first sync |
 
 The patches use Talos 1.14's documents for Kubernetes (`KubeNetworkConfig` and the
 rest), which Talos generates for a 1.14 cluster instead of the `cluster` section of the
@@ -112,13 +112,15 @@ downgraded in place ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
 - PRs: `CI Check` runs `mise run check`, which includes `omni:check`. Nothing on a PR
   reaches Omni.
 - Main: [`omni.yml`](../.github/workflows/omni.yml) runs after a merge that touches
-  `omni/`, the workflow or the mise files, and on manual dispatch. In environment
+  `omni/` or the workflow, and on manual dispatch. Tool updates in the mise files do
+  not sync: they change no cluster state, and `CI Check` validates the template with
+  the new `omnictl` and Helm on their PRs. In environment
   `omni` (`main` only, no required reviewer;
   [bootstrap](bootstrap.md#9-github-environment-and-omni-service-account)) it repeats
   `omni:check`, logs `omnictl cluster template diff`, runs `sync`, and waits up to 20
   minutes for `status` to report the cluster ready. The template holds no secrets, so
-  its diff may be logged in this public repository. Runs queue and never cancel each
-  other.
+  its diff may be logged in this public repository. One sync runs at a time; a newer
+  pending run replaces an older pending one, which syncs a later commit anyway.
 - A merge to `main` therefore changes the cluster. An agent merges a change to `omni/`
   only after the owner approved it, except Renovate's updates below.
 
@@ -152,7 +154,7 @@ deleted afterwards:
 It passes when:
 
 - `etcd_server_leader_changes_seen_total` does not grow in scenarios 1 to 4, and grows
-  once in 5;
+  at most once in 5 (once if `nebus-1` was the leader);
 - the p99 of `etcd_disk_wal_fsync_duration_seconds` stays under 10 ms
   ([etcd FAQ](https://etcd.io/docs/v3.6/faq/),
   [metrics](https://etcd.io/docs/v3.6/metrics/));

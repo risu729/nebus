@@ -11,14 +11,12 @@ name: Omni
     paths:
       - omni/**
       - .github/workflows/omni.yml
-      - mise.toml
-      - mise.lock
   workflow_dispatch: {}
 
-# Syncs queue in merge order and never cancel each other.
+# One sync at a time. A newer pending run replaces an older pending one, which is
+# fine: it syncs a later commit of the same template.
 concurrency:
   group: omni
-  cancel-in-progress: false
 
 permissions: {}
 

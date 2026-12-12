@@ -1,7 +1,7 @@
 #:schema https://mise.jdx.dev/schema/mise-task.json
 
 [check]
-description = "Run the complete check graph without rewriting source files."
+description = "Run the complete check graph. Rewrites nothing but omni/cilium/cilium.yaml, which omni:check renders first."
 depends = ["omni:check"]
 # On GitHub Actions, also report findings as annotations and in the job summary.
 run = "hk check --all --no-fail-fast{% if env.GITHUB_ACTIONS is defined %} --github-annotations{% endif %}"
