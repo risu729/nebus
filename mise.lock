@@ -35,6 +35,16 @@ url = "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/bett
 url_api = "https://api.github.com/repos/betterleaks/betterleaks/releases/assets/740237681"
 provenance = "cosign"
 
+[[tools.cilium-cli]]
+version = "0.20.3"
+backend = "aqua:cilium/cilium-cli"
+specifiers = ["0.20.3"]
+
+[tools.cilium-cli."platforms.linux-x64"]
+checksum = "sha256:b987ad0d195310d3fc96553aa7bcd41d1e97b64713ecdfee3eb48dd27e1ec7d7"
+url = "https://github.com/cilium/cilium-cli/releases/download/v0.20.3/cilium-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/739456158"
+
 [[tools.ghalint]]
 version = "1.6.0"
 backend = "aqua:suzuki-shunsuke/ghalint"
@@ -76,6 +86,15 @@ checksum = "sha256:4aea8bb6a67b0a08820d6990a9abcede410ceff0b357d51ae6c854840a53f
 url = "https://github.com/jdx/jactionlint/releases/download/v2.7.1/jactionlint_2.7.1_linux_amd64.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 repository_ids = { repository = "1404951382" }
+
+[[tools.kubectl]]
+version = "1.37.4"
+backend = "aqua:kubernetes/kubernetes/kubectl"
+specifiers = ["1.37.4"]
+
+[tools.kubectl."platforms.linux-x64"]
+checksum = "sha256:dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8"
+url = "https://dl.k8s.io/v1.37.4/bin/linux/amd64/kubectl"
 
 [[tools.node]]
 version = "26.15.0"

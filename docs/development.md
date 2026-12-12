@@ -4,9 +4,10 @@
 
 Use Linux or WSL with mise. The tool lock targets `linux-x64`, matching hosted CI.
 
-`mise.toml` pins every tool: hk and the shared checks, Terraform and TFLint. `mise.lock`
-and `.mise/locks/` lock tool artifacts and the dependencies of the npm tools.
-Node and aube exist only to install oxfmt. Install mise from its
+`mise.toml` pins every tool: hk and the shared checks, Terraform and TFLint, and for the
+cluster Helm, `omnictl`, `kubectl` and cilium-cli ([cluster](cluster.md)). `mise.lock`
+and `.mise/locks/` lock tool artifacts and the dependencies of the npm tools. Node and
+aube exist only to install oxfmt. Install mise from its
 [official distribution](https://mise.jdx.dev/getting-started.html), then run:
 
 ```sh

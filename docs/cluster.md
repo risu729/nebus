@@ -1,7 +1,7 @@
 # Cluster
 
-Status: written, not synced. Cluster `nebus` does not exist in Omni yet; the first run
-of the [Omni workflow](#delivery) after this page merges creates it. Phase 3 of
+Status: synced; cluster `nebus` runs (2026-12-12, [verification](#verification)). The
+[cluster check](#cluster-check) and the [load test](#load-test) are next. Phase 3 of
 [issue 11](https://github.com/risu729/nebus/issues/11).
 
 [`omni/cluster-template.yaml`](../omni/cluster-template.yaml) is the cluster: Omni
@@ -135,6 +135,26 @@ so its `CI Check` fails until an agent runs `mise run omni:render` on the branch
 reviews the change; then it merges like Renovate's `oci/` PRs
 ([merging](delivery.md#merging)). Omni upgrades Talos and Kubernetes one node at a time.
 
+## Cluster check
+
+[`cluster-check.yml`](../.github/workflows/cluster-check.yml) runs on manual dispatch
+from `main`, in environment `omni`. `omnictl kubeconfig --service-account` gives it a
+kubeconfig of service account `nebus-ci` (group `system:masters`, Omni's default) whose
+token lasts two hours; it stays in the runner's temporary directory. The job:
+
+1. checks that every node has an `InternalIP` and a pod range of each family
+   ([`check-dual-stack.sh`](../.github/scripts/check-dual-stack.sh)), and writes them
+   to the job summary;
+2. waits for `cilium status`;
+3. runs `cilium connectivity test` (cilium-cli 0.20.3) in a namespace labelled
+   `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use the
+   host network, which Talos's default level `baseline` rejects;
+4. deletes the test namespaces (label `app.kubernetes.io/name=cilium-cli`), also when
+   a step failed.
+
+It changes nothing but its own test namespaces. Its first run after the cluster was
+created decides between Kubernetes 1.37 and 1.36 ([Cilium](#cilium)).
+
 ## Load test
 
 Runs once the cluster is up and before any application, so that a failure costs only
@@ -166,4 +186,11 @@ It passes when:
 
 ## Verification
 
-Recorded when the first sync runs.
+- 2026-12-12 04:12 UTC (13:12 JST), the first sync after
+  [PR 105](https://github.com/risu729/nebus/pull/105) merged
+  ([run](https://github.com/risu729/nebus/actions/runs/48929365115)): `sync` created
+  the cluster, its six config patches, manifest group `cluster-nebus-cilium`, machine
+  set `nebus-control-planes` and its three nodes. `status` reported the cluster
+  `RUNNING Ready (3/3)` with `Kubernetes Upgrade Done` about two minutes later. A node
+  becomes Ready only with a working CNI, so Cilium was running; its connectivity test
+  is the [cluster check](#cluster-check).

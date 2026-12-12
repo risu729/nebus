@@ -1,0 +1,61 @@
+name: Cluster check
+
+# Checks cluster nebus on demand: every node dual-stack, Cilium healthy, and Cilium's
+# connectivity test. It reaches Kubernetes through Omni with a short-lived kubeconfig of
+# service account nebus-ci from environment omni. See docs/cluster.md#cluster-check.
+
+"on":
+  workflow_dispatch: {}
+
+concurrency:
+  group: cluster-check
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    environment: omni
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked tools
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+      # The kubeconfig holds a token valid for two hours; it stays in the runner's
+      # temporary directory and is never printed.
+      - name: Get a kubeconfig
+        env:
+          OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+        run: |-
+          echo "KUBECONFIG=${RUNNER_TEMP}/kubeconfig" >> "${GITHUB_ENV}"
+          omnictl kubeconfig "${RUNNER_TEMP}/kubeconfig" --cluster nebus --service-account \
+            --user cluster-check --ttl 2h > /dev/null
+      - name: Check dual-stack
+        run: .github/scripts/check-dual-stack.sh >> "${GITHUB_STEP_SUMMARY}"
+      - name: Wait for Cilium
+        run: cilium status --wait --wait-duration 10m
+      # Some test pods use the host network, which the default Pod Security level
+      # (baseline) rejects.
+      - name: Run Cilium's connectivity test
+        run: >-
+          cilium connectivity test
+          --namespace-labels pod-security.kubernetes.io/enforce=privileged
+      - name: Remove the test namespaces
+        if: ${{ always() }}
+        run: >-
+          kubectl delete namespace --selector app.kubernetes.io/name=cilium-cli
+          --ignore-not-found --wait=false
