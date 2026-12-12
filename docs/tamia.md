@@ -109,10 +109,13 @@ leave through WARP.
   again when it is back (`Upholds=`), so a new WARP version or a crash of `warp-svc`
   cuts the stream once.
 
-- Chrome's DNS: Podman gives Chrome `warp`'s own `/etc/resolv.conf`, which `warp-svc`
-  points at its resolver (127.0.2.2) while connected. The policy `DnsOverHttpsMode =
-  "off"` keeps Chrome's own secure DNS off, even from its settings, since it would skip
-  WARP's hostname routes.
+- Chrome's DNS: Chrome gets its own `/etc/resolv.conf` with WARP's resolver (127.0.2.2,
+  127.0.2.3) first and 1.1.1.1 last. `warp-svc` listens on 127.0.2.2 only while
+  connected, so Chrome falls through to 1.1.1.1 only while WARP is off. Sharing `warp`'s
+  resolv.conf, which `warp-svc` rewrites, did not work: in the test on 2026-12-12 02:45
+  UTC (11:45 JST) Chrome kept asking Podman's upstreams (8.8.8.8) and Gateway's AdAway
+  policy blocked nothing. The policy `DnsOverHttpsMode = "off"` keeps Chrome's own
+  secure DNS off, even from its settings, since it would skip WARP's hostname routes.
 
 - Selkies stays reachable because the Default device profile excludes `10.64.0.0/10`
   (with 10.88.0.0/16, Podman's bridge) from the tunnel: the publish reaches the
@@ -122,8 +125,9 @@ leave through WARP.
 - Each WARP device gets a virtual IP (100.96.0.0/12) that other WARP devices can reach,
   and Selkies listens on every address of the namespace without a login. The entrypoint
   drops new connections that arrive on `CloudflareWARP` (nftables table
-  `inet chrome-guard`), so Access application `desk` and an SSH forward stay the only
-  ways in.
+  `inet chrome-guard`), so Access application `desk` stays the only way in. On
+  2026-12-12 02:46 UTC (11:46 JST) port 3000 of 100.96.0.7 timed out from the owner's PC
+  over WARP (ping too, so this does not show whether the rule or Cloudflare stopped it).
 
 - Enrolled as the owner, so Gateway logs show the owner, and Access applications let
   Chrome in without a login through WARP authentication (`allow_authenticate_via_warp`),

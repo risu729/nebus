@@ -48,7 +48,7 @@ let
     # Every WARP device gets a virtual IP in 100.96.0.0/12 that other WARP devices can
     # reach. Selkies has no login and listens on every address of this namespace, so
     # nothing may open a connection to it through the tunnel: only Access application
-    # `desk` (through cloudflared and the 127.0.0.1:3000 publish) or an SSH forward.
+    # `desk` (through cloudflared and the 127.0.0.1:3000 publish).
     ${lib.getExe pkgs.nftables} -f - <<'EOF'
     table inet chrome-guard {
       chain input {
