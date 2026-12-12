@@ -98,6 +98,20 @@ let
       direct) printf 'nameserver 1.1.1.1\nnameserver 1.0.0.1\n' >${chromeResolvConf} ;;
     esac
   '';
+  # `warp-cli connect` reports Success even without a registration, so Chrome's DNS
+  # moves to WARP's resolver only once warp-svc reports Connected (within 20 s).
+  connectAndFollow = pkgs.writeShellScript "warp-connect-and-follow" ''
+    ${podman} exec warp warp-cli --accept-tos connect
+    for _ in {1..20}; do
+      if ${podman} exec warp warp-cli --accept-tos status | ${lib.getExe pkgs.gnugrep} -q 'Status update: Connected'; then
+        exec ${setChromeDns} warp
+      fi
+      ${pkgs.coreutils}/bin/sleep 1
+    done
+    ${setChromeDns} direct
+    echo "WARP did not connect; Chrome's DNS stays direct" >&2
+    exit 1
+  '';
 
   # warp-svc needs a few seconds before warp-cli can reach it. Before enrollment,
   # connect fails at once.
@@ -105,10 +119,9 @@ let
     ${setChromeDns} direct
     for _ in {1..30}; do
       if ${podman} exec warp warp-cli --accept-tos status >/dev/null 2>&1; then
-        ${podman} exec warp warp-cli --accept-tos connect
-        exec ${setChromeDns} warp
+        exec ${connectAndFollow}
       fi
-      sleep 2
+      ${pkgs.coreutils}/bin/sleep 2
     done
     exit 1
   '';
@@ -126,10 +139,7 @@ let
     text = ''
       cli() { podman exec warp warp-cli --accept-tos "$@"; }
       case "''${1:-}" in
-        on)
-          cli connect
-          ${setChromeDns} warp
-          ;;
+        on) ${connectAndFollow} ;;
         off)
           cli disconnect
           ${setChromeDns} direct
