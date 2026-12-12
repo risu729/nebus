@@ -305,7 +305,9 @@ The template sync workflow of phase 3 uses these. They can wait until that workf
 PR, but the key's one-year lifetime starts when it is created.
 
 1. **Settings > Environments > New environment** `omni` in risu729/nebus:
-   - **Required reviewers**: the owner;
+   - **Required reviewers**: off. A run on `main` syncs without waiting for an
+     approval; the review is the PR's (owner, 2026-12-12 02:01 UTC (11:01 JST): the
+     approval on every run is in the way, and an agent may approve).
    - **Deployment branches and tags**: selected branches, `main` only;
    - **Allow administrators to bypass configured protection rules**: off.
 
@@ -372,7 +374,7 @@ the owner's browser session, at the owner's request of 2026-12-09 18:19 UTC (202
 | 6 API keys | 2026-12-10 10:24 UTC (19:24 JST). Keys made on the owner's PC with `openssl`; private keys piped into `OCI_PRIVATE_KEY` of `oci-apply` and `oci-plan` (10:23 UTC) and the folder deleted; public keys uploaded in Cloud Shell | Fingerprints: apply `9b:b2:cc:cc:32:16:06:c9:4d:ac:43:c9:35:cf:be:7f`, plan `ab:5e:38:d1:d0:93:65:24:83:a6:ac:cd:e2:ba:8d:fb`. Rotation date: propose 2027-06-10 |
 | 7 Audit retention | 2026-12-09 18:39 UTC (2026-12-10 03:39 JST) | Value: 365 days already; nothing changed |
 | 8 State bucket and GitHub environments | Bucket `nebus-tfstate` 2026-12-10 10:04:39 UTC (19:04 JST), location ENAM, public URL off. Tokens made by the owner in the dashboard and pasted into Bitwarden; the owner moved those two Bitwarden items to the trash on 2026-12-11 11:20 UTC (20:20 JST), so the tokens are now only in the environments. Passphrase generated in Bitwarden. Environment `oci-apply` and the variables of both environments set by an agent | The R2 and passphrase secrets are pasted by the owner. The first plan of the OCI root shows whether everything authenticates |
-| 9 GitHub environment and Omni service account | Environment `omni` 2026-12-09 18:42 UTC (2026-12-10 03:42 JST). Service account `nebus-ci` (role Operator, public key ID `77df7a30e0f474abc797138aff5cb7b8ba457c6b`) 2026-12-09 20:28 UTC (2026-12-10 05:28 JST) on the owner's PC with `omnictl` v1.14.2; its key went straight into secret `OMNI_SERVICE_ACCOUNT_KEY` (20:28:35 UTC), and variable `OMNI_ENDPOINT` is `https://nebus.na-west-2.omni.siderolabs.io` | Required reviewer risu729, `main` only, administrators cannot bypass. Key expires 2027-12-09 20:28 UTC; renew by 2027-11-09. Whether the stored key authenticates is first shown by phase 3's sync run |
+| 9 GitHub environment and Omni service account | Environment `omni` 2026-12-09 18:42 UTC (2026-12-10 03:42 JST). Service account `nebus-ci` (role Operator, public key ID `77df7a30e0f474abc797138aff5cb7b8ba457c6b`) 2026-12-09 20:28 UTC (2026-12-10 05:28 JST) on the owner's PC with `omnictl` v1.14.2; its key went straight into secret `OMNI_SERVICE_ACCOUNT_KEY` (20:28:35 UTC), and variable `OMNI_ENDPOINT` is `https://nebus.na-west-2.omni.siderolabs.io` | Created with required reviewer risu729; the reviewer was removed 2026-12-12 02:08 UTC (11:08 JST) by an agent in the owner's browser, at the owner's request. `main` only, administrators cannot bypass. Key expires 2027-12-09 20:28 UTC; renew by 2027-11-09. Whether the stored key authenticates is first shown by phase 3's sync run |
 | 10 age key pair | 2026-12-09 20:28 UTC (2026-12-10 05:28 JST), `age-keygen` v1.4.0 on the owner's PC | Identity in Bitwarden secure note `nebus age key (SOPS)` (2089 characters, the whole file); the local file and folder were deleted after the copy was checked. Recipient below |
 
 age recipient of step 10 (public, for `.sops.yaml` in phase 3):
