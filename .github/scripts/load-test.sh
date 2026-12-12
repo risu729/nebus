@@ -65,6 +65,10 @@ end() {
   snapshot "$1-end"
   printf '\t%s\n' "$(date +%s)" >> "${out}/windows.tsv"
   etcd_logs "$1"
+  if (($1 >= 4)); then
+    kubectl --namespace load-test logs pod/churn --timestamps > "${out}/churn.log" ||
+      log "No churn log"
+  fi
 }
 
 kubectl apply --kustomize "${manifests}" >&2
@@ -76,13 +80,15 @@ for node in "${nodes[@]}"; do
   # Up to 15 minutes; a failed run leaves no JSON, and the report fails it.
   for _ in {1..180}; do
     phase=$(kubectl --namespace load-test get "pod/etcd-fio-${node}" \
-      --output jsonpath='{.status.phase}')
+      --output jsonpath='{.status.phase}' || true)
     [[ ${phase} == Succeeded || ${phase} == Failed ]] && break
     sleep 5
   done
   kubectl --namespace load-test logs "pod/etcd-fio-${node}" > "${out}/fio-${node}.json" ||
     log "No fio report from ${node}"
 done
+# A pod still pending would otherwise write during the baseline.
+kubectl delete --filename "${manifests}/etcd-fio.yaml" >&2
 
 begin 0
 sleep $((minutes * 30))
@@ -101,11 +107,10 @@ started=$(date +%s)
 sleep $((minutes * 10))
 etcd_logs 5-before-reboot
 log "Rebooting nebus-1"
-talosctl --nodes nebus-1 reboot >&2
+# If it fails, the report finds that nebus-1 did not restart and fails scenario 5.
+talosctl --nodes nebus-1 reboot >&2 || log "talosctl reboot failed"
 remaining=$((started + minutes * 60 - $(date +%s)))
 if ((remaining > 0)); then
   sleep "${remaining}"
 fi
 end 5
-
-kubectl --namespace load-test logs pod/churn --timestamps > "${out}/churn.log"

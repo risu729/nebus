@@ -101,9 +101,9 @@ The repository adds two rules, as risu729/infra does, and the Nix rules of
   `omni/` and the workflow holding the Omni key follow the same rule, because the Omni
   workflow syncs a merge to the cluster ([cluster](cluster.md#updates)); `kubernetes/`
   joins it when it lands.
-- Talos and Kubernetes in the cluster template, and talosctl in `mise.toml` (package
-  `siderolabs/talos`), get patch updates only; a minor or major version is a planned
-  upgrade ([cluster](cluster.md#updates)).
+- Talos and Kubernetes in the cluster template, and talosctl and kubectl in `mise.toml`
+  (packages `siderolabs/talos` and `kubernetes/kubernetes`), get patch updates only; a
+  minor or major version is a planned upgrade ([cluster](cluster.md#updates)).
 - The kubernetes manager reads the load test's pod manifests under
   `.github/load-test/`, so their Alpine image gets tag and digest updates
   ([cluster](cluster.md#load-test)).

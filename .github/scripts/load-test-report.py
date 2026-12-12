@@ -166,13 +166,22 @@ def main():
             last = parse(directory / f"{scenario}-end-{node}.prom")
             if first is not None and first[1]:
                 leaders.append(node)
-            if first is None or last is None:
+            if first is None:
                 missing.append(node)
                 continue
-            restarted = node == rebooted
-            if not restarted and (last[0] < first[0] or last[2].get(math.inf, 0) < first[2].get(math.inf, 0)):
-                # Counters went down: etcd restarted although nothing rebooted the node.
-                missing.append(f"{node} (restarted)")
+            if last is None:
+                # The rebooted node may miss the end snapshot; it then counts for nothing.
+                if node != rebooted:
+                    missing.append(node)
+                continue
+            # Counters go down only when etcd or kube-apiserver restarts.
+            restarted = (
+                last[0] < first[0]
+                or last[2].get(math.inf, 0) < first[2].get(math.inf, 0)
+                or last[3].get(math.inf, 0) < first[3].get(math.inf, 0)
+            )
+            if restarted != (node == rebooted):
+                missing.append(f"{node} ({'restarted' if restarted else 'did not restart'})")
                 continue
             if not restarted:
                 # A rebooted member counts the leader it meets again; the others did not
@@ -180,9 +189,7 @@ def main():
                 changes.append(last[0] - first[0])
             fsyncs[node] = quantile(0.99, histogram_delta(first[2], last[2], restarted))
             apis.append(histogram_delta(first[3], last[3], restarted))
-        # Every node must report, except the rebooted one, whose start snapshot is still
-        # needed to know whether it led.
-        complete = all(node in fsyncs or node == rebooted for node in NODES)
+        complete = not missing
         leader_changes = max(changes) if changes else None
         allowed = 1 if rebooted and rebooted in leaders else 0
         slowest = max((p99 for p99 in fsyncs.values() if p99 is not None), default=None)
@@ -221,8 +228,9 @@ def main():
             passed = False
 
     print(
-        "\nPass: metrics from every node (nebus-1 may miss the end of scenario 5), no leader "
-        "change except one in scenario 5 if nebus-1 led, WAL fsync and etcd's fio run p99 "
+        "\nPass: metrics from every node (nebus-1 may miss the end of scenario 5), no restart "
+        "except nebus-1's in scenario 5, no leader change except one in scenario 5 if "
+        "nebus-1 led, WAL fsync and etcd's fio run p99 "
         "under 10 ms, mutating API p99 at or under 1 s, and no etcd warning "
         "(docs/cluster.md#load-test)."
     )

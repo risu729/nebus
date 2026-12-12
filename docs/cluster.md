@@ -198,7 +198,8 @@ it.
 It passes when:
 
 - every node answers both snapshots of every scenario, except `nebus-1` at the end of
-  scenario 5;
+  scenario 5, and no etcd or kube-apiserver restarts (its counters go down) except
+  `nebus-1`'s in scenario 5, which must restart;
 - `etcd_server_leader_changes_seen_total` does not grow in scenarios 0 to 4, and in 5
   grows once only if `nebus-1` led at its start (`etcd_server_is_leader`), read on
   `nebus-2` and `nebus-3`;
@@ -215,8 +216,7 @@ It passes when:
 
 [`load-test-report.py`](../.github/scripts/load-test-report.py) computes the p99s from
 the change in each histogram between the two snapshots, as Prometheus's
-`histogram_quantile()` does, counting `nebus-1`'s from zero after its reboot; a counter
-that goes down anywhere else is an unplanned restart and fails the scenario. etcd's log
+`histogram_quantile()` does, counting `nebus-1`'s from zero after its reboot. etcd's log
 is saved after every scenario and before the reboot, because Talos keeps it in memory.
 The report goes to the run's summary, also after a failed run (with the scenarios that
 finished), and the job fails when a criterion fails. Afterwards the job deletes the

@@ -19,7 +19,7 @@
       "automerge": false
     },
     {
-      "description": "Talos and Kubernetes move between minor versions only as a planned upgrade, checked against Talos's supported Kubernetes range (docs/cluster.md#updates); talosctl in mise.toml (package siderolabs/talos) follows the nodes' Talos. Patch updates get their own PRs, since Renovate otherwise offers only the newest minor.",
+      "description": "Talos and Kubernetes move between minor versions only as a planned upgrade, checked against Talos's supported Kubernetes range (docs/cluster.md#updates); talosctl and kubectl in mise.toml (packages siderolabs/talos and kubernetes/kubernetes) follow the nodes' versions. Patch updates get their own PRs, since Renovate otherwise offers only the newest minor.",
       "matchFileNames": ["omni/cluster-template.yaml", "mise.toml"],
       "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
       "separateMinorPatch": true
