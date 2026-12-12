@@ -109,17 +109,20 @@ leave through WARP.
   again when it is back (`Upholds=`), so a new WARP version or a crash of `warp-svc`
   cuts the stream once.
 
-- Chrome's DNS: Chrome reads `/run/chrome-dns/resolv.conf` (read-only
-  `/etc/resolv.conf`): WARP's resolver (127.0.2.2, 127.0.2.3) while `warp-svc` reports
-  `Connected`, else 1.1.1.1 and 1.0.0.1. tmpfiles creates it direct at boot, and
-  service `chrome-dns-follow` polls `warp-cli status` every 5 seconds and rewrites it in
-  place on a change, so a late first connection, a drop or `chrome-warp on|off` reaches
-  Chrome within 5 seconds (`warp-cli connect` reports success even without a
-  registration). Two simpler setups failed on testing-tamia on 2026-12-12: sharing
-  `warp`'s resolv.conf, which `warp-svc` rewrites (Chrome kept asking Podman's
-  upstreams, 8.8.8.8, at 02:45 UTC (11:45 JST)), and a fixed file listing 1.1.1.1 after
-  WARP's resolver (Chrome also sent queries to 1.1.1.1 while connected, at 02:5x UTC
-  (11:5x JST)); in both, Gateway's AdAway policy blocked nothing. The policy
+- Chrome's DNS: Chrome reads `/run/chrome-dns/resolv.conf` (its `/etc/resolv.conf`):
+  WARP's resolver (127.0.2.2, 127.0.2.3) while `warp-svc` reports `Connected`, else
+  1.1.1.1 and 1.0.0.1. tmpfiles creates it direct at boot. Service `chrome-dns-follow`
+  asks `warp-svc` every 5 seconds through its socket (`/run/chrome-warp-svc`) and, on a
+  change, writes the file through `podman exec chrome`, since Chrome sees a change only
+  through inotify on its own `/etc`. A late first connection, a drop or
+  `chrome-warp on|off` reaches Chrome within 5 seconds (`warp-cli connect` reports
+  success even without a registration). Two simpler setups failed on testing-tamia on
+  2026-12-12: sharing `warp`'s resolv.conf, which `warp-svc` rewrites (Chrome kept
+  asking Podman's upstreams, 8.8.8.8, at 02:45 UTC (11:45 JST)), and a fixed file
+  listing 1.1.1.1 after WARP's resolver (Chrome also sent queries to 1.1.1.1 while
+  connected, at 02:5x UTC (11:5x JST)); in both, Gateway's AdAway policy blocked
+  nothing. Rewriting the file from the host alone left Chrome on 127.0.2.2 after
+  `chrome-warp off`, without DNS (03:05 UTC (12:05 JST)). The policy
   `DnsOverHttpsMode = "off"` keeps Chrome's own secure DNS off, even from its settings.
 
 - Selkies stays reachable because the Default device profile excludes `10.64.0.0/10`

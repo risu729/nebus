@@ -182,7 +182,11 @@ in
     hostname = "tamia-chrome";
     # Chrome's Selkies, which shares this container's network namespace.
     ports = [ "127.0.0.1:3000:3000" ];
-    volumes = [ "/var/lib/chrome-warp:/var/lib/cloudflare-warp" ];
+    volumes = [
+      "/var/lib/chrome-warp:/var/lib/cloudflare-warp"
+      # warp-svc's socket, for chrome-dns-follow on the host.
+      "/run/chrome-warp-svc:/run/cloudflare-warp"
+    ];
     capabilities = {
       NET_ADMIN = true;
       NET_RAW = true;
@@ -196,6 +200,7 @@ in
     "/var/lib/chrome-warp".d.mode = "0700";
     # Direct until WARP is connected; podman-chrome needs the file to exist.
     "/run/chrome-dns".d = { };
+    "/run/chrome-warp-svc".d = { };
     "${chromeResolvConf}".f = {
       mode = "0644";
       argument = directDns;
@@ -210,30 +215,44 @@ in
     bindsTo = [ "podman-warp.service" ];
     after = [ "podman-warp.service" ];
     wantedBy = [ "podman-warp.service" ];
+    # Chrome notices a change of resolv.conf only through inotify on its own /etc, so the
+    # new content is written there (podman exec), not only to the host's file: with a
+    # host-side rewrite alone, Chrome kept asking 127.0.2.2 after `chrome-warp off` and
+    # lost DNS (testing-tamia, 2026-12-12 03:05 UTC (12:05 JST)). warp-cli on the host
+    # asks warp-svc through its socket, so polling adds no podman exec (and no
+    # journal lines).
     script = ''
       current=""
       while true; do
-        if ${timeout} ${podman} exec warp warp-cli --accept-tos status 2>/dev/null |
+        if ${timeout} ${warp}/bin/warp-cli --accept-tos status 2>/dev/null |
           ${lib.getExe pkgs.gnugrep} -q 'Status update: Connected'; then
           want="${warpDns}"
         else
           want="${directDns}"
         fi
         if [ "$want" != "$current" ]; then
-          printf "$want" >${chromeResolvConf}
-          current=$want
+          if printf "$want" | ${timeout} ${podman} exec -i chrome sh -c 'cat >/etc/resolv.conf'; then
+            current=$want
+          else
+            # Chrome is not running; it reads the file when it starts.
+            printf "$want" >${chromeResolvConf}
+            current=""
+          fi
         fi
         ${pkgs.coreutils}/bin/sleep 5
       done
     '';
     serviceConfig = {
+      BindReadOnlyPaths = [ "/run/chrome-warp-svc:/run/cloudflare-warp" ];
       Restart = "always";
       RestartSec = 5;
     };
   };
 
   virtualisation.oci-containers.containers.chrome.volumes = [
-    "${chromeResolvConf}:/etc/resolv.conf:ro"
+    # Writable only by root in the container (the file is root's, mode 0644), so that
+    # chrome-dns-follow can write it through the container's own /etc.
+    "${chromeResolvConf}:/etc/resolv.conf"
   ];
 
   systemd.services.podman-warp = {
