@@ -8,6 +8,7 @@
     ./ssh.nix
     ./cloudflared.nix
     ./chrome.nix
+    ./chrome-warp.nix
     ./maintenance.nix
   ];
 

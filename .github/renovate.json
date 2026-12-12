@@ -70,6 +70,14 @@
       "datasourceTemplate": "docker"
     },
     {
+      "description": "Debian packages that a host fetches by version, marked `# renovate: deb <package>`. Cloudflare's APT repository for cloudflare-warp. Renovate cannot update the Nix hash, so its PR fails CI until the hash is pushed by hand (docs/tamia.md).",
+      "customType": "regex",
+      "managerFilePatterns": ["/^hosts/[^/]+/.+\\.nix$/"],
+      "matchStrings": ["version = \"(?<currentValue>[^\"]+)\"; # renovate: deb (?<depName>\\S+)"],
+      "datasourceTemplate": "deb",
+      "registryUrlTemplate": "https://pkg.cloudflareclient.com?suite=noble&components=main&binaryArch=amd64"
+    },
+    {
       "description": "Talos and Kubernetes versions in the Omni cluster template, each after a renovate comment.",
       "customType": "regex",
       "managerFilePatterns": ["/^omni/cluster-template\\.yaml$/"],
