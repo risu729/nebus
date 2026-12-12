@@ -16,7 +16,7 @@ secure note `tamia age key (SOPS)`.
 | [`configuration.nix`](../hosts/tamia/configuration.nix) | systemd-boot, sops-nix's file, comin |
 | [`hardware.nix`](../hosts/tamia/hardware.nix) | Kernel modules and CPU, from `nixos-generate-config` on tamia |
 | [`disko.nix`](../hosts/tamia/disko.nix) | `/dev/nvme0n1`: 1 GiB ESP on `/boot`, 4 GiB swap, ext4 root |
-| [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, resolved without LLMNR, wpa_supplicant, 10.1.0.10/32 on `lo` |
+| [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, resolved without LLMNR or mDNS, wpa_supplicant, 10.1.0.10/32 on `lo` |
 | [`ssh.nix`](../hosts/tamia/ssh.nix) | sshd for Cloudflare's short-lived certificates only; user `risu` |
 | [`cloudflared.nix`](../hosts/tamia/cloudflared.nix) | Connector of tunnel `tamia`: Cloudflare's image in Podman, host network, `--token-file` |
 | [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman, in container `warp`'s network namespace, its extension folder and managed policy |
@@ -33,11 +33,10 @@ secure note `tamia age key (SOPS)`.
   directory), no passwords; port 22 is closed on the LAN.
 - Local services listen on 127.0.0.1 where they can: comin's metrics, `cloudflared`'s
   metrics (Cloudflare's image would bind 0.0.0.0) and Chrome. Still on every address:
-  sshd, and UDP 5353 for mDNS (`resolvectl status` shows `+mDNS` globally and on
-  `podman0`, 2026-12-11 16:43 UTC (2026-12-12 01:43 JST)). 10.1.0.10 on `lo` is
-  reachable over WARP. resolved's LLMNR is off
-  (`services.resolved.settings.Resolve.LLMNR`; owner, 2026-12-11 16:27 UTC
-  (2026-12-12 01:27 JST)).
+  sshd. 10.1.0.10 on `lo` is reachable over WARP. resolved's LLMNR and mDNS are off
+  (`services.resolved.settings.Resolve.LLMNR` and `.MulticastDNS`; owner,
+  2026-12-11 16:27 UTC (2026-12-12 01:27 JST) and 2026-12-12 02:02 UTC (11:02 JST)):
+  both default to on in systemd, and mDNS listened on UDP 5353 on every address.
 - Chrome: published only on 127.0.0.1 (by container `warp`, whose network namespace
   Chrome shares; see [Chrome's WARP](#chromes-warp)). Podman's bridge turns on IP
   forwarding and its forward chain accepts by default, so the firewall drops new
