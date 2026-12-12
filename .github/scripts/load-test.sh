@@ -21,19 +21,32 @@ log() {
   echo "$(date --utc +%H:%M:%S) $*" >&2
 }
 
-# Writes <name>-<node>.prom from every scraper that answers; the report fails a scenario
-# that misses a node.
+# Waits up to 15 minutes for every scraper. Right after a reboot, Omni's Kubernetes proxy
+# can answer "proxy error" for a while, so errors are retried rather than ending the wait.
+scrapers_ready() {
+  local _
+  for _ in {1..90}; do
+    kubectl --namespace load-test rollout status daemonset/scraper --timeout 10s \
+      > /dev/null 2>&1 && return
+    sleep 10
+  done
+  log "Not every scraper is ready"
+}
+
+# Writes <name>-<node>.prom from every scraper that answers, trying each three times; the
+# report fails a scenario that misses a node.
 snapshot() {
-  local pod node
-  kubectl --namespace load-test rollout status daemonset/scraper --timeout 15m >&2 ||
-    log "Not every scraper is ready"
+  local pod node _
+  scrapers_ready
   while read -r pod node; do
-    if kubectl --namespace load-test exec "${pod}" -- sh /scripts/scrape.sh \
-      > "${out}/partial.prom"; then
-      mv "${out}/partial.prom" "${out}/$1-${node}.prom"
-    else
+    for _ in 1 2 3; do
+      if kubectl --namespace load-test exec "${pod}" -- sh /scripts/scrape.sh \
+        > "${out}/partial.prom"; then
+        mv "${out}/partial.prom" "${out}/$1-${node}.prom"
+        break
+      fi
       log "No metrics from ${node}"
-    fi
+    done
   done < <(kubectl --namespace load-test get pods \
     --selector app.kubernetes.io/component=scraper \
     --output jsonpath='{range .items[*]}{.metadata.name} {.spec.nodeName}{"\n"}{end}')
@@ -72,7 +85,7 @@ end() {
 }
 
 kubectl apply --kustomize "${manifests}" >&2
-kubectl --namespace load-test rollout status daemonset/scraper --timeout 10m >&2
+scrapers_ready
 
 log "etcd's fio run"
 kubectl apply --filename "${manifests}/etcd-fio.yaml" >&2

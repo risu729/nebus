@@ -180,7 +180,9 @@ it.
 - a DaemonSet of scrapers on the host network, which read etcd's metrics on
   `127.0.0.1:2381` and the node's own kube-apiserver's on `127.0.0.1:6443`
   ([`scrape.sh`](../.github/load-test/scrape.sh)) at the start and end of every
-  scenario, through a ClusterRole for `/metrics`;
+  scenario, through a ClusterRole for `/metrics`. `kubectl exec` runs it over SPDY
+  (`KUBECTL_REMOTE_COMMAND_WEBSOCKETS=false`) instead of WebSocket, which failed through
+  Omni's proxy, and tries each node three times;
 - etcd's recommended `fio` run on each node, once, before the scenarios;
 - the scenario pods, added one file at a time and never removed, so each scenario
   adds to the last. The pods are Alpine (pinned by digest) and install `stress-ng`,
@@ -233,3 +235,11 @@ namespace and the ClusterRole and its binding (label
   `RUNNING Ready (3/3)` with `Kubernetes Upgrade Done` about two minutes later. A node
   becomes Ready only with a working CNI, so Cilium was running; its connectivity test
   is the [cluster check](#cluster-check).
+- 2026-12-12 05:45 UTC (14:45 JST), a trial
+  [load test](https://github.com/risu729/nebus/actions/runs/48937946408) with
+  `minutes: 2`. The scenarios, the etcd `fio` run and the reboot of `nebus-1` (back in
+  about 100 seconds) all ran, but 28 of the 36 scrapes failed:
+  `kubectl exec` over WebSocket through Omni's proxy ended with
+  `websocket: close 1006 (abnormal closure)`. Right after the reboot the proxy also
+  answered `proxy error` once. The scrapes now use SPDY and retry, and readiness is
+  retried for 15 minutes.
