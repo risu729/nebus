@@ -141,7 +141,7 @@ reviews the change; then it merges like Renovate's `oci/` PRs
 from `main`, in environment `omni`. With the key of service account `nebus-ci`,
 `omnictl kubeconfig --service-account` issues a kubeconfig for Kubernetes user
 `cluster-check` in group `system:masters` (Omni's default), which Omni's Kubernetes
-proxy impersonates. Its token lasts two hours and stays in the runner's temporary
+proxy impersonates. Its token lasts three hours and stays in the runner's temporary
 directory. The job:
 
 1. checks that every node has an `InternalIP` and a pod range of each family
@@ -158,7 +158,8 @@ directory. The job:
 Some tests also apply cluster-wide policies and CIDR groups that select only the test
 namespaces; cilium-cli deletes each after its test, also when interrupted (it is left
 only if the job is killed during that cleanup). Its first run after the cluster was
-created decides between Kubernetes 1.37 and 1.36 ([Cilium](#cilium)).
+created decides between Kubernetes 1.37 and 1.36 ([Cilium](#cilium)). The test takes
+over an hour on these nodes (about 35 seconds per test), hence the job's 150 minutes.
 
 ## Load test
 
@@ -233,3 +234,8 @@ namespace and the ClusterRole and its binding (label
   `RUNNING Ready (3/3)` with `Kubernetes Upgrade Done` about two minutes later. A node
   becomes Ready only with a working CNI, so Cilium was running; its connectivity test
   is the [cluster check](#cluster-check).
+- 2026-12-12 04:42 UTC (13:42 JST), the first
+  [cluster check](https://github.com/risu729/nebus/actions/runs/48932160794): every node
+  had an `InternalIP` and a pod range of each family, and `cilium status` was ready. The
+  connectivity test passed every test it reached, 96 of 138 with none failed, before the
+  job's old 60-minute limit cancelled it at 05:42 UTC (14:42 JST).

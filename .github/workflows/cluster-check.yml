@@ -21,7 +21,9 @@ jobs:
     name: Check
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    # The connectivity test alone took over an hour on these nodes: run 48932160794 reached
+    # test 96 of 138 in 58 minutes with no failure before the old 60-minute limit.
+    timeout-minutes: 150
     environment: omni
     permissions:
       contents: read
@@ -34,8 +36,8 @@ jobs:
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.12.6
-      # The kubeconfig holds a token valid for two hours; it stays in the runner's
-      # temporary directory and is never printed.
+      # The kubeconfig holds a token valid for three hours, longer than the job may run; it
+      # stays in the runner's temporary directory and is never printed.
       - name: Get a kubeconfig
         id: kubeconfig
         env:
@@ -44,7 +46,7 @@ jobs:
         run: |-
           echo "KUBECONFIG=${RUNNER_TEMP}/kubeconfig" >> "${GITHUB_ENV}"
           omnictl kubeconfig "${RUNNER_TEMP}/kubeconfig" --cluster nebus --service-account \
-            --user cluster-check --ttl 2h > /dev/null
+            --user cluster-check --ttl 3h > /dev/null
       - name: Check dual-stack
         run: .github/scripts/check-dual-stack.sh >> "${GITHUB_STEP_SUMMARY}"
       - name: Wait for Cilium
