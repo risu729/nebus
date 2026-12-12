@@ -6,6 +6,7 @@
 | [Delivery](delivery.md) | GitHub Actions, repository settings and merging |
 | [Bootstrap](bootstrap.md) | Phase 1: the one-time Omni, OCI, state bucket, GitHub and age setup (pending) |
 | [Infrastructure](infrastructure.md) | The `oci/` OpenTofu root: network and image bucket (not applied) |
+| [Cluster](cluster.md) | Phase 3: the Omni cluster template, Cilium and the load test (not synced) |
 | [tamia](tamia.md) | The home server on NixOS: what runs, deployment, secrets and the install |
 | [ADRs](adr/) | Accepted design decisions |
 

@@ -16,6 +16,10 @@ deploy is in [infrastructure](infrastructure.md) (`oci/`) and [tamia](tamia.md)
   weekly. It is risu729/pateat's workflow with another schedule and language list. It
   is an advanced setup, so CodeQL default setup stays off; the two cannot run together.
   Add a language to its matrix when code in that language lands.
+- [`oci.yml`](../.github/workflows/oci.yml) plans `oci/` on PRs and applies it after a
+  merge ([infrastructure](infrastructure.md)).
+- [`omni.yml`](../.github/workflows/omni.yml) syncs the cluster template to Omni after a
+  merge ([cluster](cluster.md#delivery)).
 
 Every workflow starts with `permissions: {}` and grants each job only what it needs;
 actions are pinned to full commit SHAs and checked by pinact, ghalint and zizmor.

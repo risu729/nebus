@@ -1,0 +1,64 @@
+name: Omni
+
+# Syncs the cluster template omni/cluster-template.yaml to Omni after a merge to main,
+# with the key of Omni service account nebus-ci from environment omni. PRs validate
+# the template offline in CI (mise run check). See docs/cluster.md.
+
+"on":
+  push:
+    branches:
+      - main
+    paths:
+      - omni/**
+      - .github/workflows/omni.yml
+      - mise.toml
+      - mise.lock
+  workflow_dispatch: {}
+
+# Syncs queue in merge order and never cancel each other.
+concurrency:
+  group: omni
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sync:
+    name: Sync
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment: omni
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked tools
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+      - name: Check the template
+        run: mise run omni:check
+      # The template holds no secrets, so the diff and the sync output may be logged.
+      - name: Show the changes
+        env:
+          OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+        run: omnictl cluster template diff --file omni/cluster-template.yaml
+      - name: Sync
+        env:
+          OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+        run: omnictl cluster template sync --file omni/cluster-template.yaml
+      - name: Wait for the cluster
+        env:
+          OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+        run: omnictl cluster template status --file omni/cluster-template.yaml --wait 20m

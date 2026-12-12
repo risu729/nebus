@@ -20,6 +20,8 @@ rumdl = "v0.4.1"
 typos = "1.53.0"
 pkl = "0.33.1"
 betterleaks = "v1.10.1"
+helm = "4.3.3"
+omnictl = "1.14.2"
 
 [env]
 TFLINT_CONFIG_FILE = "{{ config_root }}/.tflint.hcl"

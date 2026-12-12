@@ -22,6 +22,8 @@ mise run check
 | `mise run check` | `hk check --all --no-fail-fast`: every check on every file, no rewrites; on GitHub Actions also `--github-annotations` (findings as annotations and in the job summary) |
 | `mise run fix` | `hk fix --all --no-fail-fast`: apply formatting and supported fixes |
 | `mise run hooks:install` | Install the pre-commit hook (`hk install --mise`) |
+| `mise run omni:render` | Render Cilium into `omni/cilium/cilium.yaml` with Helm ([cluster](cluster.md#cilium)) |
+| `mise run omni:check` | Fail if `omni/cilium/cilium.yaml` is stale, and validate the cluster template offline with `omnictl`; `mise run check` runs it first |
 
 ## Checks
 
@@ -95,8 +97,11 @@ The repository adds two rules, as risu729/infra does, and the Nix rules of
   JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). An agent reviews the PR and
   its speculative plan and merges it when it is sound and the plan shows only the
   update; it does not wait for the owner (owner, 2026-12-12 02:00 UTC (11:00 JST)).
-  `omni/`, `kubernetes/` and the workflow holding the Omni key join this rule when they
-  land.
+  `omni/` and the workflow holding the Omni key follow the same rule, because the Omni
+  workflow syncs a merge to the cluster ([cluster](cluster.md#updates)); `kubernetes/`
+  joins it when it lands.
+- Talos and Kubernetes in the cluster template get patch updates only; a minor or major
+  version is a planned upgrade ([cluster](cluster.md#updates)).
 
 After changing a pinned tool version by hand, run `mise install`, review `mise.lock` and
 `.mise/locks/`, and run the full checks.

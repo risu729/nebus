@@ -27,3 +27,5 @@ work/
 # nix build output links
 result
 result-*
+# helm dependency build downloads the pinned Cilium chart here.
+omni/cilium/charts/

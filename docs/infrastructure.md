@@ -220,8 +220,10 @@ The overlap runs past the free allowance of 4 OCPU and 24 GB and is billed for a
 as it lasts.
 
 Talos's control-plane minimum is 2 cores
-([system requirements](https://docs.siderolabs.com/talos/v1.14/getting-started/system-requirements));
-an A1 OCPU is one core, so only `nebus-1` can be a control plane.
+([system requirements](https://docs.siderolabs.com/talos/v1.14/getting-started/system-requirements)),
+and an A1 OCPU is one core, so only `nebus-1` meets it. All three are control planes
+all the same (owner, 2026-12-12 03:24 UTC (12:24 JST)); the load test of
+[cluster](cluster.md#control-planes) checks that one core is enough.
 
 All are `VM.Standard.A1.Flex` in the region's single availability domain, with a 50 GB
 boot volume (the OCI minimum), a VNIC in subnet `nodes` with NSG `nodes` and an

@@ -1,0 +1,43 @@
+# Values of the Cilium chart (under its dependency name). Talos's requirements follow
+# Sidero's Cilium guide for Omni (docs/cluster.md#cilium).
+cilium:
+  # Talos allocates each node's pod ranges (both families) in kube-controller-manager.
+  ipam:
+    mode: kubernetes
+  ipv6:
+    enabled: true
+  # No kube-proxy: Cilium reaches the API server through KubePrism on each node.
+  kubeProxyReplacement: true
+  k8sServiceHost: localhost
+  k8sServicePort: 7445
+  # Talos does not let workloads load kernel modules: Cilium's defaults without
+  # SYS_MODULE.
+  securityContext:
+    capabilities:
+      ciliumAgent:
+        - CHOWN
+        - KILL
+        - NET_ADMIN
+        - NET_RAW
+        - IPC_LOCK
+        - SYS_ADMIN
+        - SYS_RESOURCE
+        - DAC_OVERRIDE
+        - FOWNER
+        - SETGID
+        - SETUID
+      cleanCiliumState:
+        - NET_ADMIN
+        - SYS_ADMIN
+        - SYS_RESOURCE
+  # Talos already mounts cgroup v2 and bpffs.
+  cgroup:
+    autoMount:
+      enabled: false
+    hostRoot: /sys/fs/cgroup
+  # A CronJob makes Hubble's certificates in the cluster, so the rendered manifest
+  # holds no keys and renders the same every time.
+  hubble:
+    tls:
+      auto:
+        method: cronJob

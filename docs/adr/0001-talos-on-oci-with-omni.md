@@ -73,7 +73,8 @@ Where to start:
   [issue 11](https://github.com/risu729/nebus/issues/11): Renovate does not automerge
   updates under `oci/`, `omni/` and `kubernetes/`, or in the workflow that holds the
   Omni service account key. Tooling updates keep the shared preset's automerge.
-  Implemented for `oci/` with that root; the others follow when their files land.
+  Implemented for `oci/` with that root and for `omni/` and its workflow with the
+  cluster template; `kubernetes/` follows when it lands.
 - 2026-12-09 14:42 UTC (23:42 JST), accepting the recommendations for open decisions
   2, 3, 4, 5, 7, 9, 10 and 11 of [issue 11](https://github.com/risu729/nebus/issues/11):
   - Terraform reaches OCI with an API signing key of a dedicated IAM user, passed from
@@ -168,6 +169,14 @@ Where to start:
     E2.1.Micro's internet bandwidth is at most 50 Mbps
     ([OCI Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)),
     against 1 Gbps per OCPU for A1, and it would add an operating system outside Talos.
+- 2026-12-12 03:24 UTC (12:24 JST), on the number of control planes: all three nodes
+  are control planes and run workloads, although `nebus-2` and `nebus-3` have one
+  core against Talos's 2-core minimum. Three etcd members keep the cluster working with
+  one node down and let Omni upgrade one node at a time; `nebus-1` alone would stop the
+  API whenever it restarts and hold the only copy of etcd. A load test on the empty
+  cluster checks that one core is enough before any application runs; if it fails,
+  the owner chooses between limiting applications and recreating the empty cluster
+  with `nebus-1` as the only control plane ([cluster](../cluster.md#control-planes)).
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement
