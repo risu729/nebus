@@ -152,6 +152,22 @@ Where to start:
     `nebus-terraform`.
   - Plan output used to be visible only in HCP; Actions logs of this public repository
     are public, so the workflow logs only the changed resources' addresses and actions.
+- 2026-12-12 02:17 UTC (11:17 JST), on where `cloudflared` for the exit runs and on
+  IPv6:
+  - The cluster is dual-stack, whether or not the exit needs it: the VCN gets an
+    Oracle-allocated IPv6 `/56`, subnet `nodes` a `/64` and each node one global IPv6
+    address ([infrastructure](../infrastructure.md#network)), and Kubernetes gets IPv6
+    pod and service ranges next to the IPv4 ones, with Cilium in dual-stack mode. The
+    Kubernetes ranges are set in the cluster template before the cluster is created.
+  - The exit of the Cloudflare virtual network (section 8 of
+    [issue 11](https://github.com/risu729/nebus/issues/11)) runs in the cluster, not on
+    a separate `VM.Standard.E2.1.Micro`: a `cloudflared` Deployment of its own, with
+    its own tunnel and one replica, so the exit's address is one node's address at a
+    time. A CiliumNetworkPolicy lets it reach only the internet (no private ranges, no
+    `169.254.169.254`, whose metadata holds the Omni join config) and cluster DNS. The
+    E2.1.Micro's internet bandwidth is at most 50 Mbps
+    ([OCI Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)),
+    against 1 Gbps per OCPU for A1, and it would add an operating system outside Talos.
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement
