@@ -1,0 +1,130 @@
+# Everything carries app.kubernetes.io/name=nebus-load-test; the workflow deletes the
+# namespace and the cluster-wide objects by that label afterwards.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: load-test
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+    # The scrapers use the host network, which the default level (baseline) rejects.
+    pod-security.kubernetes.io/enforce: privileged
+--- # ryl disable-line rule:document-start
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: scraper
+  namespace: load-test
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+--- # ryl disable-line rule:document-start
+# Reads kube-apiserver's /metrics.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: nebus-load-test-metrics
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+rules:
+  - nonResourceURLs:
+      - /metrics
+    verbs:
+      - get
+--- # ryl disable-line rule:document-start
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: nebus-load-test-metrics
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: nebus-load-test-metrics
+subjects:
+  - kind: ServiceAccount
+    name: scraper
+    namespace: load-test
+--- # ryl disable-line rule:document-start
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: churn
+  namespace: load-test
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+--- # ryl disable-line rule:document-start
+# Creates and deletes the ConfigMaps of scenario 4, in this namespace only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: churn
+  namespace: load-test
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - configmaps
+    verbs:
+      - create
+      - delete
+--- # ryl disable-line rule:document-start
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: churn
+  namespace: load-test
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: churn
+subjects:
+  - kind: ServiceAccount
+    name: churn
+    namespace: load-test
+--- # ryl disable-line rule:document-start
+# One pod per node in the node's network namespace, so that it reaches etcd's metrics on
+# 127.0.0.1:2381 and the node's own kube-apiserver on 127.0.0.1:6443. The workflow runs
+# scrape.sh in each with kubectl exec at the start and end of every scenario.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: scraper
+  namespace: load-test
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: scraper
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nebus-load-test
+        app.kubernetes.io/component: scraper
+    spec:
+      hostNetwork: true
+      serviceAccountName: scraper
+      containers:
+        - name: scraper
+          image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+          command:
+            - sh
+            - -c
+            - apk add --no-cache curl && touch /tmp/ready && exec sleep infinity
+          readinessProbe:
+            exec:
+              command:
+                - test
+                - -f
+                - /tmp/ready
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+      volumes:
+        - name: scripts
+          configMap:
+            name: scripts

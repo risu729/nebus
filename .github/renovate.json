@@ -50,6 +50,10 @@
   "nix": {
     "enabled": true
   },
+  "kubernetes": {
+    "description": "The load test's pod manifests (docs/cluster.md#load-test); the manager reads no file by default.",
+    "managerFilePatterns": ["/^\\.github/load-test/.+\\.yaml$/"]
+  },
   "customManagers": [
     {
       "description": "Flake inputs pinned to a release tag. The nix manager only relocks them, so it would never move the tag; this updates flake.nix, and the flake.lock change is made by hand (docs/tamia.md).",

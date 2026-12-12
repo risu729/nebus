@@ -1,0 +1,25 @@
+# Scenario 1 (docs/cluster.md#load-test).
+# stress-ng on one CPU, with no requests or limits.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: stress-nebus-2
+  namespace: load-test
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+    app.kubernetes.io/component: load
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: nebus-2
+  containers:
+    - name: stress
+      image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+      command:
+        - sh
+        - -c
+        - apk add --no-cache stress-ng && exec stress-ng --cpu 1
+      readinessProbe:
+        exec:
+          command:
+            - pgrep
+            - stress-ng

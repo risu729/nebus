@@ -163,31 +163,59 @@ created decides between Kubernetes 1.37 and 1.36 ([Cilium](#cilium)).
 ## Load test
 
 Runs once the cluster is up and before any application, so that a failure costs only
-recreating an empty cluster. It needs access through Omni (the service account key) and
-is written as its own PR. Each scenario runs 30 minutes, in namespace `load-test`,
-deleted afterwards:
+recreating an empty cluster. [`load-test.yml`](../.github/workflows/load-test.yml) runs
+it on manual dispatch from `main`, in environment `omni`, like the
+[cluster check](#cluster-check): a kubeconfig for user `load-test` whose token lasts
+four hours (the job's limit), and a talosconfig from `omnictl talosconfig`, which names
+only Omni's endpoint; `talosctl` signs in with the same service account key. Input
+`minutes` sets the length of scenarios 1 to 5 (default 30, the baseline half of it), so
+a short run can try the job first.
+
+[`load-test.sh`](../.github/scripts/load-test.sh) applies
+[`.github/load-test/`](../.github/load-test) in namespace `load-test`
+(`pod-security.kubernetes.io/enforce=privileged`):
+
+- a DaemonSet of scrapers on the host network, which read etcd's metrics on
+  `127.0.0.1:2381` and the node's own kube-apiserver's on `127.0.0.1:6443`
+  ([`scrape.sh`](../.github/load-test/scrape.sh)) at the start and end of every
+  scenario, through a ClusterRole for `/metrics`;
+- etcd's recommended `fio` run on each node, once, before the scenarios;
+- the scenario pods, added one file at a time and never removed, so each scenario
+  adds to the last. The pods are Alpine (pinned by digest) and install `stress-ng`,
+  `fio` or `curl` with `apk` when they start.
 
 | Scenario | Load |
 | --- | --- |
-| 0 | Nothing (15 minutes, the baseline) |
+| 0 | Nothing (half the length, the baseline) |
 | 1 | `stress-ng --cpu 1` on `nebus-2`, no requests or limits |
-| 2 | 1, plus disk writes on the same node (`fio` into an `emptyDir`, the same boot volume as etcd) |
+| 2 | 1, plus random 64 KiB direct writes on the same node (`fio` into an `emptyDir`, on EPHEMERAL on the same boot volume as etcd) |
 | 3 | 2 on `nebus-2` and `nebus-3` |
-| 4 | 3, plus 10 ConfigMaps created and deleted per second |
-| 5 | 4, while `nebus-1` reboots (`talosctl reboot`): the two 1-core nodes must elect a leader and carry on |
+| 4 | 3, plus 10 ConfigMaps created and deleted per second ([`churn.sh`](../.github/load-test/churn.sh) on `nebus-3`, with a Role for ConfigMaps in `load-test` only) |
+| 5 | 4, while `nebus-1` reboots (`talosctl reboot`, a sixth of the way in): the two 1-core nodes must elect a leader and carry on |
 
 It passes when:
 
-- `etcd_server_leader_changes_seen_total` does not grow in scenarios 1 to 4, and grows
-  at most once in 5 (once if `nebus-1` was the leader);
-- the p99 of `etcd_disk_wal_fsync_duration_seconds` stays under 10 ms
+- `etcd_server_leader_changes_seen_total` does not grow in scenarios 0 to 4, and grows
+  at most once in 5 (once if `nebus-1` was the leader), read on the members that did
+  not restart;
+- the p99 of `etcd_disk_wal_fsync_duration_seconds` stays under 10 ms on every node
   ([etcd FAQ](https://etcd.io/docs/v3.6/faq/),
   [metrics](https://etcd.io/docs/v3.6/metrics/));
-- the p99 of mutating `apiserver_request_duration_seconds` stays at or under 1 s (the
+- the p99 of mutating (`POST`, `PUT`, `PATCH`, `DELETE`, `APPLY`)
+  `apiserver_request_duration_seconds` over the three API servers stays at or under
+  1 s (the
   [Kubernetes API call latency SLO](https://github.com/kubernetes/community/blob/master/sig-scalability/slos/slos.md));
 - etcd logs no `slow fdatasync` or `took too long` warnings;
 - etcd's recommended `fio` run (`--rw=write --ioengine=sync --fdatasync=1 --size=22m
   --bs=2300`) on each node gives an fdatasync p99 under 10 ms.
+
+[`load-test-report.py`](../.github/scripts/load-test-report.py) computes the p99s from
+the change in each histogram between the two snapshots, as Prometheus's
+`histogram_quantile()` does, and treats a counter that went down as reset by a restart.
+etcd's log is saved after every scenario and before the reboot, because Talos keeps it
+in memory. The report goes to the run's summary, and the job fails when a criterion
+fails. Afterwards the job deletes the namespace and the ClusterRole and its binding
+(label `app.kubernetes.io/name=nebus-load-test`), also when the test failed.
 
 ## Verification
 

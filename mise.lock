@@ -177,6 +177,17 @@ checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569156"
 
+[[tools.talosctl]]
+version = "1.14.8"
+backend = "aqua:siderolabs/talos"
+specifiers = ["1.14.8"]
+
+[tools.talosctl."platforms.linux-x64"]
+checksum = "sha256:cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece"
+url = "https://github.com/siderolabs/talos/releases/download/v1.14.8/talosctl-linux-amd64"
+url_api = "https://api.github.com/repos/siderolabs/talos/releases/assets/855010468"
+provenance = "cosign"
+
 [[tools.tflint]]
 version = "0.66.0"
 backend = "aqua:terraform-linters/tflint"
