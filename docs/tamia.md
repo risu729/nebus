@@ -121,14 +121,16 @@ leave through WARP.
   `warp-svc` every 5 seconds through its socket (`/run/chrome-warp-svc`) and, on a
   change, writes the file through `podman exec chrome`, since Chrome sees a change only
   through inotify on its own `/etc`. A late first connection, a drop or
-  `chrome-warp on|off` reaches Chrome within 5 seconds; any state but `Connected`, a
-  brief reconnect included, sends Chrome's queries direct, outside Gateway's DNS
-  policies, until WARP is back. `warp-cli connect` alone proves nothing: it reports
-  success even without a registration. Two simpler setups failed on testing-tamia on
-  2026-12-12: sharing `warp`'s resolv.conf, which `warp-svc` rewrites (Chrome kept
-  asking Podman's upstreams, 8.8.8.8, at 02:45 UTC (11:45 JST)), and a fixed file
-  listing 1.1.1.1 after WARP's resolver (Chrome also sent queries to 1.1.1.1 while
-  connected, at 02:5x UTC (11:5x JST)); in both, Gateway's AdAway policy blocked
+  `chrome-warp on|off` reaches Chrome within 5 seconds, and is written 3 times, 5
+  seconds apart, for a Chrome that is still starting. Before enrollment, or when WARP
+  cannot connect, each start of `warp` holds Chrome back about 20 seconds. Any state but
+  `Connected`, a brief reconnect included, sends Chrome's queries direct, outside
+  Gateway's DNS policies, until WARP is back. `warp-cli connect` alone proves nothing:
+  it reports success even without a registration. Two simpler setups failed on
+  testing-tamia on 2026-12-12: sharing `warp`'s resolv.conf, which `warp-svc` rewrites
+  (Chrome kept asking Podman's upstreams, 8.8.8.8, at 02:45 UTC (11:45 JST)), and a
+  fixed file listing 1.1.1.1 after WARP's resolver (Chrome also sent queries to 1.1.1.1
+  while connected, at 02:5x UTC (11:5x JST)); in both, Gateway's AdAway policy blocked
   nothing. Rewriting the file from the host alone left Chrome on 127.0.2.2 after
   `chrome-warp off`, without DNS (03:05 UTC (12:05 JST)). The policy
   `DnsOverHttpsMode = "off"` keeps Chrome's own secure DNS off, even from its settings.

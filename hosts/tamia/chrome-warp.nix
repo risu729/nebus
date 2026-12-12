@@ -111,7 +111,8 @@ let
     for _ in {1..30}; do
       if warpCli status >/dev/null 2>&1; then
         warpCli connect || true
-        for _ in {1..20}; do
+        deadline=$((SECONDS + 20))
+        while [ "$SECONDS" -lt "$deadline" ]; do
           if warpCli status | ${lib.getExe pkgs.gnugrep} -q 'Status update: Connected'; then
             printf '%s' "${warpDns}" >${chromeResolvConf}
             exit 0
@@ -227,7 +228,7 @@ in
 
   # The only writer of Chrome's resolv.conf: follows warp-svc's state every 5 seconds,
   # including a late first connection and drops (captive portal, network loss), and
-  # writes only on a change.
+  # writes only after a change.
   systemd.services.chrome-dns-follow = {
     description = "Point Chrome's DNS at WARP's resolver while WARP is connected";
     bindsTo = [ "podman-warp.service" ];
