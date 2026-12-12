@@ -180,9 +180,11 @@ it.
 - a DaemonSet of scrapers on the host network, which read etcd's metrics on
   `127.0.0.1:2381` and the node's own kube-apiserver's on `127.0.0.1:6443`
   ([`scrape.sh`](../.github/load-test/scrape.sh)) at the start and end of every
-  scenario, through a ClusterRole for `/metrics`. `kubectl exec` runs it over SPDY
-  (`KUBECTL_REMOTE_COMMAND_WEBSOCKETS=false`) instead of WebSocket, which failed through
-  Omni's proxy, and tries each node three times;
+  scenario, through a ClusterRole for `/metrics`. It sums the mutating buckets in the
+  pod, so it prints a few dozen lines. `kubectl exec` runs it over SPDY
+  (`KUBECTL_REMOTE_COMMAND_WEBSOCKETS=false`) instead of WebSocket, and tries each node
+  three times. A wait for the scrapers retries errors for up to 15 minutes, and the run
+  fails if they are not ready at the start;
 - etcd's recommended `fio` run on each node, once, before the scenarios;
 - the scenario pods, added one file at a time and never removed, so each scenario
   adds to the last. The pods are Alpine (pinned by digest) and install `stress-ng`,
@@ -241,5 +243,8 @@ namespace and the ClusterRole and its binding (label
   about 100 seconds) all ran, but 28 of the 36 scrapes failed:
   `kubectl exec` over WebSocket through Omni's proxy ended with
   `websocket: close 1006 (abnormal closure)`. Right after the reboot the proxy also
-  answered `proxy error` once. The scrapes now use SPDY and retry, and readiness is
-  retried for 15 minutes.
+  answered `proxy error` once, which cost no data. The failures followed the node
+  (`nebus-3` 12 of 12, `nebus-1` all 11 before its reboot, `nebus-2` 5 of 12), each
+  about six seconds in, which points at the size of the apiserver histogram.
+  [PR 109](https://github.com/risu729/nebus/pull/109) answered with SPDY, retries and
+  a summed histogram; whether that is enough is for the next trial.

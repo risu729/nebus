@@ -16,7 +16,6 @@ from pathlib import Path
 
 FSYNC_LIMIT = 0.010  # seconds; etcd FAQ
 API_LIMIT = 1.0  # seconds; Kubernetes API call latency SLO
-MUTATING = {"POST", "PUT", "PATCH", "DELETE", "APPLY"}
 WARNINGS = ("slow fdatasync", "took too long")
 NODES = ("nebus-1", "nebus-2", "nebus-3")
 SCENARIOS = ("0", "1", "2", "3", "4", "5")
@@ -44,9 +43,8 @@ def parse(path):
             is_leader = value == 1
         elif name == "etcd_disk_wal_fsync_duration_seconds_bucket":
             fsync[float(labels["le"])] = value
-        elif name == "apiserver_request_duration_seconds_bucket" and labels.get("verb") in MUTATING:
-            le = float(labels["le"])
-            api[le] = api.get(le, 0) + value
+        elif name == "mutating_request_duration_seconds_bucket":  # summed by scrape.sh
+            api[float(labels["le"])] = value
     if leader is None or not fsync or not api:
         return None
     return leader, is_leader, fsync, api

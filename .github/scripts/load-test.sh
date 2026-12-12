@@ -21,31 +21,33 @@ log() {
   echo "$(date --utc +%H:%M:%S) $*" >&2
 }
 
-# Waits up to 15 minutes for every scraper. Right after a reboot, Omni's Kubernetes proxy
-# can answer "proxy error" for a while, so errors are retried rather than ending the wait.
+# Waits up to 15 minutes for every scraper, and fails after that. Omni's Kubernetes proxy
+# answered "proxy error" right after a reboot, so an error does not end the wait.
 scrapers_ready() {
-  local _
-  for _ in {1..90}; do
+  local deadline=$((SECONDS + 900))
+  while ((SECONDS < deadline)); do
     kubectl --namespace load-test rollout status daemonset/scraper --timeout 10s \
-      > /dev/null 2>&1 && return
+      > /dev/null && return
     sleep 10
   done
   log "Not every scraper is ready"
+  return 1
 }
 
 # Writes <name>-<node>.prom from every scraper that answers, trying each three times; the
 # report fails a scenario that misses a node.
 snapshot() {
-  local pod node _
-  scrapers_ready
+  local pod node try
+  scrapers_ready || true
   while read -r pod node; do
-    for _ in 1 2 3; do
+    for try in 1 2 3; do
       if kubectl --namespace load-test exec "${pod}" -- sh /scripts/scrape.sh \
         > "${out}/partial.prom"; then
         mv "${out}/partial.prom" "${out}/$1-${node}.prom"
         break
       fi
-      log "No metrics from ${node}"
+      log "Scrape ${try} of 3 failed on ${node}"
+      sleep 5
     done
   done < <(kubectl --namespace load-test get pods \
     --selector app.kubernetes.io/component=scraper \
