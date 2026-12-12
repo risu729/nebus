@@ -1,34 +1,29 @@
-# Three A1 nodes in ap-osaka-1's single availability domain. No fault domain is set, so
-# OCI places each where it has capacity (owner, 2026-12-11 00:01 UTC (09:01 JST)).
-# They start at 1 OCPU and 6 GB each, because ap-osaka-1 had no A1 host capacity for
-# 2/1/1 OCPU and 8 GB (owner, 2026-12-10 14:47 UTC (23:47 JST)). Once all three run, they are
-# resized in place to 2/1/1 OCPU and 8 GB (ADR 0001): a shape_config change reboots an
-# instance and does not replace it. Each boots Talos with the Omni join config as user
-# data and connects out to Omni; nothing listens on the internet.
+# Three A1 nodes in ap-osaka-1's single availability domain, at 2/1/1 OCPU and 8 GB each
+# (ADR 0001). No fault domain is set, so OCI places each where it has capacity (owner,
+# 2026-12-11 00:01 UTC (09:01 JST)). Each boots Talos from the UEFI_64 image
+# (images.tf) with the Omni join config as user data and connects out to Omni; nothing
+# listens on the internet.
 #
-# The first three, launched with the image's BIOS firmware on 2026-12-11, never booted:
-# their serial console history was empty and they sent no traffic. nebus-3 is relaunched
-# with UEFI_64 and 2 OCPU to test the fix (owner, 2026-12-11 16:30 UTC (01:30 JST on
-# 12-12)). OCI rejects a firmware override at launch, so nebus-3 boots from a second
-# image whose firmware is UEFI_64 (images.tf).
+# A running node is not changed in place: new nodes are launched first and the old ones
+# are terminated only after the new ones run (owner, 2026-12-12 01:33 UTC (10:33 JST)).
+# legacy-nodes.tf holds the previous nodes (oci_core_instance.nodes) for that overlap;
+# the next change removes it. The overlap needs quota for both sets, so the compartment's A1 quota is raised for
+# it and lowered to 4 OCPU and 24 GB afterwards (docs/infrastructure.md). Changing
+# source_id alone would not relaunch a node: the provider replaces the boot volume in
+# place, and the instance keeps its firmware.
 data "oci_identity_availability_domains" "this" {
   compartment_id = var.tenancy_ocid
 }
 
 locals {
   nodes = {
-    nebus-1 = { ocpus = 1, image = "bios" }
-    nebus-2 = { ocpus = 1, image = "bios" }
-    nebus-3 = { ocpus = 2, image = "uefi" }
-  }
-
-  images = {
-    bios = oci_core_image.talos.id
-    uefi = oci_core_image.talos_uefi.id
+    nebus-1 = { ocpus = 2 }
+    nebus-2 = { ocpus = 1 }
+    nebus-3 = { ocpus = 1 }
   }
 }
 
-resource "oci_core_instance" "nodes" {
+resource "oci_core_instance" "talos" {
   for_each = local.nodes
 
   compartment_id      = var.compartment_ocid
@@ -38,14 +33,14 @@ resource "oci_core_instance" "nodes" {
 
   shape_config {
     ocpus         = each.value.ocpus
-    memory_in_gbs = 6
+    memory_in_gbs = 8
   }
 
   # 50 GB, the smallest boot volume OCI allows (issue 11). OCI's API reference does not
   # say what size an image of about 100 MB gets when none is given.
   source_details {
     source_type             = "image"
-    source_id               = local.images[each.value.image]
+    source_id               = oci_core_image.talos_uefi.id
     boot_volume_size_in_gbs = 50
   }
 
