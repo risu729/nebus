@@ -5,6 +5,14 @@ resource "oci_core_vcn" "nebus" {
   compartment_id = var.compartment_ocid
   cidr_blocks    = ["10.0.0.0/16"]
   display_name   = "nebus"
+
+  # An Oracle-allocated /56 of global unicast addresses (owner, 2026-12-12 02:17 UTC
+  # (11:17 JST): IPv6 for the cluster, independent of the exit). Added to the running
+  # VCN in place (AddIpv6VcnCidr); OCI cannot remove IPv6 from a VCN again. The plan
+  # cannot know the prefix before this applies, so the subnet, routes, rules and node
+  # addresses that use it follow in a second change (docs/infrastructure.md).
+  is_ipv6enabled                   = true
+  is_oracle_gua_allocation_enabled = true
 }
 
 resource "oci_core_internet_gateway" "nebus" {

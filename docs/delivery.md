@@ -72,7 +72,10 @@ to the owner blocks the merge. Never change the ruleset to get a merge through, 
 not use the administrator bypass.
 
 Renovate PRs merge through the shared preset's automerge, except under `oci/` and
-`hosts/`. An agent reviews Renovate's `hosts/` PRs and merges them, and may push the
+`hosts/`. An agent reviews Renovate's `oci/` PRs and merges them when they are sound
+and the plan shows only the update
+([development](development.md#updating-dependencies); owner, 2026-12-12 02:00 UTC
+(11:00 JST)). An agent reviews Renovate's `hosts/` PRs and merges them, and may push the
 relocked `flake.lock` to such a PR's branch ([tamia](tamia.md#dependency-updates);
 owner, 2026-12-11 03:47 UTC (12:47 JST)). Otherwise an agent merges another bot's PR
 only when the owner asks, and never pushes to, closes or reopens a PR it did not
