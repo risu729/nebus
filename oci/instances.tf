@@ -68,6 +68,26 @@ resource "oci_core_instance" "talos" {
   depends_on = [oci_core_shape_management.talos_uefi_a1]
 }
 
+# One IPv6 address from subnet nodes on each node's primary VNIC. A separate resource,
+# because create_vnic_details.assign_ipv6ip forces a new instance. Talos's Oracle
+# platform reads the VNIC's IPv6 subnet from the instance metadata at boot and then
+# runs DHCPv6 on it, so a running node picks the address up at its next reboot.
+data "oci_core_vnic_attachments" "talos" {
+  for_each = oci_core_instance.talos
+
+  compartment_id = var.compartment_ocid
+  instance_id    = each.value.id
+}
+
+resource "oci_core_ipv6" "talos" {
+  for_each = oci_core_instance.talos
+
+  vnic_id      = data.oci_core_vnic_attachments.talos[each.key].vnic_attachments[0].vnic_id
+  display_name = each.key
+
+  depends_on = [oci_core_subnet.nodes]
+}
+
 # Only the apply job on main has the real value (environment oci-apply). PR plans pass
 # a placeholder: the instances ignore metadata changes, so the plan's actions are the
 # same.

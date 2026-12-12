@@ -84,14 +84,17 @@ Phase 2 takes two merges, because the workflow does not convert images:
 
 | Resource | What it is |
 | --- | --- |
-| `oci_core_vcn.nebus` | VCN `nebus`, `10.0.0.0/16`, IPv4 only |
+| `oci_core_vcn.nebus` | VCN `nebus`, `10.0.0.0/16` and an Oracle-allocated IPv6 `/56` |
 | `oci_core_internet_gateway.nebus` | Internet gateway for outbound traffic |
-| `oci_core_default_route_table.nebus` | The VCN's default route table: `0.0.0.0/0` to the internet gateway |
+| `oci_core_default_route_table.nebus` | The VCN's default route table: `0.0.0.0/0` and `::/0` to the internet gateway |
 | `oci_core_default_security_list.nebus` | The VCN's default security list, emptied |
-| `oci_core_subnet.nodes` | Regional public subnet `nodes`, `10.0.0.0/24`, with the default route table and security list |
+| `oci_core_subnet.nodes` | Regional public subnet `nodes`, `10.0.0.0/24` and the first IPv6 `/64` of the VCN's `/56`, with the default route table and security list |
 | `oci_core_network_security_group.nodes` | NSG `nodes` for the instances |
 | `oci_core_network_security_group_security_rule.nodes_ingress_vcn` | Ingress: all protocols from `10.0.0.0/16` |
+| `oci_core_network_security_group_security_rule.nodes_ingress_vcn_ipv6` | Ingress: all protocols from the VCN's IPv6 `/56` |
+| `oci_core_network_security_group_security_rule.nodes_ingress_icmpv6_too_big` | Ingress: ICMPv6 type 2 code 0 (Packet Too Big) from `::/0` |
 | `oci_core_network_security_group_security_rule.nodes_egress_all` | Egress: all protocols to `0.0.0.0/0` |
+| `oci_core_network_security_group_security_rule.nodes_egress_all_ipv6` | Egress: all protocols to `::/0` |
 
 Nothing accepts connections from the internet. Nodes reach Omni over TCP 443 and UDP
 51820, and `cloudflared` reaches Cloudflare, all outbound. The NSG's rules are
@@ -100,9 +103,16 @@ anywhere and some ICMP; the empty `oci_core_default_security_list` removes those
 rules, and the NSG holds the rules that remain. There is no NAT gateway: each node's
 ephemeral public IPv4 address is used for its outbound traffic only.
 
-IPv6 and DNS labels are left out. IPv6 is decided with the later exit VM (section 8 of
-[issue 11](https://github.com/risu729/nebus/issues/11)); a VCN can get it without being
-recreated. A DNS label can be set only when a VCN or subnet is created, and nothing in
+The VCN is dual-stack (owner, 2026-12-12 02:17 UTC (11:17 JST): IPv6 regardless of the
+exit). Each node has one global IPv6 address from subnet `nodes`
+(`oci_core_ipv6.talos`, see [Nodes](#nodes)); OCI routes it directly, without NAT, and
+the NSG lets nothing in from outside the VCN except ICMPv6 Packet Too Big. Routers on
+the path send that message for path MTU discovery, so it is not a reply that the
+stateful rules let in; OCI's default security list for an IPv6 VCN has the same rule
+([OCI IPv6 docs](https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/ipv6.htm)).
+IPv6 was added to the running VCN and subnet in place, and OCI cannot remove it again.
+
+A DNS label can be set only when a VCN or subnet is created, and nothing in
 the design resolves nodes by VCN hostname: Talos uses OCI's resolver at
 `169.254.169.254` for outside names.
 
@@ -184,6 +194,13 @@ boot volume (the OCI minimum), a VNIC in subnet `nodes` with NSG `nodes` and an
 ephemeral public IPv4, and the legacy metadata endpoints off. At the target that is 4
 OCPU, 24 GB and 150 GB of block storage, inside the free allowance and the compartment
 quota.
+
+Each node's primary VNIC gets one IPv6 address through `oci_core_ipv6.talos`, a
+resource of its own because `create_vnic_details.assign_ipv6ip` forces a new instance
+(oracle/oci v9.16.0, `core_instance_resource.go`). Talos's Oracle platform reads the
+VNIC's IPv6 subnet and router from the instance metadata at boot and runs DHCPv6 on the
+interface (`platform/oracle/oracle.go` in Talos v1.14.8), so a node that was running
+when its address was assigned uses it only after a reboot.
 
 `metadata.user_data` is the base64 of the Omni join config. OCI cannot change user
 data after launch, and a new image would replace the boot volume, so the instances
