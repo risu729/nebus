@@ -60,10 +60,16 @@ jobs:
         env:
           MINUTES: ${{ inputs.minutes }}
           OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
-        run: .github/scripts/load-test.sh >> "${GITHUB_STEP_SUMMARY}"
+        run: .github/scripts/load-test.sh
+      # Also after a failed run, to show the scenarios that finished.
+      - name: Report
+        if: ${{ always() && steps.configs.outcome == 'success' }}
+        run: >-
+          python3 .github/scripts/load-test-report.py "${RUNNER_TEMP}/load-test"
+          >> "${GITHUB_STEP_SUMMARY}"
       - name: Delete the load test's objects
         if: ${{ always() && steps.configs.outcome == 'success' }}
         run: |-
-          kubectl delete namespace load-test --ignore-not-found --wait=false
+          kubectl delete namespace load-test --ignore-not-found
           kubectl delete clusterrole,clusterrolebinding \
             --selector app.kubernetes.io/name=nebus-load-test --ignore-not-found

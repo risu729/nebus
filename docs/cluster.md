@@ -168,8 +168,10 @@ it on manual dispatch from `main`, in environment `omni`, like the
 [cluster check](#cluster-check): a kubeconfig for user `load-test` whose token lasts
 four hours (the job's limit), and a talosconfig from `omnictl talosconfig`, which names
 only Omni's endpoint; `talosctl` signs in with the same service account key. Input
-`minutes` sets the length of scenarios 1 to 5 (default 30, the baseline half of it), so
-a short run can try the job first.
+`minutes` sets the length of scenarios 1 to 5 (default 30, the baseline half of it, at
+most 38 so that the run fits the job's limit), so a short run can try the job first. Do
+not run the cluster check or merge `omni/` changes during a run; either would distort
+it.
 
 [`load-test.sh`](../.github/scripts/load-test.sh) applies
 [`.github/load-test/`](../.github/load-test) in namespace `load-test`
@@ -190,14 +192,16 @@ a short run can try the job first.
 | 1 | `stress-ng --cpu 1` on `nebus-2`, no requests or limits |
 | 2 | 1, plus random 64 KiB direct writes on the same node (`fio` into an `emptyDir`, on EPHEMERAL on the same boot volume as etcd) |
 | 3 | 2 on `nebus-2` and `nebus-3` |
-| 4 | 3, plus 10 ConfigMaps created and deleted per second ([`churn.sh`](../.github/load-test/churn.sh) on `nebus-3`, with a Role for ConfigMaps in `load-test` only) |
+| 4 | 3, plus 10 ConfigMaps created and deleted per second ([`churn.sh`](../.github/load-test/churn.sh) on `nebus-3`, one curl connection per second, with a Role for ConfigMaps in `load-test` only; a slow second delays the next, so the report shows the rate reached) |
 | 5 | 4, while `nebus-1` reboots (`talosctl reboot`, a sixth of the way in): the two 1-core nodes must elect a leader and carry on |
 
 It passes when:
 
-- `etcd_server_leader_changes_seen_total` does not grow in scenarios 0 to 4, and grows
-  at most once in 5 (once if `nebus-1` was the leader), read on the members that did
-  not restart;
+- every node answers both snapshots of every scenario, except `nebus-1` at the end of
+  scenario 5;
+- `etcd_server_leader_changes_seen_total` does not grow in scenarios 0 to 4, and in 5
+  grows once only if `nebus-1` led at its start (`etcd_server_is_leader`), read on
+  `nebus-2` and `nebus-3`;
 - the p99 of `etcd_disk_wal_fsync_duration_seconds` stays under 10 ms on every node
   ([etcd FAQ](https://etcd.io/docs/v3.6/faq/),
   [metrics](https://etcd.io/docs/v3.6/metrics/));
@@ -211,11 +215,13 @@ It passes when:
 
 [`load-test-report.py`](../.github/scripts/load-test-report.py) computes the p99s from
 the change in each histogram between the two snapshots, as Prometheus's
-`histogram_quantile()` does, and treats a counter that went down as reset by a restart.
-etcd's log is saved after every scenario and before the reboot, because Talos keeps it
-in memory. The report goes to the run's summary, and the job fails when a criterion
-fails. Afterwards the job deletes the namespace and the ClusterRole and its binding
-(label `app.kubernetes.io/name=nebus-load-test`), also when the test failed.
+`histogram_quantile()` does, counting `nebus-1`'s from zero after its reboot; a counter
+that goes down anywhere else is an unplanned restart and fails the scenario. etcd's log
+is saved after every scenario and before the reboot, because Talos keeps it in memory.
+The report goes to the run's summary, also after a failed run (with the scenarios that
+finished), and the job fails when a criterion fails. Afterwards the job deletes the
+namespace and the ClusterRole and its binding (label
+`app.kubernetes.io/name=nebus-load-test`), also when the test failed.
 
 ## Verification
 

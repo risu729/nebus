@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Runs the load test of docs/cluster.md#load-test on the cluster in $KUBECONFIG, through
-# Omni's Talos API for $TALOSCONFIG, and prints its report in Markdown. MINUTES is the
-# length of scenarios 1 to 5; the baseline, scenario 0, runs half of it. Fails when a pass
-# criterion fails.
+# Omni's Talos API for $TALOSCONFIG, writing what it measures into $RUNNER_TEMP/load-test
+# for load-test-report.py. MINUTES is the length of scenarios 1 to 5; the baseline,
+# scenario 0, runs half of it.
 set -euo pipefail
 
 minutes=${MINUTES:?}
-if [[ ! ${minutes} =~ ^[1-9][0-9]*$ ]]; then
-  echo "MINUTES must be a positive whole number, not ${minutes}." >&2
+# 5.5 times MINUTES plus about 20 minutes of setup and reboot must fit the job's 240
+# minutes and the kubeconfig's four hours.
+if [[ ! ${minutes} =~ ^[1-9][0-9]*$ ]] || ((minutes > 38)); then
+  echo "MINUTES must be a whole number from 1 to 38, not ${minutes}." >&2
   exit 1
 fi
 manifests=.github/load-test
@@ -19,13 +21,19 @@ log() {
   echo "$(date --utc +%H:%M:%S) $*" >&2
 }
 
-# Writes <name>-<node>.prom from every scraper. A missing node is left out of the report.
+# Writes <name>-<node>.prom from every scraper that answers; the report fails a scenario
+# that misses a node.
 snapshot() {
   local pod node
-  kubectl --namespace load-test rollout status daemonset/scraper --timeout 15m >&2
+  kubectl --namespace load-test rollout status daemonset/scraper --timeout 15m >&2 ||
+    log "Not every scraper is ready"
   while read -r pod node; do
-    kubectl --namespace load-test exec "${pod}" -- sh /scripts/scrape.sh \
-      > "${out}/$1-${node}.prom" || log "No metrics from ${node}"
+    if kubectl --namespace load-test exec "${pod}" -- sh /scripts/scrape.sh \
+      > "${out}/partial.prom"; then
+      mv "${out}/partial.prom" "${out}/$1-${node}.prom"
+    else
+      log "No metrics from ${node}"
+    fi
   done < <(kubectl --namespace load-test get pods \
     --selector app.kubernetes.io/component=scraper \
     --output jsonpath='{range .items[*]}{.metadata.name} {.spec.nodeName}{"\n"}{end}')
@@ -65,9 +73,15 @@ kubectl --namespace load-test rollout status daemonset/scraper --timeout 10m >&2
 log "etcd's fio run"
 kubectl apply --filename "${manifests}/etcd-fio.yaml" >&2
 for node in "${nodes[@]}"; do
-  kubectl --namespace load-test wait "pod/etcd-fio-${node}" \
-    --for jsonpath='{.status.phase}'=Succeeded --timeout 15m >&2
-  kubectl --namespace load-test logs "pod/etcd-fio-${node}" > "${out}/fio-${node}.json"
+  # Up to 15 minutes; a failed run leaves no JSON, and the report fails it.
+  for _ in {1..180}; do
+    phase=$(kubectl --namespace load-test get "pod/etcd-fio-${node}" \
+      --output jsonpath='{.status.phase}')
+    [[ ${phase} == Succeeded || ${phase} == Failed ]] && break
+    sleep 5
+  done
+  kubectl --namespace load-test logs "pod/etcd-fio-${node}" > "${out}/fio-${node}.json" ||
+    log "No fio report from ${node}"
 done
 
 begin 0
@@ -95,5 +109,3 @@ fi
 end 5
 
 kubectl --namespace load-test logs pod/churn --timestamps > "${out}/churn.log"
-
-python3 .github/scripts/load-test-report.py "${out}"

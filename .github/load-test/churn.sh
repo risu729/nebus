@@ -1,38 +1,41 @@
 #!/bin/sh
-# Scenario 4 of the load test (docs/cluster.md#load-test): every second, creates and
-# deletes 10 ConfigMaps in namespace load-test through the API, and prints one line
-# "<created> <deleted>" with how many of each succeeded.
+# Scenario 4 of the load test (docs/cluster.md#load-test): once a second, creates and
+# deletes 10 ConfigMaps in namespace load-test through the API in one curl connection,
+# and prints one line "<created> <deleted>" with how many of each succeeded. A batch that
+# takes longer than a second delays the next, so the rate drops instead of piling up.
 set -eu
 
 sa=/var/run/secrets/kubernetes.io/serviceaccount
 api=https://kubernetes.default.svc/api/v1/namespaces/load-test/configmaps
 
-request() {
-  curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 \
-    --cacert "${sa}/ca.crt" --header "Authorization: Bearer $(cat "${sa}/token")" "$@" ||
-    true
-}
-
 batch() {
-  created=0
-  deleted=0
+  id=$1
+  token=$(cat "${sa}/token")
+  set --
   for i in 0 1 2 3 4 5 6 7 8 9; do
-    name="churn-$1-${i}"
-    if [ "$(request --request POST --header 'Content-Type: application/json' \
-      --data "{\"metadata\":{\"name\":\"${name}\"}}" "${api}")" = 201 ]; then
-      created=$((created + 1))
-    fi
-    if [ "$(request --request DELETE "${api}/${name}")" = 200 ]; then
-      deleted=$((deleted + 1))
-    fi
+    name="churn-${id}-${i}"
+    [ "$#" -gt 0 ] && set -- "$@" --next
+    # Options apply to one transfer each, so they repeat after every --next.
+    set -- "$@" --max-time 5 --cacert "${sa}/ca.crt" \
+      --header "Authorization: Bearer ${token}" --output /dev/null \
+      --write-out '%{http_code}\n' --header 'Content-Type: application/json' \
+      --data "{\"metadata\":{\"name\":\"${name}\"}}" "${api}" \
+      --next --max-time 5 --cacert "${sa}/ca.crt" \
+      --header "Authorization: Bearer ${token}" --output /dev/null \
+      --write-out '%{http_code}\n' --request DELETE "${api}/${name}"
   done
-  echo "${created} ${deleted}"
+  # Odd lines answer the creations (201), even lines the deletions (200).
+  curl --silent "$@" |
+    awk 'NR % 2 == 1 && $1 == 201 { c++ } NR % 2 == 0 && $1 == 200 { d++ }
+      END { print c + 0, d + 0 }'
 }
 
 second=0
 while true; do
-  # A slow batch overlaps the next one rather than lowering the rate.
-  batch "${second}" &
+  now=$(date +%s)
+  batch "${second}"
   second=$((second + 1))
-  sleep 1
+  while [ "$(date +%s)" = "${now}" ]; do
+    sleep 0.1
+  done
 done
