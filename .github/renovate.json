@@ -19,14 +19,14 @@
       "automerge": false
     },
     {
-      "description": "Talos and Kubernetes move between minor versions only as a planned upgrade, checked against Talos's supported Kubernetes range (docs/cluster.md#updates). Patch updates get their own PRs, since Renovate otherwise offers only the newest minor.",
-      "matchFileNames": ["omni/cluster-template.yaml"],
+      "description": "Talos and Kubernetes move between minor versions only as a planned upgrade, checked against Talos's supported Kubernetes range (docs/cluster.md#updates); talosctl and kubectl in mise.toml (packages siderolabs/talos and kubernetes/kubernetes) follow the nodes' versions. Patch updates get their own PRs, since Renovate otherwise offers only the newest minor.",
+      "matchFileNames": ["omni/cluster-template.yaml", "mise.toml"],
       "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
       "separateMinorPatch": true
     },
     {
       "description": "The minor and major updates split off by the rule above stay off.",
-      "matchFileNames": ["omni/cluster-template.yaml"],
+      "matchFileNames": ["omni/cluster-template.yaml", "mise.toml"],
       "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
       "matchUpdateTypes": ["major", "minor"],
       "enabled": false
@@ -49,6 +49,10 @@
   },
   "nix": {
     "enabled": true
+  },
+  "kubernetes": {
+    "description": "The load test's pod manifests (docs/cluster.md#load-test); the manager reads no file by default.",
+    "managerFilePatterns": ["/^\\.github/load-test/.+\\.yaml$/"]
   },
   "customManagers": [
     {

@@ -1,0 +1,60 @@
+# Scenario 3 (docs/cluster.md#load-test): scenario 2's load on nebus-3 too.
+# stress-ng on one CPU, with no requests or limits.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: stress-nebus-3
+  namespace: load-test
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+    app.kubernetes.io/component: load
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: nebus-3
+  containers:
+    - name: stress
+      image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+      command:
+        - sh
+        - -c
+        - apk add --no-cache stress-ng && exec stress-ng --cpu 1
+      readinessProbe:
+        exec:
+          command:
+            - pgrep
+            - stress-ng
+--- # ryl disable-line rule:document-start
+# Random 64 KiB direct writes into an emptyDir, which lies on EPHEMERAL on the boot
+# volume, the same volume as etcd's data.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fio-nebus-3
+  namespace: load-test
+  labels:
+    app.kubernetes.io/name: nebus-load-test
+    app.kubernetes.io/component: load
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: nebus-3
+  containers:
+    - name: fio
+      image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+      command:
+        - sh
+        - -c
+        - >-
+            apk add --no-cache fio && exec fio --name=load --directory=/data --rw=randwrite
+            --bs=64k --size=2g --ioengine=libaio --direct=1 --iodepth=4 --time_based
+            --runtime=24h
+      readinessProbe:
+        exec:
+          command:
+            - pgrep
+            - fio
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      emptyDir: {}

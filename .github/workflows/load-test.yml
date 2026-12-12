@@ -1,0 +1,75 @@
+name: Load test
+
+# Runs the load test of cluster nebus on demand (docs/cluster.md#load-test): six scenarios
+# of growing load, one of them rebooting nebus-1, then a pass or fail report in the run's
+# summary. It reaches Kubernetes and Talos through Omni with service account nebus-ci
+# from environment omni, and deletes everything it created afterwards.
+
+"on":
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Length of scenarios 1 to 5 in minutes; the baseline runs half of it
+        type: number
+        required: true
+        default: 30
+
+concurrency:
+  group: load-test
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  load-test:
+    name: Load test
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    # 30-minute scenarios take 2 hours 45 minutes, plus setup and the reboot.
+    timeout-minutes: 240
+    environment: omni
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked tools
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+      # The kubeconfig holds a token valid as long as the job may run; the talosconfig
+      # names only Omni's endpoint, and talosctl signs in with the service account key.
+      # Both stay in the runner's temporary directory and are never printed.
+      - name: Get a kubeconfig and a talosconfig
+        id: configs
+        env:
+          OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+        run: |-
+          echo "KUBECONFIG=${RUNNER_TEMP}/kubeconfig" >> "${GITHUB_ENV}"
+          echo "TALOSCONFIG=${RUNNER_TEMP}/talosconfig" >> "${GITHUB_ENV}"
+          omnictl kubeconfig "${RUNNER_TEMP}/kubeconfig" --cluster nebus --service-account \
+            --user load-test --ttl 4h > /dev/null
+          omnictl talosconfig "${RUNNER_TEMP}/talosconfig" --cluster nebus > /dev/null
+      - name: Run the load test
+        env:
+          MINUTES: ${{ inputs.minutes }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+        run: .github/scripts/load-test.sh
+      # Also after a failed run, to show the scenarios that finished.
+      - name: Report
+        if: ${{ always() && steps.configs.outcome == 'success' }}
+        run: >-
+          python3 .github/scripts/load-test-report.py "${RUNNER_TEMP}/load-test"
+          >> "${GITHUB_STEP_SUMMARY}"
+      - name: Delete the load test's objects
+        if: ${{ always() && steps.configs.outcome == 'success' }}
+        run: |-
+          kubectl delete namespace load-test --ignore-not-found
+          kubectl delete clusterrole,clusterrolebinding \
+            --selector app.kubernetes.io/name=nebus-load-test --ignore-not-found
