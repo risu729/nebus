@@ -28,16 +28,6 @@ let
       };
     }
   );
-
-  # WARP's resolver first, so Gateway's DNS policies apply. warp-svc listens there only
-  # while connected; while `chrome-warp off`, Chrome falls through to 1.1.1.1. warp-svc
-  # rewrites warp's own resolv.conf, but Chrome kept asking Podman's upstreams (8.8.8.8)
-  # in the test of 2026-12-12 02:45 UTC (11:45 JST), so Gateway blocked nothing.
-  resolvConf = pkgs.writeText "chrome-resolv.conf" ''
-    nameserver 127.0.2.2
-    nameserver 127.0.2.3
-    nameserver 1.1.1.1
-  '';
 in
 {
   virtualisation.oci-containers.containers.chrome = {
@@ -51,7 +41,6 @@ in
       # chrome://extensions; read-only inside the container (docs/tamia.md).
       "/var/lib/chrome-extensions:/extensions:ro"
       "${chromePolicy}:/etc/opt/chrome/policies/managed/nebus.json:ro"
-      "${resolvConf}:/etc/resolv.conf:ro"
     ];
     environment = {
       TZ = "Asia/Tokyo";

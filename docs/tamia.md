@@ -109,13 +109,16 @@ leave through WARP.
   again when it is back (`Upholds=`), so a new WARP version or a crash of `warp-svc`
   cuts the stream once.
 
-- Chrome's DNS: Chrome gets its own `/etc/resolv.conf` with WARP's resolver (127.0.2.2,
-  127.0.2.3) first and 1.1.1.1 last. `warp-svc` listens on 127.0.2.2 only while
-  connected, so Chrome falls through to 1.1.1.1 only while WARP is off. Sharing `warp`'s
-  resolv.conf, which `warp-svc` rewrites, did not work: in the test on 2026-12-12 02:45
-  UTC (11:45 JST) Chrome kept asking Podman's upstreams (8.8.8.8) and Gateway's AdAway
-  policy blocked nothing. The policy `DnsOverHttpsMode = "off"` keeps Chrome's own
-  secure DNS off, even from its settings, since it would skip WARP's hostname routes.
+- Chrome's DNS: Chrome reads `/run/chrome-dns/resolv.conf` (read-only
+  `/etc/resolv.conf`), which follows WARP: WARP's resolver (127.0.2.2, 127.0.2.3) while
+  connected, 1.1.1.1 and 1.0.0.1 while off. `warp`'s start (after connecting) and
+  `chrome-warp on|off` rewrite it in place. Two simpler setups failed on
+  testing-tamia on 2026-12-12: sharing `warp`'s resolv.conf, which `warp-svc` rewrites
+  (Chrome kept asking Podman's upstreams, 8.8.8.8, at 02:45 UTC (11:45 JST)), and a
+  fixed file listing 1.1.1.1 after WARP's resolver (Chrome also sent queries to 1.1.1.1
+  while connected, at 02:5x UTC (11:5x JST)); in both, Gateway's AdAway policy blocked
+  nothing. The policy `DnsOverHttpsMode = "off"` keeps Chrome's own secure DNS off, even
+  from its settings, since it would skip WARP's hostname routes.
 
 - Selkies stays reachable because the Default device profile excludes `10.64.0.0/10`
   (with 10.88.0.0/16, Podman's bridge) from the tunnel: the publish reaches the
@@ -139,7 +142,7 @@ leave through WARP.
   ```sh
   sudo chrome-warp off     # Chrome leaves from home directly
   sudo chrome-warp on
-  sudo chrome-warp status  # warp-cli's status and cdn-cgi/trace from the namespace
+  sudo chrome-warp status  # warp-cli, Chrome's DNS, cdn-cgi/trace, an AdAway probe
   ```
 
   These three need no password (`security.sudo.extraRules`); `chrome-warp cli` does.

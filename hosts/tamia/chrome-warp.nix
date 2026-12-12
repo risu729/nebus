@@ -85,12 +85,28 @@ let
 
   podman = lib.getExe config.virtualisation.podman.package;
 
+  # Chrome's resolv.conf, written in place (the bind mount keeps the inode) to match
+  # WARP: its resolver only while connected, else 1.1.1.1 directly. Chrome watches the
+  # file. A fallback server in the same file does not work: on testing-tamia on
+  # 2026-12-12 02:5x UTC (11:5x JST) Chrome also sent queries to 1.1.1.1 while WARP was
+  # on, and Gateway's AdAway policy did not apply. warp-svc's rewrite of warp's own
+  # resolv.conf did not reach Chrome either (02:45 UTC (11:45 JST)).
+  chromeResolvConf = "/run/chrome-dns/resolv.conf";
+  setChromeDns = pkgs.writeShellScript "set-chrome-dns" ''
+    case "$1" in
+      warp) printf 'nameserver 127.0.2.2\nnameserver 127.0.2.3\n' >${chromeResolvConf} ;;
+      direct) printf 'nameserver 1.1.1.1\nnameserver 1.0.0.1\n' >${chromeResolvConf} ;;
+    esac
+  '';
+
   # warp-svc needs a few seconds before warp-cli can reach it. Before enrollment,
   # connect fails at once.
   connectOnStart = pkgs.writeShellScript "warp-connect-on-start" ''
+    ${setChromeDns} direct
     for _ in {1..30}; do
       if ${podman} exec warp warp-cli --accept-tos status >/dev/null 2>&1; then
-        exec ${podman} exec warp warp-cli --accept-tos connect
+        ${podman} exec warp warp-cli --accept-tos connect
+        exec ${setChromeDns} warp
       fi
       sleep 2
     done
@@ -101,22 +117,36 @@ let
     name = "chrome-warp";
     runtimeInputs = [
       config.virtualisation.podman.package
+      pkgs.coreutils
       pkgs.curl
+      pkgs.dig
       pkgs.gnugrep
       pkgs.util-linux
     ];
     text = ''
       cli() { podman exec warp warp-cli --accept-tos "$@"; }
       case "''${1:-}" in
-        on) cli connect ;;
-        off) cli disconnect ;;
+        on)
+          cli connect
+          ${setChromeDns} warp
+          ;;
+        off)
+          cli disconnect
+          ${setChromeDns} direct
+          ;;
         status)
           cli status
+          echo "Chrome's DNS: $(grep -o '[0-9.]*$' ${chromeResolvConf} | tr '\n' ' ')"
           # What Chrome's traffic does now, whatever warp-svc reports. The name is resolved
           # by the host; the connection leaves from warp's namespace.
           pid=$(podman inspect --format '{{.State.Pid}}' warp)
           nsenter --target "$pid" --net curl --silent --max-time 10 \
-            https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|colo|warp|gateway)='
+            https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|colo|warp|gateway)=' || true
+          # Gateway's AdAway policy blocks this name (0.0.0.0 or its block page's address).
+          nameserver=$(grep -o '[0-9.]*$' ${chromeResolvConf} | head -n 1)
+          echo "googleads.g.doubleclick.net via $nameserver:" \
+            "$(nsenter --target "$pid" --net dig +short +time=3 +tries=1 \
+              @"$nameserver" googleads.g.doubleclick.net A | tr '\n' ' ')"
           ;;
         cli)
           shift
@@ -170,7 +200,14 @@ in
     extraOptions = [ "--sysctl=net.ipv4.conf.all.src_valid_mark=1" ];
   };
 
-  systemd.tmpfiles.settings."10-chrome-warp"."/var/lib/chrome-warp".d.mode = "0700";
+  systemd.tmpfiles.settings."10-chrome-warp" = {
+    "/var/lib/chrome-warp".d.mode = "0700";
+    "/run/chrome-dns".d.mode = "0755";
+  };
+
+  virtualisation.oci-containers.containers.chrome.volumes = [
+    "${chromeResolvConf}:/etc/resolv.conf:ro"
+  ];
 
   systemd.services.podman-warp = {
     # Chrome stops with warp (BindsTo= in chrome.nix), and a stop that systemd queues
