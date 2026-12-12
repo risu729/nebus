@@ -13,8 +13,8 @@ let
       PasswordManagerEnabled = false;
       AutofillAddressEnabled = false;
       AutofillCreditCardEnabled = false;
-      # Chrome asks WARP's resolver (127.0.2.2) and its own secure DNS cannot be turned
-      # on in its settings: it would skip WARP's hostname routes and domain excludes
+      # Chrome's own secure DNS cannot be turned on in its settings: it would skip WARP's
+      # resolver, so Gateway's DNS policies, hostname routes and domain excludes
       # (Cloudflare's Split Tunnels docs).
       DnsOverHttpsMode = "off";
       ExtensionSettings = {

@@ -84,42 +84,26 @@ let
   };
 
   podman = lib.getExe config.virtualisation.podman.package;
+  # A stuck warp-svc must not hold podman-warp in "activating" (TimeoutStartSec=0).
+  timeout = "${pkgs.coreutils}/bin/timeout 10";
 
-  # Chrome's resolv.conf, written in place (the bind mount keeps the inode) to match
-  # WARP: its resolver only while connected, else 1.1.1.1 directly. Chrome watches the
-  # file. A fallback server in the same file does not work: on testing-tamia on
-  # 2026-12-12 02:5x UTC (11:5x JST) Chrome also sent queries to 1.1.1.1 while WARP was
-  # on, and Gateway's AdAway policy did not apply. warp-svc's rewrite of warp's own
-  # resolv.conf did not reach Chrome either (02:45 UTC (11:45 JST)).
+  # Chrome's resolv.conf, rewritten in place (the bind mount keeps the inode) by
+  # chrome-dns-follow to match WARP: its resolver only while warp-svc reports Connected,
+  # else 1.1.1.1 directly. A fallback server in one fixed file does not work: on
+  # testing-tamia on 2026-12-12 02:5x UTC (11:5x JST) Chrome also sent queries to
+  # 1.1.1.1 while WARP was on, and Gateway's AdAway policy did not apply. warp-svc's
+  # rewrite of warp's own resolv.conf did not reach Chrome either (02:45 UTC (11:45 JST)).
   chromeResolvConf = "/run/chrome-dns/resolv.conf";
-  setChromeDns = pkgs.writeShellScript "set-chrome-dns" ''
-    case "$1" in
-      warp) printf 'nameserver 127.0.2.2\nnameserver 127.0.2.3\n' >${chromeResolvConf} ;;
-      direct) printf 'nameserver 1.1.1.1\nnameserver 1.0.0.1\n' >${chromeResolvConf} ;;
-    esac
-  '';
-  # `warp-cli connect` reports Success even without a registration, so Chrome's DNS
-  # moves to WARP's resolver only once warp-svc reports Connected (within 20 s).
-  connectAndFollow = pkgs.writeShellScript "warp-connect-and-follow" ''
-    ${podman} exec warp warp-cli --accept-tos connect
-    for _ in {1..20}; do
-      if ${podman} exec warp warp-cli --accept-tos status | ${lib.getExe pkgs.gnugrep} -q 'Status update: Connected'; then
-        exec ${setChromeDns} warp
-      fi
-      ${pkgs.coreutils}/bin/sleep 1
-    done
-    ${setChromeDns} direct
-    echo "WARP did not connect; Chrome's DNS stays direct" >&2
-    exit 1
-  '';
+  # Literal \n escapes, for printf and for tmpfiles' argument.
+  warpDns = "nameserver 127.0.2.2\\nnameserver 127.0.2.3\\n";
+  directDns = "nameserver 1.1.1.1\\nnameserver 1.0.0.1\\n";
 
-  # warp-svc needs a few seconds before warp-cli can reach it. Before enrollment,
-  # connect fails at once.
+  # warp-svc needs a few seconds before warp-cli can reach it. `warp-cli connect`
+  # reports Success even without a registration.
   connectOnStart = pkgs.writeShellScript "warp-connect-on-start" ''
-    ${setChromeDns} direct
     for _ in {1..30}; do
-      if ${podman} exec warp warp-cli --accept-tos status >/dev/null 2>&1; then
-        exec ${connectAndFollow}
+      if ${timeout} ${podman} exec warp warp-cli --accept-tos status >/dev/null 2>&1; then
+        exec ${timeout} ${podman} exec warp warp-cli --accept-tos connect
       fi
       ${pkgs.coreutils}/bin/sleep 2
     done
@@ -139,11 +123,9 @@ let
     text = ''
       cli() { podman exec warp warp-cli --accept-tos "$@"; }
       case "''${1:-}" in
-        on) ${connectAndFollow} ;;
-        off)
-          cli disconnect
-          ${setChromeDns} direct
-          ;;
+        # chrome-dns-follow moves Chrome's DNS within 5 seconds.
+        on) cli connect ;;
+        off) cli disconnect ;;
         status)
           cli status
           echo "Chrome's DNS: $(grep -o '[0-9.]*$' ${chromeResolvConf} | tr '\n' ' ')"
@@ -212,7 +194,42 @@ in
 
   systemd.tmpfiles.settings."10-chrome-warp" = {
     "/var/lib/chrome-warp".d.mode = "0700";
-    "/run/chrome-dns".d.mode = "0755";
+    # Direct until WARP is connected; podman-chrome needs the file to exist.
+    "/run/chrome-dns".d = { };
+    "${chromeResolvConf}".f = {
+      mode = "0644";
+      argument = directDns;
+    };
+  };
+
+  # The only writer of Chrome's resolv.conf: follows warp-svc's state every 5 seconds,
+  # including a late first connection and drops (captive portal, network loss), and
+  # writes only on a change.
+  systemd.services.chrome-dns-follow = {
+    description = "Point Chrome's DNS at WARP's resolver while WARP is connected";
+    bindsTo = [ "podman-warp.service" ];
+    after = [ "podman-warp.service" ];
+    wantedBy = [ "podman-warp.service" ];
+    script = ''
+      current=""
+      while true; do
+        if ${timeout} ${podman} exec warp warp-cli --accept-tos status 2>/dev/null |
+          ${lib.getExe pkgs.gnugrep} -q 'Status update: Connected'; then
+          want="${warpDns}"
+        else
+          want="${directDns}"
+        fi
+        if [ "$want" != "$current" ]; then
+          printf "$want" >${chromeResolvConf}
+          current=$want
+        fi
+        ${pkgs.coreutils}/bin/sleep 5
+      done
+    '';
+    serviceConfig = {
+      Restart = "always";
+      RestartSec = 5;
+    };
   };
 
   virtualisation.oci-containers.containers.chrome.volumes = [
