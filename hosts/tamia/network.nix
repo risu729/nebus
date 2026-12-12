@@ -25,6 +25,9 @@
   # single-label names to the LAN; tamia needs neither (owner, 2026-12-11 16:27 UTC
   # (2026-12-12 01:27 JST)).
   services.resolved.settings.Resolve.LLMNR = false;
+  # mDNS too: it listens on UDP 5353 on every address and answers on podman0, and
+  # nothing on tamia uses `.local` names (owner, 2026-12-12 02:02 UTC (11:02 JST)).
+  services.resolved.settings.Resolve.MulticastDNS = false;
 
   # Cloudflare's WARP route 10.1.0.10/32 and Access target `tamia` point at this address
   # (risu729/infra cloudflare/network-routing.tf and network-targets.tf).
