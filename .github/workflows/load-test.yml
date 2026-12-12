@@ -58,15 +58,21 @@ jobs:
           omnictl talosconfig "${RUNNER_TEMP}/talosconfig" --cluster nebus > /dev/null
       - name: Run the load test
         env:
+          # Through Omni's Kubernetes proxy, kubectl exec over WebSocket (kubectl's default)
+          # failed 28 of 36 scrapes with "websocket: close 1006 (abnormal closure)" in the
+          # first trial (docs/cluster.md#verification); "false" makes kubectl use SPDY
+          # (RemoteCommandWebsockets in kubectl's pkg/cmd/util/helpers.go).
+          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
           MINUTES: ${{ inputs.minutes }}
           OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
         run: .github/scripts/load-test.sh
       # Also after a failed run, to show the scenarios that finished.
       - name: Report
         if: ${{ always() && steps.configs.outcome == 'success' }}
+        # Also into the log, which the API serves; the summary it does not.
         run: >-
           python3 .github/scripts/load-test-report.py "${RUNNER_TEMP}/load-test"
-          >> "${GITHUB_STEP_SUMMARY}"
+          | tee --append "${GITHUB_STEP_SUMMARY}"
       - name: Delete the load test's objects
         if: ${{ always() && steps.configs.outcome == 'success' }}
         run: |-

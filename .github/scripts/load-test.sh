@@ -21,19 +21,36 @@ log() {
   echo "$(date --utc +%H:%M:%S) $*" >&2
 }
 
-# Writes <name>-<node>.prom from every scraper that answers; the report fails a scenario
-# that misses a node.
+# Waits up to 15 minutes for every scraper, and fails after that. Omni's Kubernetes proxy
+# answered "proxy error" right after a reboot, so an error does not end the wait.
+scrapers_ready() {
+  local deadline=$((SECONDS + 900))
+  while ((SECONDS < deadline)); do
+    kubectl --namespace load-test rollout status daemonset/scraper --timeout 10s \
+      > /dev/null && return
+    sleep 10
+  done
+  log "Not every scraper is ready"
+  return 1
+}
+
+# Writes <name>-<node>.prom from every scraper that answers, trying each three times; the
+# report fails a scenario that misses a node.
 snapshot() {
-  local pod node
-  kubectl --namespace load-test rollout status daemonset/scraper --timeout 15m >&2 ||
-    log "Not every scraper is ready"
+  local pod node try started
+  scrapers_ready || true
   while read -r pod node; do
-    if kubectl --namespace load-test exec "${pod}" -- sh /scripts/scrape.sh \
-      > "${out}/partial.prom"; then
-      mv "${out}/partial.prom" "${out}/$1-${node}.prom"
-    else
-      log "No metrics from ${node}"
-    fi
+    for try in 1 2 3; do
+      started=${SECONDS}
+      if kubectl --namespace load-test exec "${pod}" -- sh /scripts/scrape.sh \
+        > "${out}/partial.prom"; then
+        mv "${out}/partial.prom" "${out}/$1-${node}.prom"
+        break
+      fi
+      # The time tells a size limit from a time limit in Omni's proxy.
+      log "Scrape ${try} of 3 failed on ${node} after $((SECONDS - started)) s"
+      if ((try < 3)); then sleep 5; fi
+    done
   done < <(kubectl --namespace load-test get pods \
     --selector app.kubernetes.io/component=scraper \
     --output jsonpath='{range .items[*]}{.metadata.name} {.spec.nodeName}{"\n"}{end}')
@@ -72,7 +89,7 @@ end() {
 }
 
 kubectl apply --kustomize "${manifests}" >&2
-kubectl --namespace load-test rollout status daemonset/scraper --timeout 10m >&2
+scrapers_ready
 
 log "etcd's fio run"
 kubectl apply --filename "${manifests}/etcd-fio.yaml" >&2
