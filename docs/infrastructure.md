@@ -275,4 +275,10 @@ Re-run the workflow on `main` later.
   from the owner's Cloud Shell (`oci limits quota update`), for the relaunch at 2/1/1
   OCPU and 8 GB. The tenancy's A1 limits are 250 cores and 1,666 GB in
   `AP-OSAKA-1-AD-1`.
+- 2026-12-12 01:40 UTC (10:40 JST),
+  [the run for PR 92](https://github.com/risu729/nebus/actions/runs/48914311836)
+  launched `oci_core_instance.talos` (nebus-1 2 OCPU, nebus-2 and nebus-3 1 OCPU, 8 GB
+  each) on the first try, next to the old nodes. By 01:45 UTC Omni listed six machines,
+  all connected and in maintenance: the three new ones with 8 GiB and the three old
+  ones with 6 GiB. The next PR deleted `oci/legacy-nodes.tf`, terminating the old ones.
 - Not yet checked: that the default security list has no rules.

@@ -6,8 +6,8 @@
 #
 # A running node is not changed in place: new nodes are launched first and the old ones
 # are terminated only after the new ones run (owner, 2026-12-12 01:33 UTC (10:33 JST)).
-# legacy-nodes.tf holds the previous nodes (oci_core_instance.nodes) for that overlap;
-# the next change removes it. The overlap needs quota for both sets, so the compartment's A1 quota is raised for
+# The previous nodes stay in a file of their own under their old address for that
+# overlap, and a second change deletes the file (docs/infrastructure.md). The overlap needs quota for both sets, so the compartment's A1 quota is raised for
 # it and lowered to 4 OCPU and 24 GB afterwards (docs/infrastructure.md). Changing
 # source_id alone would not relaunch a node: the provider replaces the boot volume in
 # place, and the instance keeps its firmware.
