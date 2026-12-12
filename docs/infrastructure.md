@@ -281,4 +281,10 @@ Re-run the workflow on `main` later.
   each) on the first try, next to the old nodes. By 01:45 UTC Omni listed six machines,
   all connected and in maintenance: the three new ones with 8 GiB and the three old
   ones with 6 GiB. The next PR deleted `oci/legacy-nodes.tf`, terminating the old ones.
+- 2026-12-12 01:49 UTC (10:49 JST),
+  [the run for PR 93](https://github.com/risu729/nebus/actions/runs/48915066401)
+  terminated the old nodes; only the three new ones were left running (nebus-1 2 OCPU,
+  nebus-2 and nebus-3 1 OCPU, 8 GB each). At 01:49 UTC the agent set the A1 quota in
+  `nebus-compute` back to 4 OCPU and 24 GB, and at about 01:52 UTC deleted the three
+  old machines (6 GiB) from Omni's Machines page, leaving the three new ones.
 - Not yet checked: that the default security list has no rules.
