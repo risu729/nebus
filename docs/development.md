@@ -92,9 +92,11 @@ The repository adds two rules, as risu729/infra does, and the Nix rules of
   pins.
 - Nothing under `oci/` automerges, because the OCI workflow applies a merge
   automatically (owner decisions of 2026-12-09 13:27 and 13:53 UTC (22:27 and 22:53
-  JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Review the PR's speculative
-  plan and merge it when it shows only the update. `omni/`, `kubernetes/` and the
-  workflow holding the Omni key join this rule when they land.
+  JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). An agent reviews the PR and
+  its speculative plan and merges it when it is sound and the plan shows only the
+  update; it does not wait for the owner (owner, 2026-12-12 02:00 UTC (11:00 JST)).
+  `omni/`, `kubernetes/` and the workflow holding the Omni key join this rule when they
+  land.
 
 After changing a pinned tool version by hand, run `mise install`, review `mise.lock` and
 `.mise/locks/`, and run the full checks.
