@@ -200,7 +200,8 @@ in
     "/var/lib/chrome-warp".d.mode = "0700";
     # Direct until WARP is connected; podman-chrome needs the file to exist.
     "/run/chrome-dns".d = { };
-    "/run/chrome-warp-svc".d = { };
+    # warp-svc's socket is mode 0777: only root may reach it, as through chrome-warp.
+    "/run/chrome-warp-svc".d.mode = "0700";
     "${chromeResolvConf}".f = {
       mode = "0644";
       argument = directDns;
