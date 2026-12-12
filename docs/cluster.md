@@ -158,8 +158,9 @@ directory. The job:
 Some tests also apply cluster-wide policies and CIDR groups that select only the test
 namespaces; cilium-cli deletes each after its test, also when interrupted (it is left
 only if the job is killed during that cleanup). Its first run after the cluster was
-created decides between Kubernetes 1.37 and 1.36 ([Cilium](#cilium)). The test takes
-over an hour on these nodes (about 35 seconds per test), hence the job's 150 minutes.
+created decides between Kubernetes 1.37 and 1.36 ([Cilium](#cilium)). The test needs
+over an hour on these nodes (about 50 seconds for each test it runs), hence the job's
+150 minutes.
 
 ## Load test
 
@@ -237,5 +238,6 @@ namespace and the ClusterRole and its binding (label
 - 2026-12-12 04:42 UTC (13:42 JST), the first
   [cluster check](https://github.com/risu729/nebus/actions/runs/48932160794): every node
   had an `InternalIP` and a pod range of each family, and `cilium status` was ready. The
-  connectivity test passed every test it reached, 96 of 138 with none failed, before the
-  job's old 60-minute limit cancelled it at 05:42 UTC (14:42 JST).
+  connectivity test ran until the job's old 60-minute limit cancelled it at 05:42 UTC
+  (14:42 JST), in test 109 of 138 (`dns-only`): the 69 tests that finished passed and 39
+  were skipped. It decided nothing about Kubernetes 1.36 yet.

@@ -21,8 +21,8 @@ jobs:
     name: Check
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
-    # The connectivity test alone took over an hour on these nodes: run 48932160794 reached
-    # test 96 of 138 in 58 minutes with no failure before the old 60-minute limit.
+    # The connectivity test alone needs over an hour on these nodes; the first run was
+    # cancelled at 60 minutes in test 109 of 138 (docs/cluster.md#verification).
     timeout-minutes: 150
     environment: omni
     permissions:
