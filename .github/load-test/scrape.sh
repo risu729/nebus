@@ -2,8 +2,8 @@
 # Prints the metrics the load test reads (docs/cluster.md#load-test): etcd's and the
 # node's own kube-apiserver's. Runs in a scraper pod on the node's network. The output is
 # kept to a few dozen lines, because kubectl exec through Omni's proxy failed on the full
-# apiserver histogram.
-set -eu
+# apiserver histogram. BusyBox ash has pipefail, so a failed curl fails the script.
+set -euo pipefail
 
 sa=/var/run/secrets/kubernetes.io/serviceaccount
 

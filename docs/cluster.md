@@ -245,6 +245,7 @@ namespace and the ClusterRole and its binding (label
   `websocket: close 1006 (abnormal closure)`. Right after the reboot the proxy also
   answered `proxy error` once, which cost no data. The failures followed the node
   (`nebus-3` 12 of 12, `nebus-1` all 11 before its reboot, `nebus-2` 5 of 12), each
-  about six seconds in, which points at the size of the apiserver histogram.
-  [PR 109](https://github.com/risu729/nebus/pull/109) answered with SPDY, retries and
-  a summed histogram; whether that is enough is for the next trial.
+  about six seconds in: a limit on size or on time in the proxy, not yet told apart.
+  [PR 109](https://github.com/risu729/nebus/pull/109) answered with SPDY, retries, a
+  summed histogram and the time of each failed try; whether that is enough is for the
+  next trial.

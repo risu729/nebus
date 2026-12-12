@@ -37,17 +37,19 @@ scrapers_ready() {
 # Writes <name>-<node>.prom from every scraper that answers, trying each three times; the
 # report fails a scenario that misses a node.
 snapshot() {
-  local pod node try
+  local pod node try started
   scrapers_ready || true
   while read -r pod node; do
     for try in 1 2 3; do
+      started=${SECONDS}
       if kubectl --namespace load-test exec "${pod}" -- sh /scripts/scrape.sh \
         > "${out}/partial.prom"; then
         mv "${out}/partial.prom" "${out}/$1-${node}.prom"
         break
       fi
-      log "Scrape ${try} of 3 failed on ${node}"
-      sleep 5
+      # The time tells a size limit from a time limit in Omni's proxy.
+      log "Scrape ${try} of 3 failed on ${node} after $((SECONDS - started)) s"
+      if ((try < 3)); then sleep 5; fi
     done
   done < <(kubectl --namespace load-test get pods \
     --selector app.kubernetes.io/component=scraper \
