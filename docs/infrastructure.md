@@ -120,7 +120,26 @@ update that enables it):
    set in the configuration called `AddIpv6VcnCidr` again. The attribute is unset now;
    the provider allocates an Oracle prefix when it is unset.
 2. Subnet `nodes` gets the first `/64` of it, the route table `::/0`, the NSG IPv6
-   rules, and each node one IPv6 address on its VNIC ([Nodes](#nodes)).
+   rules, and each node one IPv6 address on its VNIC ([Nodes](#nodes),
+   [PR 103](https://github.com/risu729/nebus/pull/103)). The first apply failed the
+   same way on the subnet's work request, and one rerun finished it
+   ([run 48923400415](https://github.com/risu729/nebus/actions/runs/48923400415)).
+   The three nodes were rebooted from OCI (soft reset) at 03:15 UTC (12:15 JST) on
+   2026-12-12. By 03:17 UTC Omni's `MachineStatus` of each node listed its address
+   (nebus-1 `2603:c023:1f:8900:0:20f0:3d2:2b9/128`, nebus-2
+   `2603:c023:1f:8900:0:934b:7af7:5919/128`, nebus-3
+   `2603:c023:1f:8900:0:c0d4:403f:7e7/128`) and an IPv6 default gateway, and each was
+   back in Maintenance and connected.
+
+Both `404-NotAuthorizedOrNotFound` errors came from the provider polling a networking
+work request that had succeeded: the owner's Cloud Shell showed the subnet's
+`SUBNET_IPV6_CIDRS_ADD` work request in compartment `nebus` as `SUCCEEDED`. Oracle's
+policy reference says `GetWorkRequest` inherits the permissions of the operation that
+spawned it, which `manage virtual-network-family` already grants, and that
+`inspect work-requests` adds only `ListWorkRequests`
+([Details for the Core Services](https://docs.oracle.com/iaas/Content/Identity/Reference/corepolicyreference.htm)).
+So no policy change is known to fix it, and none was made. If an apply fails this way,
+check the resource in OCI and rerun the apply once.
 
 Each node's IPv6 address is a global unicast address that OCI routes directly, without
 NAT. The NSG lets nothing in from outside the VCN except ICMPv6 Packet Too Big: routers
