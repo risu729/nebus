@@ -98,14 +98,32 @@ let
   directDns = "nameserver 1.1.1.1\nnameserver 1.0.0.1\n";
 
   # warp-svc needs a few seconds before warp-cli can reach it. `warp-cli connect`
-  # reports Success even without a registration.
+  # reports Success even without a registration, so the script then waits up to 20
+  # seconds for Connected and writes Chrome's resolv.conf to match before Chrome starts
+  # (podman-chrome starts once this ends). A change that arrives while Chrome is still
+  # starting is lost: after the reboot on 2026-12-12 16:55 UTC (2026-12-13 01:55 JST),
+  # Chrome started at 16:55:44 with the direct file, chrome-dns-follow wrote WARP's
+  # resolver into its /etc at 16:55:48, and Chrome kept asking 1.1.1.1.
   connectOnStart = pkgs.writeShellScript "warp-connect-on-start" ''
+    warpCli() {
+      ${timeout} ${podman} exec warp warp-cli --accept-tos "$@"
+    }
     for _ in {1..30}; do
-      if ${timeout} ${podman} exec warp warp-cli --accept-tos status >/dev/null 2>&1; then
-        exec ${timeout} ${podman} exec warp warp-cli --accept-tos connect
+      if warpCli status >/dev/null 2>&1; then
+        warpCli connect || true
+        for _ in {1..20}; do
+          if warpCli status | ${lib.getExe pkgs.gnugrep} -q 'Status update: Connected'; then
+            printf '%s' "${warpDns}" >${chromeResolvConf}
+            exit 0
+          fi
+          ${pkgs.coreutils}/bin/sleep 1
+        done
+        printf '%s' "${directDns}" >${chromeResolvConf}
+        exit 1
       fi
       ${pkgs.coreutils}/bin/sleep 2
     done
+    printf '%s' "${directDns}" >${chromeResolvConf}
     exit 1
   '';
 
@@ -219,10 +237,12 @@ in
     # new content is written there (podman exec), not only to the host's file: with a
     # host-side rewrite alone, Chrome kept asking 127.0.2.2 after `chrome-warp off` and
     # lost DNS (testing-tamia, 2026-12-12 03:05 UTC (12:05 JST)). warp-cli on the host
-    # asks warp-svc through its socket, so polling adds no podman exec (and no
-    # journal lines).
+    # asks warp-svc through its socket, so polling adds no podman exec.
     script = ''
+      # Each change is written 3 times, 5 seconds apart: Chrome misses a change made
+      # while it is still starting (see connectOnStart), as after a late first connection.
       current=""
+      writes=0
       while true; do
         # A failure is logged: Chrome then goes direct, outside Gateway's DNS policies.
         status=$(${timeout} ${warp}/bin/warp-cli --accept-tos status 2>&1) ||
@@ -233,8 +253,12 @@ in
           want="${directDns}"
         fi
         if [ "$want" != "$current" ]; then
+          writes=3
+        fi
+        if [ "$writes" -gt 0 ]; then
           if printf '%s' "$want" | ${timeout} ${podman} exec -i chrome sh -c 'cat >/etc/resolv.conf'; then
             current=$want
+            writes=$((writes - 1))
           else
             # Chrome is not running; it reads the file when it starts.
             printf '%s' "$want" >${chromeResolvConf}
@@ -269,6 +293,12 @@ in
       # 2026-12-11 17:09 UTC (2026-12-12 02:09 JST)). The device profile does not connect
       # by itself (auto_connect 0). Before enrollment, connecting fails; that is ignored.
       ExecStartPost = [ "-${connectOnStart}" ];
+      # warp-svc logs these two lines for each poll of chrome-dns-follow (every 5
+      # seconds): it cannot name a client from outside its PID namespace.
+      LogFilterPatterns = [
+        "~Failed to get path for client"
+        "~IPC: new connection"
+      ];
       # As cloudflared: the module's Restart=on-failure after 100 ms can hit the start limit.
       Restart = lib.mkForce "always";
       RestartSec = 5;
