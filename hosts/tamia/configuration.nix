@@ -12,7 +12,10 @@
   ];
 
   boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
+  # The console must not give root through a kernel command line such as init=/bin/sh.
+  boot.loader.systemd-boot.editor = false;
+  # Do not turn on boot.loader.efi.canTouchEfiVariables: deployments then write malformed
+  # boot entries, after which this machine resets (docs/tamia.md, "Firmware").
 
   sops.defaultSopsFile = ./secrets.yaml;
   # tamia's own post-quantum age identity (age1pq1…), put there by the install
@@ -33,7 +36,13 @@
       }
     ];
     repositorySubdir = "hosts/tamia";
+    # Its metrics would otherwise listen on every address, 10.1.0.10 (reachable over
+    # WARP) included.
+    exporter.listen_address = "127.0.0.1";
   };
+  # The module restarts it after 100 ms, so a crash loop would hit systemd's start limit
+  # and leave tamia without deployments until the daily reboot.
+  systemd.services.comin.serviceConfig.RestartSec = 5;
 
   nix.settings.experimental-features = [
     "nix-command"

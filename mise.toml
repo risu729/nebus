@@ -1,21 +1,21 @@
 #:schema https://mise.jdx.dev/schema/mise.json
 
-min_version = "2026.10.19"
+min_version = "2026.11.15"
 
 [tools]
 aube = "v2.11.3"
-node = "26.14.0"
+node = "26.15.0"
 opentofu = "1.13.11"
 tflint = "0.66.0"
 hk = "2.16.0"
-oxfmt = "0.75.0"
+oxfmt = "0.82.0"
 jactionlint = "v2.7.1"
 shellcheck = "0.12.0"
 ghalint = "1.6.0"
 pinact = "5.0.2"
 zizmor = "1.33.1"
-tombi = "1.11.4"
-rumdl = "v0.3.11"
+tombi = "1.12.0"
+rumdl = "v0.4.1"
 "aqua:owenlamont/ryl" = "0.30.0"
 typos = "1.53.0"
 pkl = "0.33.1"

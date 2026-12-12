@@ -54,7 +54,7 @@ If GitHub Actions is unavailable or the workflow itself is broken, the owner can
 the same root from their PC with the same state:
 
 ```sh
-export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...   # Bitwarden: nebus tfstate R2 write
+export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...   # a new R2 token, see below
 export TF_VAR_state_passphrase=...                       # Bitwarden: nebus tfstate passphrase
 export TF_VAR_tenancy_ocid=... TF_VAR_user_ocid=... TF_VAR_fingerprint=... TF_VAR_compartment_ocid=...
 export TF_VAR_private_key="$(cat <key of nebus-terraform>)"
@@ -64,10 +64,12 @@ mise exec -- tofu -chdir=oci plan -out=tfplan
 mise exec -- tofu -chdir=oci apply tfplan
 ```
 
-The OCIDs and the fingerprint are the `oci-apply` environment's variables. The private
-key of `nebus-terraform` is not kept anywhere but GitHub: add a new API key to the user
-for this (bootstrap step 6), and delete it afterwards. Nothing in this path depends on
-a Terraform root, so a broken root or workflow cannot lock the owner out of the state.
+The OCIDs and the fingerprint are the `oci-apply` environment's variables. The R2
+tokens and the private key of `nebus-terraform` are not kept anywhere but GitHub: create
+an R2 Account API token with Object Read & Write on `nebus-tfstate` only (bootstrap
+step 8, item 2) and add a new API key to the user (bootstrap step 6) for this, and
+delete both afterwards. Nothing in this path depends on a Terraform root, so a broken
+root or workflow cannot lock the owner out of the state.
 
 ## Order
 
@@ -126,6 +128,7 @@ MB, inside the 10 GB of Standard storage that is free for this Pay As You Go ten
 | Conversion | `qemu-img convert -f qcow2 -O vmdk -o subformat=streamOptimized` (qemu-img 8.2.2) |
 | Object | `nebus-images/talos-v1.14.8-oracle-arm64.vmdk`, 108,402,176 bytes, SHA-256 `b3577bd17540835344f8bb8d7e405a0153ff8355491189fa3bc98a5029bc956a` (also in its `opc-meta-sha256` metadata) |
 | Uploaded | 2026-12-10 11:18 UTC (20:18 JST) by an agent, through a write-only pre-authenticated request for that one object, created in the owner's Cloud Shell with a 30-minute expiry and deleted right after the upload |
+| UEFI object | `nebus-images/talos-v1.14.8-oracle-arm64-uefi.oci`, 106,333,734 bytes, SHA-256 `6299bf828e4147bd3760e21709852a9740358224ec796bba03700aff3420c45f` (also in `opc-meta-sha256`): `tar zcf` of the same qcow2 (checksum above, downloaded again) and an `image_metadata.json` copied from Talos's [v1.12 Oracle guide](https://docs.siderolabs.com/talos/v1.12/platform-specific-installations/cloud-platforms/oracle) with `operatingSystemVersion` set to `v1.14.8` (firmware `UEFI_64`, paravirtualized launch options, shape `VM.Standard.A1.Flex`). Uploaded 2026-12-11 16:43 UTC (01:43 JST on 12-12) by an agent from the owner's Cloud Shell with `oci os object put` |
 
 Talos's
 [Oracle guide](https://docs.siderolabs.com/talos/v1.14/platform-specific-installations/cloud-platforms/oracle)
@@ -139,28 +142,50 @@ in place, so a new image is needed only for a new node of a much newer Talos: co
 and upload it the same way under a new object name, and change the object name and
 version in [`images.tf`](../oci/images.tf). Running nodes ignore the change.
 
+On A1 that did not hold: nodes launched from the BIOS image never booted, and the same
+qcow2 imported with `UEFI_64` boots (Verification below). Every node now boots from
+`oci_core_image.talos_uefi`, the UEFI object. OCI rejects a firmware override in an
+instance's launch options, so a node gets `UEFI_64` only from an image whose firmware
+is `UEFI_64`. A new image therefore follows the UEFI object's recipe, not the VMDK
+one. `oci_core_image.talos` and its VMDK object are no longer used by any node.
+
+Changing an instance's `source_id` replaces its boot volume in place and keeps its
+firmware, so `source_id` is ignored. A node moves to a new image or size by the
+relaunch below.
+
 ## Nodes
 
 | Instance | OCPU | Memory |
 | --- | --- | --- |
-| `oci_core_instance.nodes["nebus-1"]` | 1 (target 2) | 6 GB (target 8 GB) |
-| `oci_core_instance.nodes["nebus-2"]` | 1 | 6 GB (target 8 GB) |
-| `oci_core_instance.nodes["nebus-3"]` | 1 | 6 GB (target 8 GB) |
+| `oci_core_instance.talos["nebus-1"]` | 2 | 8 GB |
+| `oci_core_instance.talos["nebus-2"]` | 1 | 8 GB |
+| `oci_core_instance.talos["nebus-3"]` | 1 | 8 GB |
 
-The nodes start smaller than the design's 2/1/1 OCPU and 8 GB each
-([ADR 0001](adr/0001-talos-on-oci-with-omni.md)): ap-osaka-1 answered every launch at
-that size with `Out of host capacity` from 11:55 UTC (20:55 JST) on 2026-12-10, about 85
-[manually dispatched runs](https://github.com/risu729/nebus/actions/workflows/oci.yml?query=event%3Aworkflow_dispatch),
-and the owner asked at 14:47 UTC (23:47 JST) to ask for less and grow step by step. Once
-all three run, a PR raises `shape_config` to the target. The provider sends that as
-`UpdateInstance`, which resizes and reboots the instance in place
-([OCI: changing the shape](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/resizinginstances.htm)).
-Whether a resize can also fail for host capacity is not documented; check
-`CreateComputeCapacityReport` first.
+This is the design's 2/1/1 OCPU and 8 GB each
+([ADR 0001](adr/0001-talos-on-oci-with-omni.md)). The first nodes started smaller,
+because ap-osaka-1 answered every launch at that size with `Out of host capacity` for
+hours (owner, 2026-12-10 14:47 UTC (23:47 JST): ask for less and grow step by step).
 
-Until `nebus-1` has 2 OCPU, no node meets Talos's control-plane minimum of 2 cores
+A running node is not resized or changed in place. New nodes are launched next to the
+old ones, and the old ones are terminated only after the new ones run, so a launch
+that hits host capacity costs nothing (owner, 2026-12-12 01:33 UTC (10:33 JST)):
+
+1. Raise the A1 quota in policy `nebus-compute`
+   ([bootstrap step 2](bootstrap.md#2-oci-compartment-and-quotas)) so both sets fit,
+   for example to 8 OCPU and 48 GB.
+2. A PR moves the current resource block to `oci/legacy-nodes.tf` under its old address
+   and declares the new nodes in [`instances.tf`](../oci/instances.tf) under another
+   address. Its plan creates only the new nodes.
+3. Once the new nodes show in Omni, a PR deletes `legacy-nodes.tf`, which terminates
+   the old nodes, and the old machines are removed from Omni.
+4. Set the quota back to 4 OCPU and 24 GB.
+
+The overlap runs past the free allowance of 4 OCPU and 24 GB and is billed for as long
+as it lasts.
+
+Talos's control-plane minimum is 2 cores
 ([system requirements](https://docs.siderolabs.com/talos/v1.14/getting-started/system-requirements));
-an A1 OCPU is one core. Phase 3 makes a node a control plane only after that resize.
+an A1 OCPU is one core, so only `nebus-1` can be a control plane.
 
 All are `VM.Standard.A1.Flex` in the region's single availability domain, with a 50 GB
 boot volume (the OCI minimum), a VNIC in subnet `nodes` with NSG `nodes` and an
@@ -208,4 +233,52 @@ Re-run the workflow on `main` later.
 - The PR plan of [PR 44](https://github.com/risu729/nebus/pull/44) read
   `oci_identity_availability_domains` for the tenancy with the read-only user, which
   has no tenancy-level grant, so listing availability domains needs none.
-- Not yet checked: that the default security list has no rules, and the nodes.
+- 2026-12-11 12:28 UTC (21:28 JST), after 695 dispatched runs that hit host capacity,
+  [a run](https://github.com/risu729/nebus/actions/runs/48782679759) created all three
+  nodes (nebus-1 in `FAULT-DOMAIN-3`, nebus-2 and nebus-3 in `FAULT-DOMAIN-2`; nebus-1
+  at 07:32 UTC). None reached Omni: at 16:20 UTC the join token `nebus` had been used 0
+  times, nebus-1's captured serial console history was empty (0 bytes), its VNIC had
+  sent 0 bytes since 08:00 UTC, and the Console called it unresponsive. They had
+  launched with the image's `BIOS` firmware. The tenancy's global image capability
+  schema allows `BIOS` and `UEFI_64` (default `UEFI_64`), and the image has no schema of
+  its own, so nebus-3 is relaunched with `UEFI_64` (and 2 OCPU, owner 16:30 UTC) to test
+  whether firmware is the cause. If it boots, nebus-1 and nebus-2 follow and the image's
+  firmware is changed.
+- 2026-12-11 16:37 UTC (01:37 JST on 12-12),
+  [the run for PR 84](https://github.com/risu729/nebus/actions/runs/48827034762)
+  terminated nebus-3 and then failed to launch it with `400-InvalidParameter,
+  Overriding Firmware in LaunchOptions is not supported`. nebus-3 is launched again
+  from `oci_core_image.talos_uefi`, whose firmware is `UEFI_64`.
+- 2026-12-11 16:56 UTC (01:56 JST on 12-12),
+  [a run](https://github.com/risu729/nebus/actions/runs/48829376835) launched nebus-3
+  from `oci_core_image.talos_uefi` with 2 OCPU (`FAULT-DOMAIN-3`). It booted: its serial
+  console showed Talos's maintenance service and the SideroLink connection to Omni, and
+  Omni's Machines page listed it as connected, in maintenance (Talos `v1.14.8`,
+  `platform:oracle`, 2 cores, 6 GiB, `arch:arm64`). So on A1 the image needs `UEFI_64`,
+  against Talos's v1.14 guide. nebus-1 and nebus-2 are relaunched from the same image
+  (owner, 17:27 UTC). The plan of a first attempt showed that changing `source_id`
+  updates an instance in place (a boot volume replacement, which keeps the firmware), so
+  `terraform_data.boot` records each node's image, and a later change replaces the node
+  through `replace_triggered_by`.
+- 2026-12-11 17:33 UTC (02:33 JST on 12-12),
+  [the run for PR 88](https://github.com/risu729/nebus/actions/runs/48837554045)
+  created `terraform_data.boot` for the three nodes and changed no instance. Then
+  nebus-1 and nebus-2 were set to `uefi`, which replaces them.
+- 2026-12-11 17:37 UTC (02:37 JST on 12-12),
+  [the run for PR 89](https://github.com/risu729/nebus/actions/runs/48838377379)
+  relaunched nebus-1 and nebus-2 from `oci_core_image.talos_uefi` on the first try. By
+  17:42 UTC Omni's Machines page listed all three nodes as connected, in maintenance
+  (Talos `v1.14.8`, `arch:arm64`; nebus-1 and nebus-2 with 1 core, nebus-3 with 2, 6 GiB
+  each). None is in a cluster yet.
+- 2026-12-12 01:35 UTC (10:35 JST), with the owner's approval (01:33 UTC), an agent
+  raised the A1 quota in `nebus-compute` from 4 OCPU and 24 GB to 8 OCPU and 48 GB
+  from the owner's Cloud Shell (`oci limits quota update`), for the relaunch at 2/1/1
+  OCPU and 8 GB. The tenancy's A1 limits are 250 cores and 1,666 GB in
+  `AP-OSAKA-1-AD-1`.
+- 2026-12-12 01:40 UTC (10:40 JST),
+  [the run for PR 92](https://github.com/risu729/nebus/actions/runs/48914311836)
+  launched `oci_core_instance.talos` (nebus-1 2 OCPU, nebus-2 and nebus-3 1 OCPU, 8 GB
+  each) on the first try, next to the old nodes. By 01:45 UTC Omni listed six machines,
+  all connected and in maintenance: the three new ones with 8 GiB and the three old
+  ones with 6 GiB. The next PR deleted `oci/legacy-nodes.tf`, terminating the old ones.
+- Not yet checked: that the default security list has no rules.
