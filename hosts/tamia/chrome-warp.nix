@@ -94,9 +94,8 @@ let
   # 1.1.1.1 while WARP was on, and Gateway's AdAway policy did not apply. warp-svc's
   # rewrite of warp's own resolv.conf did not reach Chrome either (02:45 UTC (11:45 JST)).
   chromeResolvConf = "/run/chrome-dns/resolv.conf";
-  # Literal \n escapes, for printf and for tmpfiles' argument.
-  warpDns = "nameserver 127.0.2.2\\nnameserver 127.0.2.3\\n";
-  directDns = "nameserver 1.1.1.1\\nnameserver 1.0.0.1\\n";
+  warpDns = "nameserver 127.0.2.2\nnameserver 127.0.2.3\n";
+  directDns = "nameserver 1.1.1.1\nnameserver 1.0.0.1\n";
 
   # warp-svc needs a few seconds before warp-cli can reach it. `warp-cli connect`
   # reports Success even without a registration.
@@ -225,18 +224,20 @@ in
     script = ''
       current=""
       while true; do
-        if ${timeout} ${warp}/bin/warp-cli --accept-tos status 2>/dev/null |
-          ${lib.getExe pkgs.gnugrep} -q 'Status update: Connected'; then
+        # A failure is logged: Chrome then goes direct, outside Gateway's DNS policies.
+        status=$(${timeout} ${warp}/bin/warp-cli --accept-tos status 2>&1) ||
+          echo "warp-cli status failed, Chrome's DNS goes direct: $status" >&2
+        if ${lib.getExe pkgs.gnugrep} -q 'Status update: Connected' <<<"$status"; then
           want="${warpDns}"
         else
           want="${directDns}"
         fi
         if [ "$want" != "$current" ]; then
-          if printf "$want" | ${timeout} ${podman} exec -i chrome sh -c 'cat >/etc/resolv.conf'; then
+          if printf '%s' "$want" | ${timeout} ${podman} exec -i chrome sh -c 'cat >/etc/resolv.conf'; then
             current=$want
           else
             # Chrome is not running; it reads the file when it starts.
-            printf "$want" >${chromeResolvConf}
+            printf '%s' "$want" >${chromeResolvConf}
             current=""
           fi
         fi

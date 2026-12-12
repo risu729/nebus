@@ -115,8 +115,10 @@ leave through WARP.
   asks `warp-svc` every 5 seconds through its socket (`/run/chrome-warp-svc`) and, on a
   change, writes the file through `podman exec chrome`, since Chrome sees a change only
   through inotify on its own `/etc`. A late first connection, a drop or
-  `chrome-warp on|off` reaches Chrome within 5 seconds (`warp-cli connect` reports
-  success even without a registration). Two simpler setups failed on testing-tamia on
+  `chrome-warp on|off` reaches Chrome within 5 seconds; any state but `Connected`,
+  a brief reconnect included, sends Chrome's queries direct, outside Gateway's DNS
+  policies, until WARP is back. `warp-cli connect` alone proves nothing: it reports
+  success even without a registration. Two simpler setups failed on testing-tamia on
   2026-12-12: sharing `warp`'s resolv.conf, which `warp-svc` rewrites (Chrome kept
   asking Podman's upstreams, 8.8.8.8, at 02:45 UTC (11:45 JST)), and a fixed file
   listing 1.1.1.1 after WARP's resolver (Chrome also sent queries to 1.1.1.1 while
