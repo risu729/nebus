@@ -106,14 +106,15 @@ checksum = "sha256:a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc
 url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.gz"
 
 [[tools.omnictl]]
-version = "1.14.2"
+version = "1.15.0"
 backend = "aqua:siderolabs/omni/omnictl"
-specifiers = ["1.14.2"]
+specifiers = ["1.15.0"]
 
 [tools.omnictl."platforms.linux-x64"]
-checksum = "sha256:c4ec2fd1306a0593cbd074246d655b40470b91e82ba440c75b44725789c82f40"
-url = "https://github.com/siderolabs/omni/releases/download/v1.14.2/omnictl-linux-amd64"
-url_api = "https://api.github.com/repos/siderolabs/omni/releases/assets/832876651"
+checksum = "sha256:d7191065813295a418baf2693eb8b11d8a73f639027b01d878d0fe1260f1591f"
+checksum_source = "mise-versions"
+url = "https://github.com/siderolabs/omni/releases/download/v1.15.0/omnictl-linux-amd64"
+url_api = "https://api.github.com/repos/siderolabs/omni/releases/assets/885204624"
 
 [[tools.opentofu]]
 version = "1.13.11"
