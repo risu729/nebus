@@ -13,16 +13,16 @@ url = "https://github.com/owenlamont/ryl/releases/download/v0.30.1/ryl-x86_64-un
 url_api = "https://api.github.com/repos/owenlamont/ryl/releases/assets/875045931"
 provenance = "github-attestations"
 
-[[tools.aube]]
-version = "2.12.0"
-backend = "packslip:github.com/aubepkg/aube"
-specifiers = ["v2.12.0"]
+[[tools."aqua:oxc-project/oxc/oxfmt"]]
+version = "0.83.0"
+backend = "aqua:oxc-project/oxc/oxfmt"
+specifiers = ["0.83.0"]
 
-[tools.aube."platforms.linux-x64"]
-checksum = "sha256:427c89f144cd12ed5b0deeff2a59658cffbcb792cbc7310b2c48ff2eb4133cea"
-url = "https://github.com/aubepkg/aube/releases/download/v2.12.0/aube-v2.12.0-x86_64-unknown-linux-gnu.tar.gz"
-signer = "sigstore-oidc:https://github.com/aubepkg/aube/.github/workflows/release.yml"
-repository_ids = { repository = "1214542327" }
+[tools."aqua:oxc-project/oxc/oxfmt"."platforms.linux-x64"]
+checksum = "sha256:a5c76f580e4f57e4a853af57b6d4d8a217b1be25ad1736f5887fd64b62cd7df9"
+checksum_source = "mise-versions"
+url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.83.0/oxfmt-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/879562298"
 
 [[tools.betterleaks]]
 version = "v1.10.1"
@@ -96,15 +96,6 @@ specifiers = ["1.37.4"]
 checksum = "sha256:dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8"
 url = "https://dl.k8s.io/v1.37.4/bin/linux/amd64/kubectl"
 
-[[tools.node]]
-version = "26.15.0"
-backend = "core:node"
-specifiers = ["26.15.0"]
-
-[tools.node."platforms.linux-x64"]
-checksum = "sha256:a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0"
-url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.gz"
-
 [[tools.omnictl]]
 version = "1.15.0"
 backend = "aqua:siderolabs/omni/omnictl"
@@ -124,15 +115,6 @@ specifiers = ["1.13.11"]
 [tools.opentofu."platforms.linux-x64"]
 checksum = "sha256:a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44"
 url = "https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_linux_amd64.tar.gz"
-
-[[tools.oxfmt]]
-version = "0.83.0"
-aube = { path = ".mise/locks/oxfmt/0.83.0", digest = "sha256:1bc46e1d5ff8038ba265c18c8160d12397168d4f7ea6411f0ee5db32b7c1d3b9" }
-backend = "npm:oxfmt"
-specifiers = ["0.83.0"]
-
-[tools.oxfmt.provenance]
-repository = "github.com/oxc-project/oxc"
 
 [[tools.pinact]]
 version = "5.0.2"
