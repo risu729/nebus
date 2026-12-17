@@ -7,10 +7,12 @@ deploy is in [infrastructure](infrastructure.md) (`oci/`) and [tamia](tamia.md)
 ## Workflows
 
 - [`ci.yml`](../.github/workflows/ci.yml) runs `mise run check` with the locked tools
-  on every PR, every main push and on manual dispatch. Its single job, `CI Check`, is
-  the status check the `main` ruleset requires. A newer push to a PR cancels its older
-  run; every main push finishes its own run. The same job then installs Nix and runs
-  `nix flake check` and a build of tamia's system ([tamia](tamia.md)).
+  on every PR, every main push and on manual dispatch. In parallel a separate job
+  runs `nix flake check` and builds [tamia](tamia.md). The final `CI Check` is the
+  single required status (owner, 2026-12-17 02:41 UTC (11:41 JST)). It always runs
+  and requires both jobs to succeed. A failed, cancelled, skipped or missing result
+  cannot pass. A newer push to a PR cancels its older run; every main push finishes
+  its own run. The CodeQL rule and separate OCI and Omni workflows are unchanged.
 - [`codeql.yml`](../.github/workflows/codeql.yml) analyzes the GitHub Actions workflows
   (`actions`) with the `security-extended` queries on every PR, every main push and
   weekly. It is risu729/pateat's workflow with another schedule and language list. It
