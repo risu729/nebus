@@ -5,6 +5,7 @@ Status: the network and the image bucket are applied (see
 and apply with the merge that adds them.
 
 [`oci/`](../oci/) is the OpenTofu root for OCI, run by the
+[`CI` workflow](../.github/workflows/ci.yml) for PRs and the
 [`OCI` workflow](../.github/workflows/oci.yml) in GitHub Actions. It follows section 1
 of [issue 11](https://github.com/risu729/nebus/issues/11) and
 [ADR 0001](adr/0001-talos-on-oci-with-omni.md).
@@ -20,11 +21,12 @@ of [issue 11](https://github.com/risu729/nebus/issues/11) and
   passphrase are made by hand outside any root
   ([bootstrap step 8](bootstrap.md#8-state-bucket-and-github-environments)), so no
   root manages its own state.
-- PRs that touch `oci/` (or the workflow, `mise.toml` or `mise.lock`) get a plan in
-  GitHub environment `oci-plan`: R2 token `nebus-tfstate-read`, which cannot write, so
-  the plan runs with `-lock=false`, and the API key of IAM user `nebus-terraform-read`,
-  whose group may only read compartment `nebus`. Code in a PR can read these secrets,
-  so none of them can change the state or OCI.
+- PRs that touch `oci/` (or the CI or OCI workflow, OCI scripts, `mise.toml` or
+  `mise.lock`) require a successful preview in GitHub environment `oci-plan`: R2 token
+  `nebus-tfstate-read`, which cannot write, so the plan runs with `-lock=false`, and the
+  API key of IAM user `nebus-terraform-read`, whose group may only read compartment
+  `nebus`. Code in a PR can read these secrets, so none of them can change the state or
+  OCI.
 - A merge to `main` changing `oci/` plans and applies in environment `oci-apply`, which
   only `main` can use: R2 token `nebus-tfstate-write` and the API key of
   `nebus-terraform`, whose group may manage only inside compartment `nebus`

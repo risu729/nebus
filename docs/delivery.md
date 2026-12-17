@@ -6,19 +6,22 @@ deploy is in [infrastructure](infrastructure.md) (`oci/`) and [tamia](tamia.md)
 
 ## Workflows
 
-- [`ci.yml`](../.github/workflows/ci.yml) runs `mise run check` with the locked tools
-  on every PR, every main push and on manual dispatch. In parallel a separate job
-  runs `nix flake check` and builds [tamia](tamia.md). The final `CI Check` is the
-  single required status (owner, 2026-12-17 02:41 UTC (11:41 JST)). It always runs
-  and requires both jobs to succeed. A failed, cancelled, skipped or missing result
-  cannot pass. A newer push to a PR cancels its older run; every main push finishes
-  its own run. The CodeQL rule and separate OCI and Omni workflows are unchanged.
+- [`ci.yml`](../.github/workflows/ci.yml) runs `mise run check` with the locked tools on
+  every PR, every main push and on manual dispatch. In parallel a separate job runs
+  `nix flake check` and builds [tamia](tamia.md). The final `CI Check` is the single
+  required status (owner, 2026-12-17 02:41 UTC (11:41 JST)). It always runs and requires
+  both jobs plus any applicable OCI preview to succeed. A failed, cancelled, skipped or
+  missing result cannot pass. A newer push to a PR cancels its older run; every main
+  push finishes its own run. On PRs, configuration verification compares the merge
+  commit with its base to select OCI changes, including the CI and OCI workflows, OCI
+  scripts and mise inputs. Only same-repository branches can preview. A missing
+  selection or required preview fails the verdict.
 - [`codeql.yml`](../.github/workflows/codeql.yml) analyzes the GitHub Actions workflows
   (`actions`) with the `security-extended` queries on every PR, every main push and
   weekly. It is risu729/pateat's workflow with another schedule and language list. It
   is an advanced setup, so CodeQL default setup stays off; the two cannot run together.
   Add a language to its matrix when code in that language lands.
-- [`oci.yml`](../.github/workflows/oci.yml) previews OCI on PRs. Only `oci/` changes on
+- [`oci.yml`](../.github/workflows/oci.yml) runs on main. Only `oci/` changes on
   main trigger automatic apply. Destructive operations need a scoped dispatch
   ([infrastructure](infrastructure.md)).
 - [`omni.yml`](../.github/workflows/omni.yml) syncs the cluster template to Omni after a
@@ -78,7 +81,8 @@ settings.
 
 An agent merges its own PR with a squash merge once an independent review is done, its
 findings and review threads are resolved, and `CI Check` and CodeQL pass on the final
-head commit. Before merging, read the PR's description and comments: an open question
+head commit. For OCI, keep the branch up to date with main and inspect the final preview
+before merging. Before merging, read the PR's description and comments: an open question
 to the owner blocks the merge. Never change the ruleset to get a merge through, and do
 not use the administrator bypass.
 
