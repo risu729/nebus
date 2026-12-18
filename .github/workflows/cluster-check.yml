@@ -15,6 +15,9 @@ name: Cluster check
       restart-envoy:
         description: Restart the Cilium Envoy pods on every node before the check
         type: boolean
+      envoy-debug:
+        description: Log Envoy's connections at debug level during the connectivity test
+        type: boolean
 
 concurrency:
   group: cluster-check
@@ -88,6 +91,20 @@ jobs:
         run: cilium status --wait --wait-duration 10m
       # Some test pods use the host network, which the default Pod Security level
       # (baseline) rejects.
+      # Envoy runs at level info and logs TLS errors only at debug. Loggers `connection`
+      # (TLS errors of each connection) and `pool` (why an upstream connection failed)
+      # go to debug through each node's agent; a later step sets them back to info.
+      - name: Raise Envoy's connection logging
+        if: ${{ inputs.envoy-debug }}
+        env:
+          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
+        run: |-
+          for pod in $(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
+            --output name); do
+            kubectl exec --namespace kube-system "${pod}" -- \
+              cilium-dbg envoy admin logging set loggers connection=debug pool=debug \
+              > /dev/null
+          done
       - name: Run Cilium's connectivity test
         id: connectivity
         env:
@@ -122,14 +139,29 @@ jobs:
               | grep --invert-match --extended-regexp '^#| 0$' || true
             echo "::endgroup::"
           done
+          # With input envoy-debug, also Envoy's TLS errors (ssl_socket.cc) and the reasons
+          # upstream connections failed (conn_pool_base.cc).
+          pattern='level=(warn|error)|\]\[(warning|error|critical)\]'
+          pattern+='|\]\[debug\]\[(connection|pool)\].*(TLS_error|failure reason)'
           for selector in k8s-app=cilium-envoy k8s-app=cilium io.cilium/app=operator; do
             echo "::group::Warnings and errors of ${selector}"
             kubectl logs --namespace kube-system --selector "${selector}" \
               --prefix --since-time "${CONNECTIVITY_START}" --tail -1 \
               | grep --ignore-case --extended-regexp \
-                'level=(warn|error)|\]\[(warning|error|critical)\]' \
+                "${pattern}" \
               | sed --regexp-extended 's/(xdsDetail=|NACK received: ).*/\1(cut)/' || true
             echo "::endgroup::"
+          done
+      - name: Restore Envoy's connection logging
+        if: ${{ always() && inputs.envoy-debug && steps.kubeconfig.outcome == 'success' }}
+        env:
+          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
+        run: |-
+          for pod in $(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
+            --output name); do
+            kubectl exec --namespace kube-system "${pod}" -- \
+              cilium-dbg envoy admin logging set loggers connection=info pool=info \
+              > /dev/null
           done
       - name: Remove the test namespaces
         if: ${{ always() && steps.kubeconfig.outcome == 'success' }}
