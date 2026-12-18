@@ -10,7 +10,7 @@
   };
 
   virtualisation.oci-containers.containers.cloudflared = {
-    image = "docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254";
+    image = "docker.io/cloudflare/cloudflared:2026.12.1@sha256:f982e967f083fdb1c6da08954f21e839e117c269f914ec84bfb364f944788cc7";
     cmd = [
       "tunnel"
       # The image's build binds the metrics server (with /debug/pprof) to 0.0.0.0, which
