@@ -5,7 +5,13 @@ name: Cluster check
 # service account nebus-ci from environment omni. See docs/cluster.md#cluster-check.
 
 "on":
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      test:
+        description: >-
+          Tests to run, as regular expressions for cilium connectivity test --test,
+          separated by commas; empty runs every test
+        type: string
 
 concurrency:
   group: cluster-check
@@ -72,9 +78,48 @@ jobs:
       # Some test pods use the host network, which the default Pod Security level
       # (baseline) rejects.
       - name: Run Cilium's connectivity test
-        run: >-
-          cilium connectivity test
-          --namespace-labels pod-security.kubernetes.io/enforce=privileged
+        id: connectivity
+        env:
+          TEST: ${{ inputs.test }}
+        run: |-
+          echo "CONNECTIVITY_START=$(date --utc +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_ENV}"
+          args=(--namespace-labels pod-security.kubernetes.io/enforce=privileged)
+          if [[ -n "${TEST}" ]]; then
+            args+=(--test "${TEST}")
+          fi
+          cilium connectivity test "${args[@]}"
+      # Envoy's TLS and upstream counters on each node since Envoy started (above zero
+      # only), and the warnings and errors of Envoy, the agents and the operator during the
+      # test. Envoy logs TLS handshake errors only at debug, below its level info. A
+      # rejected xDS update can carry a TLS secret, so the agent's copy of Envoy's reason
+      # (after "xdsDetail=" or "NACK received: ") is cut; Envoy's own message starts with
+      # the rejected update's first field and continues on lines the filter drops.
+      # kubectl exec uses SPDY, as in the load test.
+      - name: Show Cilium's proxy diagnostics
+        if: ${{ failure() && steps.connectivity.outcome == 'failure' }}
+        timeout-minutes: 10
+        env:
+          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
+        run: |-
+          filter='ssl|tls_wrapper|upstream_cx_connect_(fail|timeout)|upstream_cx_none_healthy'
+          filter+='|upstream_rq_5xx'
+          for pod in $(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
+            --output name); do
+            echo "::group::Envoy counters through ${pod}"
+            kubectl exec --namespace kube-system "${pod}" -- cilium-dbg envoy admin metrics \
+              --filter "${filter}" \
+              | grep --invert-match --extended-regexp '^#| 0$' || true
+            echo "::endgroup::"
+          done
+          for selector in k8s-app=cilium-envoy k8s-app=cilium io.cilium/app=operator; do
+            echo "::group::Warnings and errors of ${selector}"
+            kubectl logs --namespace kube-system --selector "${selector}" \
+              --prefix --since-time "${CONNECTIVITY_START}" --tail -1 \
+              | grep --ignore-case --extended-regexp \
+                'level=(warn|error)|\]\[(warning|error|critical)\]' \
+              | sed --regexp-extended 's/(xdsDetail=|NACK received: ).*/\1(cut)/' || true
+            echo "::endgroup::"
+          done
       - name: Remove the test namespaces
         if: ${{ always() && steps.kubeconfig.outcome == 'success' }}
         run: >-
