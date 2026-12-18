@@ -1,8 +1,9 @@
 # Cluster
 
 Status: synced; cluster `nebus` runs (2026-12-12, [verification](#verification)). The
-[load test](#load-test) failed narrowly (2026-12-12), and the owner's choice between the
-two fallbacks under [control planes](#control-planes) is pending. Phase 3 of
+[load test](#load-test) failed narrowly (2026-12-12); all three nodes stay control
+planes, with requests and limits on every application ([control
+planes](#control-planes)). Phase 3 of
 [issue 11](https://github.com/risu729/nebus/issues/11).
 
 [`omni/cluster-template.yaml`](../omni/cluster-template.yaml) is the cluster: Omni
@@ -25,9 +26,14 @@ The cost: Talos asks for 2 cores on a control plane
 and `nebus-2` and `nebus-3` have one ([infrastructure](infrastructure.md#nodes)). Talos
 does not enforce it, and etcd runs outside Kubernetes with twice the kubelet's CPU
 weight (`pkg/machinery/constants/constants.go` in Talos v1.14.8). Whether one core is
-enough is measured by the [load test](#load-test) while the cluster is empty. If it
-fails, the owner chooses between limiting applications with requests and limits, and
-recreating the empty cluster with `nebus-1` as the only control plane.
+enough was measured by the [load test](#load-test) while the cluster was empty. It
+failed narrowly: no etcd leader changed, but the WAL fsync p99 reached 10.3 ms against
+10 ms, and etcd logged warnings under the heaviest scenarios
+([verification](#verification)). So every application container sets CPU and memory
+requests and limits, which keep applications from taking the CPU and memory etcd needs
+(they do not limit disk I/O), and the nodes stay control planes (owner, 2026-12-18 15:43
+UTC (2026-12-19 00:43 JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md#decision)).
+Nothing enforces the rule in the cluster yet.
 
 | Machine (Omni UUID) | Host | OCPU | OCI instance |
 | --- | --- | --- | --- |
