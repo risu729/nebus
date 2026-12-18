@@ -1,8 +1,8 @@
-amends "https://raw.githubusercontent.com/risu729/hk-config/v5.1.1/presets.pkl"
+amends "https://raw.githubusercontent.com/risu729/hk-config/v7.0.0/presets.pkl"
 
-import "https://raw.githubusercontent.com/risu729/hk-config/v5.1.1/helpers.pkl"
+import "https://raw.githubusercontent.com/risu729/hk-config/v7.0.0/helpers.pkl"
 
-// sops writes hosts/*/secrets.yaml: ciphertext on long lines that ryl, typos and
+// sops writes hosts/*/secrets.yaml: ciphertext on long lines that ryl and
 // betterleaks would read as text. Edit it only with `sops` (docs/tamia.md).
 // omni/cilium/cilium.yaml is Helm's output, kept byte for byte so that `mise run
 // omni:check` can compare it with a fresh render (docs/cluster.md#cilium).
@@ -16,7 +16,6 @@ steps = (
       "tombi"
       "rumdl"
       "yaml"
-      "typos"
       "hygiene"
       "mise"
       "hk-validate"

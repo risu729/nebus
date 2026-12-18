@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>risu729/renovate-config#3.25.1"],
+  "extends": ["github>risu729/renovate-config#3.26.0"],
   "packageRules": [
     {
       "description": "The OCI workflow applies merged oci/ changes automatically, so review them before merging (ADR 0001, 2026-12-09). Overrides the preset's automerge. See docs/development.md.",

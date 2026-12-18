@@ -38,12 +38,11 @@ The tasks live in [`mise.toml`](../mise.toml) under `[tasks]`. A file task goes 
 
 | Step or group | Checks |
 | --- | --- |
-| `github-actions` | jactionlint (pedantic), pinact, ghalint (workflows and `action.yml`), zizmor (pedantic) |
+| `github-actions` | arbitre (pedantic, online; workflows and `action.yml`), gh-actions-lock (`.github/workflows/actions.lock`) |
 | `oxfmt` | JSON formatting |
 | `tombi` | TOML lint and formatting |
 | `rumdl` | Markdown lint and formatting |
 | `yaml` | ryl (YAML lint and formatting) |
-| `typos` | Spelling |
 | `hygiene` | Line endings, final newlines, whitespace, merge markers, symlinks, shebangs |
 | `mise` | mise configuration formatting and task validation |
 | `hk-validate`, `pkl-format` | hk configuration |
@@ -61,8 +60,8 @@ root: today only [`oci/`](../oci/). The validate step sets
 `~/.tflint.hcl`. `mise run tofu:init:oci` installs the locked providers without
 connecting to the state backend.
 
-Checks need no cloud credentials. pinact and zizmor's online audits read upstream
-action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
+Checks need no cloud credentials. arbitre's online lookups read upstream actions with
+the `GITHUB_TOKEN` that CI passes (the job's read-only token).
 
 ## OpenTofu
 

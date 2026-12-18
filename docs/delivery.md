@@ -32,7 +32,8 @@ deploy is in [infrastructure](infrastructure.md) (`oci/`) and [tamia](tamia.md)
   dispatch ([cluster](cluster.md#load-test)).
 
 Every workflow starts with `permissions: {}` and grants each job only what it needs;
-actions are pinned to full commit SHAs and checked by pinact, ghalint and zizmor.
+actions are referenced by release tag, `.github/workflows/actions.lock` records the
+commit of each tag, and arbitre and gh-actions-lock check them.
 
 ## Repository configuration
 
@@ -54,7 +55,8 @@ The settings follow risu729/pateat's "Repository configuration" (its
   as root ([tamia](tamia.md#changes-and-deployment)). Created on 2026-12-10 13:22 UTC
   (22:22 JST) after the owner agreed at 13:16 UTC (22:16 JST).
 - Actions: read-only default workflow permissions, Actions may not create or approve
-  PRs, every action must be pinned to a full commit SHA (`sha_pinning_required`),
+  PRs, every action must be pinned to a full commit SHA (`sha_pinning_required`; the
+  lockfile satisfies it for the workflows it lists),
   workflows from all external fork contributors need approval, and artifacts and logs
   are kept for 90 days.
 - Secret scanning with push protection, Dependabot security updates and immutable
