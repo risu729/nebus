@@ -59,7 +59,7 @@ jobs:
       - name: Check all configuration and documentation
         run: mise run check
         env:
-          # Read-only job token for the upstream lookups of pinact and zizmor's online audits.
+          # Read-only job token for arbitre's online lookups of upstream actions.
           GITHUB_TOKEN: ${{ github.token }}
 
   tamia:

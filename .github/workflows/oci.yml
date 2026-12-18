@@ -33,7 +33,7 @@ name: OCI
 # Share the previous main concurrency group. GitHub may replace a pending run.
 concurrency:
   group: oci-refs/heads/main
-  # Required by arbitre to keep an in-flight apply running.
+  # Keep an in-flight apply running.
   cancel-in-progress: false
 
 permissions: {}
