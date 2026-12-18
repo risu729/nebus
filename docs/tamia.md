@@ -201,9 +201,12 @@ updates often) or at the next reboot, 16:55 UTC (01:55 JST), whichever comes fir
 After the PR is merged, the old `testing-tamia` is no longer on top of `main`, and comin
 records an error on every poll until the branch is moved.
 
-If a commit of `main` fails to evaluate or build on tamia, comin records the error,
-keeps the running system and does not retry that commit; it tries again at the next
-commit or when comin restarts, at the daily reboot at the latest.
+If a commit of `main` fails to evaluate or build on tamia, comin records the error and
+keeps the running system. It does not evaluate a failed commit again until the next
+commit or until comin restarts, at the daily reboot at the latest. A failed build is
+retried every 30 seconds with no limit (comin's defaults since v0.15.0:
+`services.comin.buildRetryTimer = 30`, `services.comin.buildAttemptsLimit = 0`) until it
+succeeds or a newer commit replaces it.
 
 Pushing to `testing-tamia` runs code as root on tamia without a PR or CI, so the
 `testing-tamia` ruleset lets only the repository admin create, update or delete it
