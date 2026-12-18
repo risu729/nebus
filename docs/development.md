@@ -2,7 +2,9 @@
 
 ## Toolchain
 
-Use Linux or WSL with mise. The tool lock targets `linux-x64`, matching hosted CI.
+Use Linux or WSL with mise. The tool lock targets mise's default platforms without Intel
+macOS and Windows (`linux-x64`, `linux-x64-musl`, `linux-arm64`, `linux-arm64-musl`,
+`macos-arm64`; owner decision, 2026-12-18).
 
 `mise.toml` pins every tool: hk and the shared checks, OpenTofu and TFLint, and for the
 cluster Helm, `omnictl`, `kubectl`, cilium-cli and `talosctl` ([cluster](cluster.md)).
