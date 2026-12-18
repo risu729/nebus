@@ -97,15 +97,15 @@ checksum = "sha256:dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4
 url = "https://dl.k8s.io/v1.37.4/bin/linux/amd64/kubectl"
 
 [[tools.omnictl]]
-version = "1.15.0"
+version = "1.15.1"
 backend = "aqua:siderolabs/omni/omnictl"
-specifiers = ["1.15.0"]
+specifiers = ["1.15.1"]
 
 [tools.omnictl."platforms.linux-x64"]
-checksum = "sha256:d7191065813295a418baf2693eb8b11d8a73f639027b01d878d0fe1260f1591f"
+checksum = "sha256:9341f9ff3f9b473d49894990d2495834ec9179313eec0934307f553bb3f3570e"
 checksum_source = "mise-versions"
-url = "https://github.com/siderolabs/omni/releases/download/v1.15.0/omnictl-linux-amd64"
-url_api = "https://api.github.com/repos/siderolabs/omni/releases/assets/885204624"
+url = "https://github.com/siderolabs/omni/releases/download/v1.15.1/omnictl-linux-amd64"
+url_api = "https://api.github.com/repos/siderolabs/omni/releases/assets/896897944"
 
 [[tools.opentofu]]
 version = "1.13.12"
