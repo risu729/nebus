@@ -1,7 +1,11 @@
 # Cluster
 
 Status: synced; cluster `nebus` runs (2026-12-12, [verification](#verification)). The
-[cluster check](#cluster-check) and the [load test](#load-test) are next. Phase 3 of
+[load test](#load-test) failed narrowly (2026-12-12); all three nodes stay control
+planes, with requests and limits on every application
+([control planes](#control-planes)). The connectivity test failed in four TLS
+interception tests (2026-12-18, [verification](#verification)); the cause is not known
+yet. Phase 3 of
 [issue 11](https://github.com/risu729/nebus/issues/11).
 
 [`omni/cluster-template.yaml`](../omni/cluster-template.yaml) is the cluster: Omni
@@ -24,9 +28,14 @@ The cost: Talos asks for 2 cores on a control plane
 and `nebus-2` and `nebus-3` have one ([infrastructure](infrastructure.md#nodes)). Talos
 does not enforce it, and etcd runs outside Kubernetes with twice the kubelet's CPU
 weight (`pkg/machinery/constants/constants.go` in Talos v1.14.8). Whether one core is
-enough is measured by the [load test](#load-test) while the cluster is empty. If it
-fails, the owner chooses between limiting applications with requests and limits, and
-recreating the empty cluster with `nebus-1` as the only control plane.
+enough was measured by the [load test](#load-test) while the cluster was empty. It
+failed narrowly: no etcd leader changed, but the WAL fsync p99 reached 10.3 ms against
+10 ms, and etcd logged warnings under the heaviest scenarios
+([verification](#verification)). So every application container sets CPU and memory
+requests and limits, which keep applications from taking the CPU and memory etcd needs
+(they do not limit disk I/O), and the nodes stay control planes (owner, 2026-12-18 15:43
+UTC (2026-12-19 00:43 JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md#decision)).
+Nothing enforces the rule in the cluster yet.
 
 | Machine (Omni UUID) | Host | OCPU | OCI instance |
 | --- | --- | --- | --- |
@@ -250,12 +259,14 @@ namespace and the ClusterRole and its binding (label
   `RUNNING Ready (3/3)` with `Kubernetes Upgrade Done` about two minutes later. A node
   becomes Ready only with a working CNI, so Cilium was running; its connectivity test
   is the [cluster check](#cluster-check).
+
 - 2026-12-12 04:42 UTC (13:42 JST), the first
   [cluster check](https://github.com/risu729/nebus/actions/runs/48932160794): every node
   had an `InternalIP` and a pod range of each family, and `cilium status` was ready. The
   connectivity test ran until the job's old 60-minute limit cancelled it at 05:42 UTC
   (14:42 JST), in test 109 of 138 (`dns-only`): the 69 tests that finished passed and 39
   were skipped. It decided nothing about Kubernetes 1.36 yet.
+
 - 2026-12-12 05:45 UTC (14:45 JST), a trial
   [load test](https://github.com/risu729/nebus/actions/runs/48937946408) with
   `minutes: 2`. The scenarios, the etcd `fio` run and the reboot of `nebus-1` (back in
@@ -268,3 +279,51 @@ namespace and the ClusterRole and its binding (label
   [PR 109](https://github.com/risu729/nebus/pull/109) answered with SPDY, retries, a
   summed histogram and the time of each failed try; whether that is enough is for the
   next trial.
+
+- 2026-12-12 09:49 UTC (18:49 JST), a second trial
+  [load test](https://github.com/risu729/nebus/actions/runs/48959797521) with
+  `minutes: 2`, after [PR 109](https://github.com/risu729/nebus/pull/109): every scrape
+  succeeded on its first try, so SPDY and the summed histogram fixed the scrapes.
+
+- 2026-12-12 10:13 UTC (19:13 JST) to 13:03 UTC (22:03 JST), the
+  [load test](https://github.com/risu729/nebus/actions/runs/48961901064) with
+  `minutes: 30`. It failed narrowly:
+
+  | Scenario | Leader changes | WAL fsync p99 (slowest node) | Mutating API p99 | etcd warnings | ConfigMaps per second (created / deleted) | Result |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 0 | 0 | 5.4 ms (`nebus-2`) | 24.8 ms | 0 | | pass |
+  | 1 | 0 | 9.2 ms (`nebus-2`) | 24.9 ms | 0 | | pass |
+  | 2 | 0 | 7.9 ms (`nebus-2`) | 24.9 ms | 0 | | pass |
+  | 3 | 0 | 10.3 ms (`nebus-3`) | 24.9 ms | 0 | | fail |
+  | 4 | 0 | 7.9 ms (`nebus-3`) | 24.9 ms | 2 | 10.0 / 10.0 | fail |
+  | 5 | 0 | 7.9 ms (`nebus-3`) | 32.3 ms | 21 | 9.6 / 9.6 | fail |
+
+  etcd's `fio` run gave fdatasync p99s of 1.7, 3.9 and 2.5 ms on `nebus-1`, `nebus-2`
+  and `nebus-3`. No leader changed, even while `nebus-1` rebooted (12:38 UTC (21:38
+  JST), back in about 80 seconds), and the API's p99 stayed below 35 ms against the 1 s
+  objective. The failures are a WAL fsync p99 0.3 ms over 10 ms with disk and CPU load
+  on both 1-core nodes, and etcd warnings in scenarios 4 and 5. The report counts the
+  warnings but does not show their text.
+
+- 2026-12-12 13:20 UTC (22:20 JST), a
+  [cluster check](https://github.com/risu729/nebus/actions/runs/48979150129) after the
+  load test: dual-stack passed, but `cilium status` failed on 97 `cilium-operator` pods
+  in phase `Failed` (reason `NodeShutdown`) left by the reboot of `nebus-1`, so the
+  connectivity test did not run. [PR 138](https://github.com/risu729/nebus/pull/138)
+  added the step that deletes them.
+
+- 2026-12-18 15:39 UTC (2026-12-19 00:39 JST), a
+  [cluster check](https://github.com/risu729/nebus/actions/runs/50328890681): dual-stack
+  passed, the new step deleted the failed operator pods, `cilium status` was ready, and
+  the connectivity test finished in 55 minutes with 5 of 82 tests failed (13 of 1167
+  actions) and 56 skipped:
+  - `client-egress-l7-tls-headers-sni`, `client-egress-l7-tls-headers`,
+    `client-egress-l7-extra-tls-headers` and `client-egress-l7-tls-headers-port-range`:
+    every client pod's request to `one.one.one.one` through TLS interception got HTTP
+    503. The first of them passed in the
+    [first cluster check](https://github.com/risu729/nebus/actions/runs/48932160794) on
+    2026-12-12 with the same Talos, Kubernetes and Cilium versions; the other three ran
+    only now. The cause is not known yet.
+  - `check-log-errors`: one warning of the Cilium agent from 2026-12-12 12:40 UTC
+    (21:40 JST), during the reboot of `nebus-1`,
+    `Attempt to remove non-existing IP from ipcache layer` (2 occurrences).

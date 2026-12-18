@@ -182,6 +182,14 @@ Where to start:
   cluster checks that one core is enough before any application runs; if it fails,
   the owner chooses between limiting applications and recreating the empty cluster
   with `nebus-1` as the only control plane ([cluster](../cluster.md#control-planes)).
+- 2026-12-18 15:43 UTC (2026-12-19 00:43 JST), after the
+  [load test](../cluster.md#load-test) failed narrowly: all three nodes stay control
+  planes, and every application container in the cluster sets CPU and memory requests
+  and limits. No etcd leader changed in any scenario and the API's mutating p99 stayed
+  near 32 ms or below, against a limit of 1 s; what failed was the WAL fsync p99 (10.3
+  ms against 10 ms in scenario 3) and etcd's warnings in scenarios 4 and 5. Recreating
+  the cluster with `nebus-1` as the only control plane would give that up for the loss
+  of etcd's redundancy.
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that implement
