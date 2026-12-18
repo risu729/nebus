@@ -148,15 +148,16 @@ directory. The job:
    ([`check-dual-stack.sh`](../.github/scripts/check-dual-stack.sh)), and writes them
    to the job summary;
 2. lists the Cilium operator pods in phase `Failed` (label `io.cilium/app=operator` in
-   `kube-system`) with their node and reason in the job summary, and deletes them. A
-   reboot without a cordon, as in the [load test](#load-test), marks the node
-   `NotReady`; the operator tolerates `node.kubernetes.io/not-ready`, so its
-   replacement pods keep landing on that node, and the kubelet rejects each with
-   reason `NodeShutdown`. cilium-cli 0.20.3 ignores pods rejected for some reasons
-   (`IsSupersededPodRejection`), but not this one, and counts each as an error. Talos
+   `kube-system`) with their node and reason in the job summary, and deletes them.
+   While a node reboots without a cordon, as in the [load test](#load-test), the
+   kubelet kills the operator pod there (reason `Terminated`). The operator tolerates
+   `node.kubernetes.io/not-ready`, so its replacements may be scheduled back onto that
+   node, and the shutting-down kubelet rejects each (reason `NodeShutdown`).
+   cilium-cli 0.20.3 ignores pods rejected for some reasons
+   (`IsSupersededPodRejection`), but not these two, and counts each as an error. Talos
    sets `--terminated-pod-gc-threshold` to 100, so kube-controller-manager removes
-   them only beyond 100 terminated pods in the cluster. The step can go once
-   cilium-cli ignores `NodeShutdown`;
+   them only beyond 100 terminated pods in the cluster. The step can go once cilium-cli
+   ignores both reasons;
 3. waits for `cilium status`;
 4. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
    (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled

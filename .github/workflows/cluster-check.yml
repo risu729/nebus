@@ -49,12 +49,13 @@ jobs:
             --user cluster-check --ttl 3h > /dev/null
       - name: Check dual-stack
         run: .github/scripts/check-dual-stack.sh >> "${GITHUB_STEP_SUMMARY}"
-      # A reboot without a cordon, as in the load test, marks the node NotReady. The
-      # operator tolerates node.kubernetes.io/not-ready, so its replacement pods keep
-      # landing on that node, and the kubelet rejects each with reason NodeShutdown.
-      # cilium-cli 0.20.3 ignores rejected pods of some reasons, but not this one, and
-      # counts each as an error; Talos removes terminated pods only beyond 100 in the
-      # cluster (docs/cluster.md#cluster-check).
+      # While a node reboots without a cordon, as in the load test, the operator pod there
+      # is killed (reason Terminated), and its replacements may be scheduled back onto the
+      # NotReady node, which the operator tolerates; the shutting-down kubelet rejects
+      # each (reason NodeShutdown). cilium-cli 0.20.3 ignores pods rejected for some
+      # reasons, but not these, and counts each as an error; kube-controller-manager
+      # removes terminated pods only beyond Talos's threshold of 100
+      # (docs/cluster.md#cluster-check).
       - name: Remove failed Cilium operator pods
         run: |-
           selector=(--namespace kube-system --selector io.cilium/app=operator
