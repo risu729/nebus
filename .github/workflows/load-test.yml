@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install locked tools
-        uses: jdx/mise-action@v5.6.0
+        uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.11
       # The kubeconfig holds a token valid as long as the job may run; the talosconfig
