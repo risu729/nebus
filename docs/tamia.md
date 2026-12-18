@@ -206,7 +206,7 @@ keeps the running system. It does not evaluate a failed commit again until the n
 commit or until comin restarts, at the daily reboot at the latest. A failed build is
 retried every 30 seconds with no limit (comin's defaults since v0.15.0:
 `services.comin.buildRetryTimer = 30`, `services.comin.buildAttemptsLimit = 0`) until it
-succeeds or a newer commit replaces it.
+succeeds, a newer commit replaces it, or comin restarts.
 
 Pushing to `testing-tamia` runs code as root on tamia without a PR or CI, so the
 `testing-tamia` ruleset lets only the repository admin create, update or delete it
