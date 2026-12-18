@@ -36,7 +36,11 @@ def parse(path):
         match = LINE.match(line)
         if not match:
             continue
-        name, labels, value = match.group(1), dict(LABEL.findall(match.group(2) or "")), float(match.group(3))
+        name, labels, value = (
+            match.group(1),
+            dict(LABEL.findall(match.group(2) or "")),
+            float(match.group(3)),
+        )
         if name == "etcd_server_leader_changes_seen_total":
             leader = value
         elif name == "etcd_server_is_leader":
@@ -68,7 +72,11 @@ def quantile(q, buckets):
         if count >= rank:
             if math.isinf(le):
                 return lower
-            return lower + (le - lower) * (rank - below) / (count - below) if count > below else le
+            return (
+                lower + (le - lower) * (rank - below) / (count - below)
+                if count > below
+                else le
+            )
         lower, below = le, count
     return lower
 
@@ -82,7 +90,7 @@ def merge(histograms):
 
 
 def timestamp(text):
-    return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    return datetime.fromisoformat(text).timestamp()
 
 
 def etcd_warnings(directory):
@@ -90,16 +98,21 @@ def etcd_warnings(directory):
     lines = set()
     for path in directory.glob("etcd-*.log"):
         node = "-".join(path.stem.split("-")[-2:])  # etcd-<scenario>-nebus-<n>
-        lines.update((node, line) for line in path.read_text(errors="replace").splitlines())
+        lines.update(
+            (node, line) for line in path.read_text(errors="replace").splitlines()
+        )
     times = []
     for _, line in lines:
         if "{" not in line:
             continue
         try:
-            entry = json.loads(line[line.index("{"):])
+            entry = json.loads(line[line.index("{") :])
         except ValueError:
             continue
-        if any(warning in str(entry.get("msg", "")) for warning in WARNINGS) and "ts" in entry:
+        if (
+            any(warning in str(entry.get("msg", "")) for warning in WARNINGS)
+            and "ts" in entry
+        ):
             times.append(timestamp(entry["ts"]))
     return times
 
@@ -179,7 +192,9 @@ def main():
                 or last[3].get(math.inf, 0) < first[3].get(math.inf, 0)
             )
             if restarted != (node == rebooted):
-                missing.append(f"{node} ({'restarted' if restarted else 'did not restart'})")
+                missing.append(
+                    f"{node} ({'restarted' if restarted else 'did not restart'})"
+                )
                 continue
             if not restarted:
                 # A rebooted member counts the leader it meets again; the others did not
@@ -210,7 +225,11 @@ def main():
             and warning_count == 0
         )
         passed &= ok
-        changes_text = "n/a" if leader_changes is None else f"{leader_changes:.0f} (allowed {allowed})"
+        changes_text = (
+            "n/a"
+            if leader_changes is None
+            else f"{leader_changes:.0f} (allowed {allowed})"
+        )
         if missing:
             changes_text += f"; no usable metrics from {', '.join(missing)}"
         slowest_node = max(fsyncs, key=lambda n: fsyncs[n] or 0) if fsyncs else ""

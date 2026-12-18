@@ -43,6 +43,8 @@ The tasks live in [`mise.toml`](../mise.toml) under `[tasks]`. A file task goes 
 | `tombi` | TOML lint and formatting |
 | `rumdl` | Markdown lint and formatting |
 | `ryl` | ryl (YAML lint and formatting) |
+| `shell` | shellcheck and shfmt (`.github/scripts/*.sh`, `.github/load-test/*.sh`) |
+| `ruff` | Python lint and formatting (`.github/scripts/load-test-report.py`) |
 | `hygiene` | Line endings, final newlines, whitespace, merge markers, symlinks, shebangs |
 | `mise` | mise configuration formatting and task validation |
 | `hk-validate`, `pkl` | hk configuration (`pkl` holds pkl and pkl-format) |
