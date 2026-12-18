@@ -167,7 +167,10 @@ directory. The job:
    sets `--terminated-pod-gc-threshold` to 100, so kube-controller-manager removes
    them only beyond 100 terminated pods in the cluster. The step can go once cilium-cli
    ignores both reasons;
-3. waits for `cilium status`;
+3. with input `restart-envoy`, deletes the Cilium Envoy pods (label
+   `k8s-app=cilium-envoy`), which their DaemonSet recreates; the DaemonSet itself
+   does not change, so Omni's manifest sync has nothing to restore. It waits until
+   the DaemonSet is ready again, then for `cilium status`;
 4. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
    (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
    `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use the
