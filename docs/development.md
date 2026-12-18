@@ -27,7 +27,7 @@ mise run check
 
 The tasks live in [`mise.toml`](../mise.toml) under `[tasks]`. A file task goes in
 `mise-tasks/`, which mise loads by default; there is no `tasks.toml` or
-`[task_config] includes` (owner decision, 2026-12-18).
+`[task_config] includes` (owner decision 2026-12-18 18:04 UTC (12-19 03:04 JST)).
 
 ## Checks
 
