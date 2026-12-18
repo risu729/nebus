@@ -88,21 +88,25 @@ jobs:
             args+=(--test "${TEST}")
           fi
           cilium connectivity test "${args[@]}"
-      # Envoy's counters of upstream and TLS failures on each node, and the warnings and
-      # errors of Envoy, the agents and the operator during the test. They hold names and
-      # addresses but no secret values. kubectl exec uses SPDY, as in the load test.
+      # Envoy's TLS and upstream counters on each node since it started (above zero only),
+      # and the warnings and errors of Envoy, the agents and the operator during the test.
+      # Envoy logs the cause of an upstream failure only at debug, below its level info.
+      # A rejected xDS update can carry a TLS secret: the agent logs Envoy's reason in
+      # xdsDetail, which is cut, and Envoy's own message continues on lines that do not
+      # match. kubectl exec uses SPDY, as in the load test.
       - name: Show Cilium's proxy diagnostics
         if: ${{ failure() && steps.connectivity.outcome == 'failure' }}
+        timeout-minutes: 10
         env:
           KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
         run: |-
+          filter='ssl|tls_wrapper|upstream_cx_connect|upstream_cx_none_healthy|upstream_rq_5xx'
           for pod in $(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
             --output name); do
             echo "::group::Envoy counters through ${pod}"
-            kubectl exec --namespace kube-system "${pod}" --container cilium-agent -- \
-              cilium-dbg envoy admin metrics \
-              --filter 'ssl|upstream_cx_connect_fail|upstream_cx_none_healthy|upstream_rq_5xx' \
-              | grep --invert-match --extended-regexp ' 0(\.0+)?$' || true
+            kubectl exec --namespace kube-system "${pod}" -- cilium-dbg envoy admin metrics \
+              --filter "${filter}" \
+              | grep --invert-match --extended-regexp '^#| 0$' || true
             echo "::endgroup::"
           done
           for selector in k8s-app=cilium-envoy k8s-app=cilium io.cilium/app=operator; do
@@ -110,7 +114,8 @@ jobs:
             kubectl logs --namespace kube-system --selector "${selector}" \
               --prefix --since-time "${CONNECTIVITY_START}" --tail -1 \
               | grep --ignore-case --extended-regexp \
-                'level=(warn|error)|\]\[(warning|error|critical)\]' || true
+                'level=(warn|error)|\]\[(warning|error|critical)\]' \
+              | sed --regexp-extended 's/xdsDetail=.*/xdsDetail=(cut)/' || true
             echo "::endgroup::"
           done
       - name: Remove the test namespaces
