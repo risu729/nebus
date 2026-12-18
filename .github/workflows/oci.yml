@@ -1,18 +1,11 @@
 name: OCI
 
-# Plans oci/ on PRs and applies it after a merge to main. State is in R2 bucket
-# nebus-tfstate, encrypted by OpenTofu. Logs show only the planned resource addresses
+# Apply on main only. The CI workflow requires a read-only preview on relevant PRs.
+# OpenTofu encrypts state in nebus-tfstate. Logs show only resource addresses
 # and actions, never attribute values: this repository and its logs are public.
 # See docs/infrastructure.md.
 
 "on":
-  pull_request:
-    paths:
-      - oci/**
-      - .github/workflows/oci.yml
-      - .github/scripts/oci*
-      - mise.toml
-      - mise.lock
   push:
     branches:
       - main
@@ -37,10 +30,11 @@ name: OCI
           - replace
           - forget
 
-# One run per PR, newest wins; applies on main queue and never cancel each other.
+# Share the previous main concurrency group. GitHub may replace a pending run.
 concurrency:
-  group: oci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: oci-refs/heads/main
+  # Required by zizmor to keep an in-flight apply running.
+  cancel-in-progress: false
 
 permissions: {}
 
@@ -53,42 +47,6 @@ env:
   TF_INPUT: "false"
 
 jobs:
-  plan:
-    name: Plan
-    # Fork PRs get no secrets and are turned off for this repository anyway.
-    if: >-
-      ${{ github.event_name == 'pull_request'
-      && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    environment: oci-plan
-    permissions:
-      contents: read
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install locked tools
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          version: 2026.12.6
-      - name: Plan with read-only credentials
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          TF_VAR_state_passphrase: ${{ secrets.STATE_PASSPHRASE }}
-          TF_VAR_private_key: ${{ secrets.OCI_PRIVATE_KEY }}
-          TF_VAR_tenancy_ocid: ${{ vars.OCI_TENANCY_OCID }}
-          TF_VAR_user_ocid: ${{ vars.OCI_USER_OCID }}
-          TF_VAR_fingerprint: ${{ vars.OCI_FINGERPRINT }}
-          TF_VAR_compartment_ocid: ${{ vars.OCI_COMPARTMENT_OCID }}
-          # The join token stays in oci-apply, which only main can use. Instances
-          # ignore metadata changes, so a placeholder plans the same actions.
-          TF_VAR_omni_join_config: placeholder for PR plans
-          MODE: preview
-        run: bash .github/scripts/oci.sh
-
   apply:
     name: Apply
     if: >-
