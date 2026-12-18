@@ -167,11 +167,13 @@ jobs:
           failed=0
           for pod in $(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
             --output name); do
-            reply=$(kubectl exec --namespace kube-system "${pod}" -- \
-              cilium-dbg envoy admin logging set loggers connection=info pool=info) &&
-              grep --quiet --line-regexp '  connection: info' <<< "${reply}" &&
-              grep --quiet --line-regexp '  pool: info' <<< "${reply}" ||
-              { echo "::error::Envoy's logging was not restored through ${pod}"; failed=1; }
+            if ! reply=$(kubectl exec --namespace kube-system "${pod}" -- \
+              cilium-dbg envoy admin logging set loggers connection=info pool=info) ||
+              ! grep --quiet --line-regexp '  connection: info' <<< "${reply}" ||
+              ! grep --quiet --line-regexp '  pool: info' <<< "${reply}"; then
+              echo "::error::Envoy's logging was not restored through ${pod}"
+              failed=1
+            fi
           done
           exit "${failed}"
       - name: Remove the test namespaces
