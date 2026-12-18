@@ -176,8 +176,9 @@ directory. The job:
 4. waits for `cilium status`;
 5. with input `envoy-debug`, sets Envoy's loggers `connection` and `pool` to `debug`
    through each node's agent (`cilium-dbg envoy admin logging set loggers`), so that
-   Envoy logs each TLS error and why each upstream connection failed; a later step sets
-   them back to `info`, also when the test failed. It serves the same investigation as
+   Envoy logs each TLS error and the reason of each upstream disconnect; a later step
+   sets them back to `info`, also when the test failed. Both steps check Envoy's reply,
+   because `cilium-dbg` does not. It serves the same investigation as
    `restart-envoy`;
 6. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
    (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
@@ -191,7 +192,8 @@ directory. The job:
    counters are the main evidence. A rejected xDS update can carry a TLS secret, so the
    agent's copy of Envoy's reason is cut and Envoy's own message shows only its first
    line: the step does not show why an update was rejected. With `envoy-debug`, it
-   also shows Envoy's debug lines with `TLS_error` or `failure reason`;
+   also shows Envoy's debug lines with `TLS_error` or a non-empty `failure reason`, the
+   direct evidence;
 8. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
    test failed.
 
