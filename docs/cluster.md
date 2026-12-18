@@ -174,19 +174,27 @@ directory. The job:
    the TLS interception failures of 2026-12-18 ([verification](#verification)), and
    can go once that is settled;
 4. waits for `cilium status`;
-5. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
+5. with input `envoy-debug`, sets Envoy's loggers `connection` and `pool` to `debug`
+   through each node's agent (`cilium-dbg envoy admin logging set loggers`), so that
+   Envoy logs each TLS error and the reason of each upstream disconnect; a later step
+   sets them back to `info`, also when the test failed. Both steps check Envoy's reply,
+   because `cilium-dbg` does not. The input serves the same investigation as
+   `restart-envoy`;
+6. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
    (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
    `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use the
    host network, which Talos's default level `baseline` rejects. Input `test` passes
    its regular expressions to `--test`, to run only some tests; empty runs them all;
-6. when the test failed, shows Envoy's TLS and upstream counters on each node since
+7. when the test failed, shows Envoy's TLS and upstream counters on each node since
    Envoy started, only those above zero (`cilium-dbg envoy admin metrics`), and the
    warnings and errors that Envoy, the agents and the operator logged during the test.
    Envoy logs TLS handshake errors only at debug, below its level `info`, so the
    counters are the main evidence. A rejected xDS update can carry a TLS secret, so the
    agent's copy of Envoy's reason is cut and Envoy's own message shows only its first
-   line: the step does not show why an update was rejected;
-7. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
+   line: the step does not show why an update was rejected. With `envoy-debug`, it
+   also shows Envoy's debug lines with `TLS_error` or a non-empty `failure reason`, the
+   direct evidence;
+8. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
    test failed.
 
 Some tests also apply cluster-wide policies and CIDR groups that select only the test
