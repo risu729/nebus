@@ -16,6 +16,8 @@ steps = (
       "tombi"
       "rumdl"
       "ryl"
+      "shell"
+      "ruff"
       "hygiene"
       "mise"
       "hk-validate"
