@@ -147,12 +147,18 @@ directory. The job:
 1. checks that every node has an `InternalIP` and a pod range of each family
    ([`check-dual-stack.sh`](../.github/scripts/check-dual-stack.sh)), and writes them
    to the job summary;
-2. waits for `cilium status`;
-3. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
+2. deletes the Cilium operator pods in phase `Failed` (label `io.cilium/app=operator`
+   in `kube-system`), and lists them in the job summary. A node's graceful shutdown, on
+   a reboot or an Omni upgrade, rejects each operator pod scheduled onto it, and the
+   operator tolerates every taint, so they pile up: 97 after the load test's reboot of
+   `nebus-1`. kube-controller-manager keeps them until 12,500 terminated pods exist,
+   and `cilium status` counts each as an error;
+3. waits for `cilium status`;
+4. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
    (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
    `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use the
    host network, which Talos's default level `baseline` rejects;
-4. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
+5. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
    test failed.
 
 Some tests also apply cluster-wide policies and CIDR groups that select only the test

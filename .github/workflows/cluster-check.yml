@@ -49,6 +49,14 @@ jobs:
             --user cluster-check --ttl 3h > /dev/null
       - name: Check dual-stack
         run: .github/scripts/check-dual-stack.sh >> "${GITHUB_STEP_SUMMARY}"
+      # A node's graceful shutdown (a reboot, or an Omni upgrade) rejects each Cilium
+      # operator pod scheduled onto it, and the operator tolerates every taint, so dozens
+      # pile up in phase Failed. They are kept until 12,500 terminated pods exist, and
+      # `cilium status` counts each as an error (docs/cluster.md#cluster-check).
+      - name: Remove failed Cilium operator pods
+        run: |-
+          kubectl delete pods --namespace kube-system --selector io.cilium/app=operator \
+            --field-selector status.phase=Failed | tee --append "${GITHUB_STEP_SUMMARY}"
       - name: Wait for Cilium
         run: cilium status --wait --wait-duration 10m
       # Some test pods use the host network, which the default Pod Security level
