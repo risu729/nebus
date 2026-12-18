@@ -32,7 +32,7 @@ jobs:
       contents: read
     steps:
       - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -51,9 +51,9 @@ jobs:
             echo 'preview=true' >> "${GITHUB_OUTPUT}"
           fi
       - name: Install locked tools
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@v5.6.0
         with:
-          version: 2026.12.6
+          version: 2026.12.11
       - name: Test OCI plan policy
         run: bash .github/scripts/oci-test.sh
       - name: Check all configuration and documentation
@@ -70,11 +70,11 @@ jobs:
       contents: read
     steps:
       - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Install Nix
-        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        uses: cachix/install-nix-action@v32.1.1
       - name: Check tamia's flake
         run: nix flake check --no-update-lock-file ./hosts/tamia
       - name: Build tamia's system
@@ -97,13 +97,13 @@ jobs:
       contents: read
     steps:
       - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Install locked tools
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@v5.6.0
         with:
-          version: 2026.12.6
+          version: 2026.12.11
       - name: Plan with read-only credentials
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
