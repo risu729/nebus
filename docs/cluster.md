@@ -3,9 +3,9 @@
 Status: synced; cluster `nebus` runs (2026-12-12, [verification](#verification)). The
 [load test](#load-test) failed narrowly (2026-12-12); all three nodes stay control
 planes, with requests and limits on every application
-([control planes](#control-planes)). The connectivity test failed in four TLS
-interception tests (2026-12-18, [verification](#verification)); the cause is not known
-yet. Phase 3 of
+([control planes](#control-planes)). The connectivity test passes except four TLS
+interception tests, which fail on the external test target, not on this cluster
+([Cilium](#cilium)); the next phase deploys applications. Phase 3 of
 [issue 11](https://github.com/risu729/nebus/issues/11).
 
 [`omni/cluster-template.yaml`](../omni/cluster-template.yaml) is the cluster: Omni
@@ -115,6 +115,19 @@ Cilium 1.20 tests Kubernetes up to 1.36
 After the cluster is created, `cilium connectivity test` runs first; if it fails, the
 still-empty cluster is recreated on Kubernetes 1.36, since Kubernetes cannot be
 downgraded in place ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
+
+The test passed except four TLS interception tests ([verification](#verification)).
+Envoy's upstream TLS 1.2 handshakes with `one.one.one.one` fail with `BAD_ECC_CERT`.
+BoringSSL raises it in TLS 1.2 when the server's ECDSA certificate is on a curve the
+client did not offer (`ssl_check_leaf_certificate` in `ssl/ssl_cert.cc`), and Envoy's
+client offers X25519 and P-256 by default (`ClientContextConfigImpl::DEFAULT_CURVES` in
+Envoy 1.39). Which certificate Cloudflare served is not confirmed: the ECDSA
+certificates for `one.one.one.one` in [crt.sh](https://crt.sh/?q=one.one.one.one) are
+on P-256. Restarting Envoy, and Cilium 1.20.6 with every pod replaced, changed nothing.
+So the failure lies between the test's external target and Envoy's defaults, not in
+Kubernetes 1.37 or this cluster: the cluster stays on 1.37, the four tests are known
+failures, and the next phase deploys applications (owner, 2026-12-18 19:42 UTC
+(2026-12-19 04:42 JST)). Nothing in nebus uses TLS interception.
 
 ## Delivery
 
@@ -345,7 +358,33 @@ namespace and the ClusterRole and its binding (label
     503. The first of them passed in the
     [first cluster check](https://github.com/risu729/nebus/actions/runs/48932160794) on
     2026-12-12 with the same Talos, Kubernetes and Cilium versions; the other three ran
-    only now. The cause is not known yet.
+    only now. The runs below found the cause.
   - `check-log-errors`: one warning of the Cilium agent from 2026-12-12 12:40 UTC
     (21:40 JST), during the reboot of `nebus-1`,
     `Attempt to remove non-existing IP from ipcache layer` (2 occurrences).
+
+- 2026-12-18 17:31 UTC (2026-12-19 02:31 JST), a
+  [cluster check](https://github.com/risu729/nebus/actions/runs/50350231630) of the four
+  TLS interception tests only, with the diagnostics of
+  [PR 141](https://github.com/risu729/nebus/pull/141): all 12 requests got 503. The
+  clients' TLS to Envoy succeeded, but every upstream connection from Envoy to
+  `1.1.1.1` and `1.0.0.1` failed (`upstream_cx_connect_fail` and
+  `ssl.connection_error` 384 and 192 on two nodes, no `fail_verify`). Envoy also
+  warned that its initial SDS fetch of a `Secret` timed out.
+
+- 2026-12-18 18:01 UTC (2026-12-19 03:01 JST), the same tests after restarting every
+  Envoy pod ([run](https://github.com/risu729/nebus/actions/runs/50355811350),
+  [PR 146](https://github.com/risu729/nebus/pull/146)): the same failures.
+
+- 2026-12-18 18:34 UTC (2026-12-19 03:34 JST), the same tests on Cilium 1.20.6
+  ([run](https://github.com/risu729/nebus/actions/runs/50361988554),
+  [PR 131](https://github.com/risu729/nebus/pull/131)), which replaced every agent,
+  operator and Envoy pod: the same failures.
+
+- 2026-12-18 19:13 UTC (2026-12-19 04:13 JST), the same tests with Envoy's loggers
+  `connection` and `pool` at debug
+  ([run](https://github.com/risu729/nebus/actions/runs/50368997347),
+  [PR 151](https://github.com/risu729/nebus/pull/151)): all 288 upstream handshakes
+  with `1.1.1.1` and `1.0.0.1` failed with
+  `TLS_error:|268435563:SSL routines:OPENSSL_internal:BAD_ECC_CERT`; the loggers were
+  set back to `info` afterwards. See [Cilium](#cilium) for what it means.
