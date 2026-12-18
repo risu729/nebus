@@ -5,7 +5,13 @@ Status: synced; cluster `nebus` runs (2026-12-12, [verification](#verification))
 planes, with requests and limits on every application
 ([control planes](#control-planes)). The connectivity test passes except four TLS
 interception tests, which fail on the external test target, not on this cluster
-([Cilium](#cilium)); the next phase deploys applications. Phase 3 of
+([Cilium](#cilium)). Nothing runs on it yet: the applications and the exit of the
+Cloudflare virtual network wait in
+[issue 155](https://github.com/risu729/nebus/issues/155),
+[issue 156](https://github.com/risu729/nebus/issues/156),
+[issue 157](https://github.com/risu729/nebus/issues/157) and
+[issue 158](https://github.com/risu729/nebus/issues/158), none of them scheduled (owner,
+2026-12-18 19:48 UTC (2026-12-19 04:48 JST)). Phase 3 of
 [issue 11](https://github.com/risu729/nebus/issues/11).
 
 [`omni/cluster-template.yaml`](../omni/cluster-template.yaml) is the cluster: Omni
@@ -122,12 +128,12 @@ BoringSSL raises it in TLS 1.2 when the server's ECDSA certificate is on a curve
 client did not offer (`ssl_check_leaf_certificate` in `ssl/ssl_cert.cc`), and Envoy's
 client offers X25519 and P-256 by default (`ClientContextConfigImpl::DEFAULT_CURVES` in
 Envoy 1.39). Which certificate Cloudflare served is not confirmed: the ECDSA
-certificates for `one.one.one.one` in [crt.sh](https://crt.sh/?q=one.one.one.one) are
-on P-256. Restarting Envoy, and Cilium 1.20.6 with every pod replaced, changed nothing.
-So the failure lies between the test's external target and Envoy's defaults, not in
-Kubernetes 1.37 or this cluster: the cluster stays on 1.37, the four tests are known
-failures, and the next phase deploys applications (owner, 2026-12-18 19:42 UTC
-(2026-12-19 04:42 JST)). Nothing in nebus uses TLS interception.
+certificates for `one.one.one.one` in [crt.sh](https://crt.sh/?q=one.one.one.one) are on
+P-256. Restarting Envoy, and Cilium 1.20.6 with every pod replaced, changed nothing. So
+the failure lies between the test's external target and Envoy's defaults, not in
+Kubernetes 1.37 or this cluster: the cluster stays on 1.37 and the four tests are known
+failures (owner, 2026-12-18 19:42 UTC (2026-12-19 04:42 JST)). Nothing in nebus uses TLS
+interception.
 
 ## Delivery
 
