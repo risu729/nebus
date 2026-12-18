@@ -90,7 +90,7 @@ jobs:
       - name: Wait for Cilium
         run: cilium status --wait --wait-duration 10m
       # Envoy runs at level info and logs TLS errors only at debug. Loggers `connection`
-      # (TLS errors of each connection) and `pool` (why an upstream connection failed)
+      # (TLS errors of each connection) and `pool` (reasons of upstream disconnects)
       # go to debug through each node's agent; a later step sets them back to info.
       - name: Raise Envoy's connection logging
         id: envoy-debug
@@ -101,8 +101,10 @@ jobs:
         # cilium-dbg prints Envoy's reply without checking its status, so the reply
         # must list both loggers at the new level.
         run: |-
-          for pod in $(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
-            --output name); do
+          pods=$(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
+            --output name)
+          test -n "${pods}"
+          for pod in ${pods}; do
             reply=$(kubectl exec --namespace kube-system "${pod}" -- \
               cilium-dbg envoy admin logging set loggers connection=debug pool=debug)
             grep --quiet --line-regexp '  connection: debug' <<< "${reply}"
@@ -165,8 +167,10 @@ jobs:
         # Every node is tried, and the step fails at the end if any was not restored.
         run: |-
           failed=0
-          for pod in $(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
-            --output name); do
+          pods=$(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
+            --output name)
+          test -n "${pods}"
+          for pod in ${pods}; do
             if ! reply=$(kubectl exec --namespace kube-system "${pod}" -- \
               cilium-dbg envoy admin logging set loggers connection=info pool=info) ||
               ! grep --quiet --line-regexp '  connection: info' <<< "${reply}" ||

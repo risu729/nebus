@@ -178,7 +178,7 @@ directory. The job:
    through each node's agent (`cilium-dbg envoy admin logging set loggers`), so that
    Envoy logs each TLS error and the reason of each upstream disconnect; a later step
    sets them back to `info`, also when the test failed. Both steps check Envoy's reply,
-   because `cilium-dbg` does not. It serves the same investigation as
+   because `cilium-dbg` does not. The input serves the same investigation as
    `restart-envoy`;
 6. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
    (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
