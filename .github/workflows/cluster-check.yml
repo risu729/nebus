@@ -12,6 +12,9 @@ name: Cluster check
           Tests to run, as regular expressions for cilium connectivity test --test,
           separated by commas; empty runs every test
         type: string
+      restart-envoy:
+        description: Restart the Cilium Envoy pods on every node before the check
+        type: boolean
 
 concurrency:
   group: cluster-check
@@ -73,6 +76,14 @@ jobs:
             printf '```\n'
           } >> "${GITHUB_STEP_SUMMARY}"
           kubectl delete pods "${selector[@]}"
+      # Deleting the pods leaves the DaemonSet unchanged, so Omni's manifest sync has
+      # nothing to restore; the DaemonSet recreates them.
+      - name: Restart Cilium Envoy
+        if: ${{ inputs.restart-envoy }}
+        run: |-
+          kubectl delete pods --namespace kube-system --selector k8s-app=cilium-envoy
+          kubectl rollout status daemonset/cilium-envoy --namespace kube-system \
+            --timeout 10m
       - name: Wait for Cilium
         run: cilium status --wait --wait-duration 10m
       # Some test pods use the host network, which the default Pod Security level

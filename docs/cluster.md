@@ -167,20 +167,26 @@ directory. The job:
    sets `--terminated-pod-gc-threshold` to 100, so kube-controller-manager removes
    them only beyond 100 terminated pods in the cluster. The step can go once cilium-cli
    ignores both reasons;
-3. waits for `cilium status`;
-4. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
+3. with input `restart-envoy`, deletes the Cilium Envoy pods (label
+   `k8s-app=cilium-envoy`), which their DaemonSet recreates, and waits until the
+   DaemonSet is ready again. The DaemonSet itself does not change, so Omni's manifest
+   sync has nothing to restore. It tests whether Envoy's state after a reboot causes
+   the TLS interception failures of 2026-12-18 ([verification](#verification)), and
+   can go once that is settled;
+4. waits for `cilium status`;
+5. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
    (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
    `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use the
    host network, which Talos's default level `baseline` rejects. Input `test` passes
    its regular expressions to `--test`, to run only some tests; empty runs them all;
-5. when the test failed, shows Envoy's TLS and upstream counters on each node since
+6. when the test failed, shows Envoy's TLS and upstream counters on each node since
    Envoy started, only those above zero (`cilium-dbg envoy admin metrics`), and the
    warnings and errors that Envoy, the agents and the operator logged during the test.
    Envoy logs TLS handshake errors only at debug, below its level `info`, so the
    counters are the main evidence. A rejected xDS update can carry a TLS secret, so the
    agent's copy of Envoy's reason is cut and Envoy's own message shows only its first
    line: the step does not show why an update was rejected;
-6. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
+7. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
    test failed.
 
 Some tests also apply cluster-wide policies and CIDR groups that select only the test
