@@ -31,7 +31,7 @@ let
 in
 {
   virtualisation.oci-containers.containers.chrome = {
-    image = "ghcr.io/linuxserver/chrome:159.0.8154.58-1-ls144@sha256:7f77a48c60ec99712e795ca51ffa017409887eae089ae4f64b8a0535c7b58417";
+    image = "ghcr.io/linuxserver/chrome:159.0.8154.112-1-ls146@sha256:22394795b236d326970ba08e1185d02ab0a46d927c5d6803a8c9f7ac8ee7b51d";
     # Container `warp` publishes 127.0.0.1:3000 for Selkies.
     networks = [ "container:warp" ];
     dependsOn = [ "warp" ];
