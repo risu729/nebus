@@ -171,8 +171,13 @@ directory. The job:
 4. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
    (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
    `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use the
-   host network, which Talos's default level `baseline` rejects;
-5. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
+   host network, which Talos's default level `baseline` rejects. Input `test` passes
+   its regular expressions to `--test`, to run only some tests; empty runs them all;
+5. when the test failed, shows Envoy's counters of TLS and upstream failures on each
+   node (`cilium-dbg envoy admin metrics`, only the counters above zero), and the
+   warnings and errors that Envoy, the agents and the operator logged during the test.
+   They hold names and addresses but no secret values;
+6. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
    test failed.
 
 Some tests also apply cluster-wide policies and CIDR groups that select only the test
