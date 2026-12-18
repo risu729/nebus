@@ -153,6 +153,11 @@ Where to start:
     `nebus-terraform`.
   - Plan output used to be visible only in HCP; Actions logs of this public repository
     are public, so the workflow logs only the changed resources' addresses and actions.
+- 2026-12-17: keep direct OpenTofu CLI execution. Use a fresh main plan so the real join
+  configuration stays on main and ordinary drift can be reconciled. Keep each plan in
+  its own job. Block automatic destructive operations and allow only one explicitly
+  approved exception per [dispatch](../infrastructure.md#apply-policy). Verify PR
+  previews, test synthetic plans and check main after an intended apply.
 - 2026-12-12 02:17 UTC (11:17 JST), on where `cloudflared` for the exit runs and on
   IPv6:
   - The cluster is dual-stack, whether or not the exit needs it: the VCN gets an

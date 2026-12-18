@@ -5,6 +5,7 @@ Status: the network and the image bucket are applied (see
 and apply with the merge that adds them.
 
 [`oci/`](../oci/) is the OpenTofu root for OCI, run by the
+[`CI` workflow](../.github/workflows/ci.yml) for PRs and the
 [`OCI` workflow](../.github/workflows/oci.yml) in GitHub Actions. It follows section 1
 of [issue 11](https://github.com/risu729/nebus/issues/11) and
 [ADR 0001](adr/0001-talos-on-oci-with-omni.md).
@@ -20,20 +21,21 @@ of [issue 11](https://github.com/risu729/nebus/issues/11) and
   passphrase are made by hand outside any root
   ([bootstrap step 8](bootstrap.md#8-state-bucket-and-github-environments)), so no
   root manages its own state.
-- PRs that touch `oci/` (or the workflow, `mise.toml` or `mise.lock`) get a plan in
-  GitHub environment `oci-plan`: R2 token `nebus-tfstate-read`, which cannot write, so
-  the plan runs with `-lock=false`, and the API key of IAM user `nebus-terraform-read`,
-  whose group may only read compartment `nebus`. Code in a PR can read these secrets,
-  so none of them can change the state or OCI.
-- A merge to `main` plans and applies in environment `oci-apply`, which only `main` can
-  use: R2 token `nebus-tfstate-write` and the API key of `nebus-terraform`, whose group
-  may manage only inside compartment `nebus`
-  ([bootstrap step 5](bootstrap.md#5-iam-user-group-and-policy)). Applies queue and are
-  never cancelled. The apply is automatic (owner decision 2026-12-09 13:27 UTC (22:27
-  JST)). An agent merges an `oci/` PR only after the owner approved its scope and its
-  plan shows exactly that change; a plan that replaces an instance is never merged
-  without the owner. Renovate never automerges `oci/`
-  ([development](development.md#updating-dependencies)).
+- PRs that touch `oci/` (or the CI or OCI workflow, OCI scripts, `mise.toml` or
+  `mise.lock`) require a successful preview in GitHub environment `oci-plan`: R2 token
+  `nebus-tfstate-read`, which cannot write, so the plan runs with `-lock=false`, and the
+  API key of IAM user `nebus-terraform-read`, whose group may only read compartment
+  `nebus`. Code in a PR can read these secrets, so none of them can change the state or
+  OCI.
+- A merge to `main` changing `oci/` plans and applies in environment `oci-apply`, which
+  only `main` can use: R2 token `nebus-tfstate-write` and the API key of
+  `nebus-terraform`, whose group may manage only inside compartment `nebus`
+  ([bootstrap step 5](bootstrap.md#5-iam-user-group-and-policy)). Active applies
+  serialize. A newer run can supersede a pending run. The apply is automatic (owner
+  decision 2026-12-09 13:27 UTC (22:27 JST)). An agent merges an `oci/` PR only after
+  the owner approved its scope and its plan shows exactly that change; a plan that
+  replaces an instance is never merged without the owner. Renovate never automerges
+  `oci/` ([development](development.md#updating-dependencies)).
 - Variables come from the job's environment as `TF_VAR_` variables: `tenancy_ocid`,
   `user_ocid`, `fingerprint` and `compartment_ocid` (environment variables), and
   `private_key` and `state_passphrase` (environment secrets). `private_key` is
@@ -43,10 +45,30 @@ of [issue 11](https://github.com/risu729/nebus/issues/11) and
   (owner decision 2026-12-10 11:21 UTC (20:21 JST)); the instances ignore metadata
   changes, so the placeholder plans the same actions. The value is in the encrypted
   state.
-- The repository and its Actions logs are public. The jobs discard OpenTofu's standard
-  output, which carries attribute values, and write only a table of the changed
-  resources' addresses and actions to the job summary
-  ([`plan-summary.sh`](../.github/scripts/plan-summary.sh)). Errors still reach the log.
+- The public log records only addresses and action lists in JSON. Raw plans,
+  attribute values and provider diagnostics stay off the log. Plan files are local
+  to the job. The state passphrase lets PR code decrypt state, so review all code
+  and tools that can execute with plan credentials.
+
+### Apply policy
+
+The [CLI script](../.github/scripts/oci.sh) previews PRs and makes a fresh saved
+plan with the real inputs on main. Review the intended configuration and expect a
+normal apply to reconcile external drift. A computed refresh between runs is fine.
+No cross-run equality check is made. A push affecting only tools or workflow code
+does not apply.
+
+The [plan check](../.github/scripts/oci-plan.jq) stops automatic apply for deletion,
+replacement, forgetting or an unknown operation. For an approved destructive change,
+isolate one operation in the PR. After reviewing the blocked main run and confirming
+the owner's approval of that exact scope, dispatch OCI on main with its current
+full `expected_sha`, the resource `address` and `operation` (`delete`, `replace` or
+`forget`). Only the owner account can dispatch this exception. It replans and allows
+only that single write. A different action, extra write, stale main or rerun cannot
+use the exception. If the plan is unexpected, investigate and correct it first.
+If a newer main commit overtakes a push, review current main and dispatch
+`reconcile` with its SHA and no address to retry the ordinary push policy.
+Continue to obtain approval for new spending and permission or credential expansion.
 
 ## Emergency apply
 

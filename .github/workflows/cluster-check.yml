@@ -49,6 +49,24 @@ jobs:
             --user cluster-check --ttl 3h > /dev/null
       - name: Check dual-stack
         run: .github/scripts/check-dual-stack.sh >> "${GITHUB_STEP_SUMMARY}"
+      # While a node reboots without a cordon, as in the load test, the operator pod there
+      # is killed (reason Terminated), and its replacements may be scheduled back onto the
+      # NotReady node, which the operator tolerates; the shutting-down kubelet rejects
+      # each (reason NodeShutdown). cilium-cli 0.20.3 ignores pods rejected for some
+      # reasons, but not these, and counts each as an error; kube-controller-manager
+      # removes terminated pods only beyond Talos's threshold of 100
+      # (docs/cluster.md#cluster-check).
+      - name: Remove failed Cilium operator pods
+        run: |-
+          selector=(--namespace kube-system --selector io.cilium/app=operator
+            --field-selector status.phase=Failed)
+          {
+            printf '\n### Failed Cilium operator pods\n\n```text\n'
+            kubectl get pods "${selector[@]}" \
+              --output custom-columns=NAME:.metadata.name,NODE:.spec.nodeName,REASON:.status.reason
+            printf '```\n'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          kubectl delete pods "${selector[@]}"
       - name: Wait for Cilium
         run: cilium status --wait --wait-duration 10m
       # Some test pods use the host network, which the default Pod Security level

@@ -148,12 +148,23 @@ directory. The job:
 1. checks that every node has an `InternalIP` and a pod range of each family
    ([`check-dual-stack.sh`](../.github/scripts/check-dual-stack.sh)), and writes them
    to the job summary;
-2. waits for `cilium status`;
-3. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
+2. lists the Cilium operator pods in phase `Failed` (label `io.cilium/app=operator` in
+   `kube-system`) with their node and reason in the job summary, and deletes them.
+   While a node reboots without a cordon, as in the [load test](#load-test), the
+   kubelet kills the operator pod there (reason `Terminated`). The operator tolerates
+   `node.kubernetes.io/not-ready`, so its replacements may be scheduled back onto that
+   node, and the shutting-down kubelet rejects each (reason `NodeShutdown`).
+   cilium-cli 0.20.3 ignores pods rejected for some reasons
+   (`IsSupersededPodRejection`), but not these two, and counts each as an error. Talos
+   sets `--terminated-pod-gc-threshold` to 100, so kube-controller-manager removes
+   them only beyond 100 terminated pods in the cluster. The step can go once cilium-cli
+   ignores both reasons;
+3. waits for `cilium status`;
+4. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
    (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
    `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use the
    host network, which Talos's default level `baseline` rejects;
-4. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
+5. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
    test failed.
 
 Some tests also apply cluster-wide policies and CIDR groups that select only the test
