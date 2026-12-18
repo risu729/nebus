@@ -37,5 +37,35 @@ lockfile_platforms = [
   "macos-arm64",
 ]
 
-[task_config]
-includes = ["tasks.toml"]
+[tasks.check]
+description = "Run the complete check graph. Rewrites nothing but omni/cilium/cilium.yaml, which omni:check renders first."
+depends = ["omni:check"]
+# On GitHub Actions, also report findings as annotations and in the job summary.
+run = "hk check --all --no-fail-fast{% if env.GITHUB_ACTIONS is defined %} --github-annotations{% endif %}"
+
+[tasks.fix]
+description = "Apply formatting and supported lint fixes."
+run = "hk fix --all --no-fail-fast"
+
+[tasks."hooks:install"]
+description = "Install the shared pre-commit checks."
+run = "hk install --mise"
+
+[tasks."tofu:init:oci"]
+description = "Install locked providers without connecting to the state backend."
+run = "tofu -chdir=oci init -backend=false -input=false -lockfile=readonly"
+
+[tasks."omni:render"]
+description = "Render Cilium from omni/cilium/ into omni/cilium/cilium.yaml (docs/cluster.md)."
+run = [
+  "helm dependency build omni/cilium > /dev/null",
+  "helm template cilium omni/cilium --namespace kube-system > omni/cilium/cilium.yaml",
+]
+
+[tasks."omni:check"]
+description = "Fail if omni/cilium/cilium.yaml is stale, and validate the cluster template offline."
+depends = ["omni:render"]
+run = [
+  "git diff --exit-code -- omni/cilium/cilium.yaml",
+  "omnictl cluster template validate --file omni/cluster-template.yaml",
+]
