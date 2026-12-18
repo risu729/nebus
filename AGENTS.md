@@ -57,8 +57,10 @@ repository has no other agent instruction file.
 ## Checks and review
 
 - Use mise tasks and the shared hk checks ([development](docs/development.md)). Run
-  `mise run fix`, then `mise run check` before pushing. State in the PR body which
-  commands ran and their result, and say what was not run.
+  `mise run fix`, then `mise run check` before pushing. Run linters and formatters
+  through hk rather than invoking them directly, because step-scoped settings such as
+  `TFLINT_CONFIG_FILE` and `TF_CLI_ARGS_init` live in `hk.pkl`. State in the PR body
+  which commands ran and their result, and say what was not run.
 - Never skip, disable or loosen a check or test to get a passing result. Fix the cause.
 - One PR per scope: each PR does one independently reviewable thing, with its owning
   docs.
