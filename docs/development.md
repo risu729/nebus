@@ -42,10 +42,10 @@ The tasks live in [`mise.toml`](../mise.toml) under `[tasks]`. A file task goes 
 | `oxfmt` | JSON formatting |
 | `tombi` | TOML lint and formatting |
 | `rumdl` | Markdown lint and formatting |
-| `yaml` | ryl (YAML lint and formatting) |
+| `ryl` | ryl (YAML lint and formatting) |
 | `hygiene` | Line endings, final newlines, whitespace, merge markers, symlinks, shebangs |
 | `mise` | mise configuration formatting and task validation |
-| `hk-validate`, `pkl-format` | hk configuration |
+| `hk-validate`, `pkl` | hk configuration (`pkl` holds pkl and pkl-format) |
 | `betterleaks` | Secrets |
 
 The shared catalog has no OpenTofu group, so `hk.pkl` adds hk's own builtins from the
