@@ -100,7 +100,7 @@ recommends installing the CNI this way on Omni
 ([deploying Cilium](https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium)).
 
 - [`omni/cilium/Chart.yaml`](../omni/cilium/Chart.yaml) only pins the chart (Cilium
-  1.20.5 from `oci://quay.io/cilium/charts`), so Renovate can update it.
+  1.20.6 from `oci://quay.io/cilium/charts`), so Renovate can update it.
 - [`omni/cilium/values.yaml`](../omni/cilium/values.yaml) holds the values: the guide's
   Talos settings (`ipam.mode: kubernetes`, no kube-proxy through KubePrism, the
   capabilities without `SYS_MODULE`, no cgroup mount), `ipv6.enabled`, and
