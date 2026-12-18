@@ -88,19 +88,21 @@ jobs:
             args+=(--test "${TEST}")
           fi
           cilium connectivity test "${args[@]}"
-      # Envoy's TLS and upstream counters on each node since it started (above zero only),
-      # and the warnings and errors of Envoy, the agents and the operator during the test.
-      # Envoy logs the cause of an upstream failure only at debug, below its level info.
-      # A rejected xDS update can carry a TLS secret: the agent logs Envoy's reason in
-      # xdsDetail, which is cut, and Envoy's own message continues on lines that do not
-      # match. kubectl exec uses SPDY, as in the load test.
+      # Envoy's TLS and upstream counters on each node since Envoy started (above zero
+      # only), and the warnings and errors of Envoy, the agents and the operator during the
+      # test. Envoy logs TLS handshake errors only at debug, below its level info. A
+      # rejected xDS update can carry a TLS secret, so the agent's copy of Envoy's reason
+      # (after "xdsDetail=" or "NACK received: ") is cut; Envoy's own message starts with
+      # the rejected update's first field and continues on lines the filter drops.
+      # kubectl exec uses SPDY, as in the load test.
       - name: Show Cilium's proxy diagnostics
         if: ${{ failure() && steps.connectivity.outcome == 'failure' }}
         timeout-minutes: 10
         env:
           KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
         run: |-
-          filter='ssl|tls_wrapper|upstream_cx_connect|upstream_cx_none_healthy|upstream_rq_5xx'
+          filter='ssl|tls_wrapper|upstream_cx_connect_(fail|timeout)|upstream_cx_none_healthy'
+          filter+='|upstream_rq_5xx'
           for pod in $(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
             --output name); do
             echo "::group::Envoy counters through ${pod}"
@@ -115,7 +117,7 @@ jobs:
               --prefix --since-time "${CONNECTIVITY_START}" --tail -1 \
               | grep --ignore-case --extended-regexp \
                 'level=(warn|error)|\]\[(warning|error|critical)\]' \
-              | sed --regexp-extended 's/xdsDetail=.*/xdsDetail=(cut)/' || true
+              | sed --regexp-extended 's/(xdsDetail=|NACK received: ).*/\1(cut)/' || true
             echo "::endgroup::"
           done
       - name: Remove the test namespaces

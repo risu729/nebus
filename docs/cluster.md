@@ -173,12 +173,13 @@ directory. The job:
    `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use the
    host network, which Talos's default level `baseline` rejects. Input `test` passes
    its regular expressions to `--test`, to run only some tests; empty runs them all;
-5. when the test failed, shows Envoy's TLS and upstream counters on each node since it
-   started (`cilium-dbg envoy admin metrics`, only those above zero; Envoy logs the
-   cause of an upstream failure only at debug, below its level `info`), and the warnings
-   and errors that Envoy, the agents and the operator logged during the test. A
-   rejected xDS update can carry a TLS secret, so the agent's `xdsDetail` is cut, and
-   Envoy's own message continues on lines that the filter drops;
+5. when the test failed, shows Envoy's TLS and upstream counters on each node since
+   Envoy started, only those above zero (`cilium-dbg envoy admin metrics`), and the
+   warnings and errors that Envoy, the agents and the operator logged during the test.
+   Envoy logs TLS handshake errors only at debug, below its level `info`, so the
+   counters are the main evidence. A rejected xDS update can carry a TLS secret, so the
+   agent's copy of Envoy's reason is cut and Envoy's own message shows only its first
+   line: the step does not show why an update was rejected;
 6. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also when the
    test failed.
 
