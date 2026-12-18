@@ -2,8 +2,10 @@
 
 Status: synced; cluster `nebus` runs (2026-12-12, [verification](#verification)). The
 [load test](#load-test) failed narrowly (2026-12-12); all three nodes stay control
-planes, with requests and limits on every application ([control
-planes](#control-planes)). Phase 3 of
+planes, with requests and limits on every application
+([control planes](#control-planes)). The connectivity test failed in four TLS
+interception tests (2026-12-18, [verification](#verification)); the cause is not known
+yet. Phase 3 of
 [issue 11](https://github.com/risu729/nebus/issues/11).
 
 [`omni/cluster-template.yaml`](../omni/cluster-template.yaml) is the cluster: Omni
@@ -302,3 +304,26 @@ namespace and the ClusterRole and its binding (label
   objective. The failures are a WAL fsync p99 0.3 ms over 10 ms with disk and CPU load
   on both 1-core nodes, and etcd warnings in scenarios 4 and 5. The report counts the
   warnings but does not show their text.
+
+- 2026-12-12 13:20 UTC (22:20 JST), a
+  [cluster check](https://github.com/risu729/nebus/actions/runs/48979150129) after the
+  load test: dual-stack passed, but `cilium status` failed on 97 `cilium-operator` pods
+  in phase `Failed` (reason `NodeShutdown`) left by the reboot of `nebus-1`, so the
+  connectivity test did not run. [PR 138](https://github.com/risu729/nebus/pull/138)
+  added the step that deletes them.
+
+- 2026-12-18 15:39 UTC (2026-12-19 00:39 JST), a
+  [cluster check](https://github.com/risu729/nebus/actions/runs/50328890681): dual-stack
+  passed, the new step deleted the failed operator pods, `cilium status` was ready, and
+  the connectivity test finished in 55 minutes with 5 of 82 tests failed (13 of 1167
+  actions) and 56 skipped:
+  - `client-egress-l7-tls-headers-sni`, `client-egress-l7-tls-headers`,
+    `client-egress-l7-extra-tls-headers` and `client-egress-l7-tls-headers-port-range`:
+    every client pod's request to `one.one.one.one` through TLS interception got HTTP
+    503. The first of them passed in the
+    [first cluster check](https://github.com/risu729/nebus/actions/runs/48932160794) on
+    2026-12-12 with the same Talos, Kubernetes and Cilium versions; the other three ran
+    only now. The cause is not known yet.
+  - `check-log-errors`: one warning of the Cilium agent from 2026-12-12 12:40 UTC
+    (21:40 JST), during the reboot of `nebus-1`,
+    `Attempt to remove non-existing IP from ipcache layer` (2 occurrences).
