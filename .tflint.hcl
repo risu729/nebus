@@ -1,5 +1,5 @@
 # TFLint enables its bundled terraform plugin with the recommended preset when
-# no plugin block declares it. TFLINT_CONFIG_FILE in mise.toml points here, so
+# no plugin block declares it. TFLINT_CONFIG_FILE in hk.pkl points here, so
 # TFLint reads this file instead of ~/.tflint.hcl.
 
 # OpenTofu 1.12+ ignores required_version in .tf files, and Renovate's terraform

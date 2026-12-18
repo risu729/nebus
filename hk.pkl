@@ -33,5 +33,9 @@ steps = (
       ["TF_CLI_ARGS_init"] = "-lockfile=readonly"
     }
   }
-  ["tflint"] = helpers.builtins().tf_lint
+  ["tflint"] = (helpers.builtins().tf_lint) {
+    env {
+      ["TFLINT_CONFIG_FILE"] = "{{ root }}/.tflint.hcl"
+    }
+  }
 }

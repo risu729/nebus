@@ -24,9 +24,6 @@ kubectl = "1.37.4"
 cilium-cli = "0.20.3"
 talosctl = "1.14.8"
 
-[env]
-TFLINT_CONFIG_FILE = "{{ config_root }}/.tflint.hcl"
-
 [settings]
 experimental = true
 lockfile = true

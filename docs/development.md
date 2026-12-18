@@ -48,11 +48,12 @@ preset's hk release: `tofu fmt`, `tofu validate` and TFLint's bundled `terraform
 plugin with its `recommended` preset. They select `*.tf` files, so they run in every
 root: today only [`oci/`](../oci/). The validate step sets
 `TF_CLI_ARGS_init=-lockfile=readonly`, so it never rewrites a root's
-`.terraform.lock.hcl`. `.tflint.hcl` disables only `terraform_required_version`
+`.terraform.lock.hcl`. The `tflint` step in [`hk.pkl`](../hk.pkl) sets
+`TFLINT_CONFIG_FILE` to `.tflint.hcl`, which disables only `terraform_required_version`
 ([OpenTofu](#opentofu)) while leaving TFLint's bundled `terraform` plugin and
-`recommended` preset at their defaults; `TFLINT_CONFIG_FILE` points at it so TFLint does
-not read a personal `~/.tflint.hcl`. `mise run tofu:init:oci` installs the locked
-providers without connecting to the state backend.
+`recommended` preset at their defaults and stopping TFLint from reading a personal
+`~/.tflint.hcl`. `mise run tofu:init:oci` installs the locked providers without
+connecting to the state backend.
 
 Checks need no cloud credentials. pinact and zizmor's online audits read upstream
 action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
