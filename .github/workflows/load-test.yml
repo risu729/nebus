@@ -41,7 +41,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: 2026.12.6
+          version: 2026.12.10
       # The kubeconfig holds a token valid as long as the job may run; the talosconfig
       # names only Omni's endpoint, and talosctl signs in with the service account key.
       # Both stay in the runner's temporary directory and are never printed.
