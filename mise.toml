@@ -3,7 +3,7 @@
 min_version = "2026.11.15"
 
 [tools]
-opentofu = "1.13.11"
+opentofu = "1.13.12"
 tflint = "0.66.0"
 hk = "2.17.0"
 "aqua:oxc-project/oxc/oxfmt" = "0.83.0"
