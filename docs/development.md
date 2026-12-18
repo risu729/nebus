@@ -4,7 +4,7 @@
 
 Use Linux or WSL with mise. The tool lock targets `linux-x64`, matching hosted CI.
 
-`mise.toml` pins every tool: hk and the shared checks, Terraform and TFLint, and for the
+`mise.toml` pins every tool: hk and the shared checks, OpenTofu and TFLint, and for the
 cluster Helm, `omnictl`, `kubectl`, cilium-cli and `talosctl` ([cluster](cluster.md)).
 `mise.lock` locks tool artifacts. oxfmt uses the standalone Aqua binary. Install mise
 from its [official distribution](https://mise.jdx.dev/getting-started.html), then run:
@@ -48,9 +48,11 @@ preset's hk release: `tofu fmt`, `tofu validate` and TFLint's bundled `terraform
 plugin with its `recommended` preset. They select `*.tf` files, so they run in every
 root: today only [`oci/`](../oci/). The validate step sets
 `TF_CLI_ARGS_init=-lockfile=readonly`, so it never rewrites a root's
-`.terraform.lock.hcl`. `.tflint.hcl` sets nothing; `TFLINT_CONFIG_FILE` points at it so
-TFLint does not read a personal `~/.tflint.hcl`. `mise run tofu:init:oci` installs the
-locked providers without connecting to the state backend.
+`.terraform.lock.hcl`. `.tflint.hcl` disables only `terraform_required_version`
+([OpenTofu](#opentofu)) while leaving TFLint's bundled `terraform` plugin and
+`recommended` preset at their defaults; `TFLINT_CONFIG_FILE` points at it so TFLint does
+not read a personal `~/.tflint.hcl`. `mise run tofu:init:oci` installs the locked
+providers without connecting to the state backend.
 
 Checks need no cloud credentials. pinact and zizmor's online audits read upstream
 action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
@@ -59,9 +61,11 @@ action tags with the `GITHUB_TOKEN` that CI passes (the job's read-only token).
 
 The roots run on OpenTofu, not Terraform (owner decision 2026-12-10 10:02 UTC (19:02
 JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Each root commits its own
-`.terraform.lock.hcl`, with providers from `registry.opentofu.org`. The OpenTofu
-version is pinned exactly in `mise.toml`, which CI and the workflows install, and as a
-patch range (`~> 1.13.11`) in each root's `required_version`.
+`.terraform.lock.hcl`, with providers from `registry.opentofu.org`. The OpenTofu version
+is pinned in `mise.toml`, which CI and the workflows install. Roots do not set
+`required_version` in `.tf` files: OpenTofu 1.12+ ignores
+`terraform { required_version }` in `.tf` files, and `.tflint.hcl` disables
+`terraform_required_version`.
 
 When changing a provider version, regenerate the root's lock file on a machine that
 reaches the OpenTofu registry:
@@ -86,12 +90,9 @@ patch updates of 0.x tools (for example TFLint, oxfmt and rumdl) stay open for r
 The preset also updates the mise version in workflows and the hk and hk-config imports
 in `hk.pkl`.
 
-The repository adds two rules, as risu729/infra does, and the Nix rules of
-[tamia](tamia.md#dependency-updates):
+The repository adds repository-specific rules on top of the preset, alongside the Nix
+rules of [tamia](tamia.md#dependency-updates):
 
-- Each root's `required_version` keeps its range (`rangeStrategy: "replace"`); without
-  it the preset's `:pinVersions` would pin it to the exact version that mise already
-  pins.
 - Nothing under `oci/` automerges, because the OCI workflow applies a merge
   automatically (owner decisions of 2026-12-09 13:27 and 13:53 UTC (22:27 and 22:53
   JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). An agent reviews the PR and
