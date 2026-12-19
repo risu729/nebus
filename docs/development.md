@@ -64,9 +64,9 @@ root: today only [`oci/`](../oci/). The validate step sets
 connecting to the state backend.
 
 Checks need no cloud credentials. arbitre's online lookups run only in hk's `ci`
-profile (`HK_PROFILE: ci` on the CI check step) and read upstream actions with the
-`GITHUB_TOKEN` that CI passes (the job's read-only token). Local runs and the
-pre-commit hook skip them.
+profile (`mise run check` passes `--profile ci` to hk in GitHub Actions) and read
+upstream actions with the `GITHUB_TOKEN` that CI passes (the job's read-only
+token). Local runs and the pre-commit hook skip them.
 
 ## OpenTofu
 
