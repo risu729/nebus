@@ -46,10 +46,6 @@ run = "hk check --all --no-fail-fast{% if env.GITHUB_ACTIONS is defined %} --git
 description = "Apply formatting and supported lint fixes."
 run = "hk fix --all --no-fail-fast"
 
-[tasks."hooks:install"]
-description = "Install the shared pre-commit checks."
-run = "hk install --mise"
-
 [tasks."tofu:init:oci"]
 description = "Install locked providers without connecting to the state backend."
 run = "tofu -chdir=oci init -backend=false -input=false -lockfile=readonly"
@@ -68,3 +64,10 @@ run = [
   "git diff --exit-code -- omni/cilium/cilium.yaml",
   "omnictl cluster template validate --file omni/cluster-template.yaml",
 ]
+
+[hooks]
+postinstall = """
+{% if env.CI is undefined %}
+  hk install --mise
+{% endif %}
+"""

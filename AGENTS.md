@@ -61,6 +61,10 @@ repository has no other agent instruction file.
   through hk rather than invoking them directly, because step-scoped settings such as
   `TFLINT_CONFIG_FILE` and `TF_CLI_ARGS_init` live in `hk.pkl`. State in the PR body
   which commands ran and their result, and say what was not run.
+- Outside CI, `mise install` also installs the pre-commit hook: the
+  `[hooks] postinstall` in `mise.toml` runs `hk install --mise`. Commit through
+  the pre-commit hook, which runs the hk checks on the staged files before CI
+  does; do not bypass it with `git commit --no-verify` or `HK=0`.
 - Never skip, disable or loosen a check or test to get a passing result. Fix the cause.
 - One PR per scope: each PR does one independently reviewable thing, with its owning
   docs.
