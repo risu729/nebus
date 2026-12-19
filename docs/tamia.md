@@ -190,16 +190,16 @@ default), builds `hosts/tamia` and:
 - on a new commit of branch `testing-tamia`, runs `switch-to-configuration test`: live
   until the next reboot, which returns to the last `main` deployment.
 
-To change tamia, open a PR. CI builds the system (`CI Check`). For a change that could
-cut tamia off (network, SSH, `cloudflared`, boot), rebase the PR on the current `main`
-and push its head to `testing-tamia` first. comin deploys a testing commit only when it
-is on top of the newest `main` commit it has fetched, and otherwise only records an
-error, so check with `comin status` that the commit was deployed. Then check that SSH
-through the tunnel works and the tunnel is healthy before merging. A deployment from
-`testing-tamia` ends at the next commit of `main` of any kind (Renovate merges tool
-updates often) or at the next reboot, 16:55 UTC (01:55 JST), whichever comes first.
-After the PR is merged, the old `testing-tamia` is no longer on top of `main`, and comin
-records an error on every poll until the branch is moved.
+To change tamia, open a PR. CI builds the system (`Check and build tamia`). For a change
+that could cut tamia off (network, SSH, `cloudflared`, boot), rebase the PR on the
+current `main` and push its head to `testing-tamia` first. comin deploys a testing
+commit only when it is on top of the newest `main` commit it has fetched, and otherwise
+only records an error, so check with `comin status` that the commit was deployed. Then
+check that SSH through the tunnel works and the tunnel is healthy before merging. A
+deployment from `testing-tamia` ends at the next commit of `main` of any kind (Renovate
+merges tool updates often) or at the next reboot, 16:55 UTC (01:55 JST), whichever comes
+first. After the PR is merged, the old `testing-tamia` is no longer on top of `main`,
+and comin records an error on every poll until the branch is moved.
 
 If a commit of `main` fails to evaluate or build on tamia, comin records the error and
 keeps the running system. It does not evaluate a failed commit again until the next

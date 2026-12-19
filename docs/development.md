@@ -127,6 +127,6 @@ After changing a pinned tool version by hand, run `mise install`, review `mise.l
 The tooling follows these repositories, read on 2026-12-08:
 
 - [risu729/infra](https://github.com/risu729/infra/tree/03b6294): Terraform checks
-  through hk builtins, the `CI Check` workflow, task names and documentation layout.
+  through hk builtins, the `CI` workflow, task names and documentation layout.
 - [risu729/pateat](https://github.com/risu729/pateat/tree/1a17360): repository
   settings and the CodeQL workflow.
