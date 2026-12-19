@@ -120,29 +120,19 @@ jobs:
           MODE: preview
         run: bash .github/scripts/oci.sh
 
-  verdict:
-    name: CI Check
-    if: ${{ always() }}
+  # Require a preview exactly when OCI inputs changed, including on fork PRs
+  # where credentials must stay unavailable. Never grant this guard credentials.
+  preview-policy:
+    name: OCI preview policy
     needs:
       - verify
-      - tamia
       - plan
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && !(
+      (needs.verify.outputs.preview == 'true' && needs.plan.result == 'success') ||
+      (needs.verify.outputs.preview == 'false' && needs.plan.result == 'skipped')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 2
+    permissions: {}
     steps:
-      - name: Require checks and applicable OCI preview
-        env:
-          EVENT: ${{ github.event_name }}
-          PREVIEW: ${{ needs.verify.outputs.preview }}
-          PLAN: ${{ needs.plan.result }}
-          VERIFY: ${{ needs.verify.result }}
-          TAMIA: ${{ needs.tamia.result }}
-        run: |-
-          echo "Configuration: ${VERIFY}; tamia: ${TAMIA}"
-          [[ "${VERIFY}" == success && "${TAMIA}" == success ]]
-          if [[ "${EVENT}" == pull_request ]]; then
-            case "${PREVIEW}:${PLAN}" in
-              true:success|false:skipped) ;;
-              *) exit 1 ;;
-            esac
-          fi
+      - run: exit 1

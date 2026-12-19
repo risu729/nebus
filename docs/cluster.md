@@ -137,12 +137,12 @@ interception.
 
 ## Delivery
 
-- PRs: `CI Check` runs `mise run check`, which includes `omni:check`. Nothing on a PR
-  reaches Omni.
+- PRs: `Check configuration and documentation` runs `mise run check`, which includes
+  `omni:check`. Nothing on a PR reaches Omni.
 - Main: [`omni.yml`](../.github/workflows/omni.yml) runs after a merge that touches
-  `omni/` or the workflow, and on manual dispatch. Tool updates in the mise files do
-  not sync: they change no cluster state, and `CI Check` validates the template with
-  the new `omnictl` and Helm on their PRs. In environment
+  `omni/` or the workflow, and on manual dispatch. Tool updates in the mise files do not
+  sync: they change no cluster state, and `Check configuration and documentation`
+  validates the template with the new `omnictl` and Helm on their PRs. In environment
   `omni` (`main` only, no required reviewer;
   [bootstrap](bootstrap.md#9-github-environment-and-omni-service-account)) it repeats
   `omni:check`, logs `omnictl cluster template diff`, runs `sync`, and waits up to 20
@@ -155,12 +155,12 @@ interception.
 ### Updates
 
 Renovate updates the Talos and Kubernetes patch versions in the template (from the
-`# renovate:` comments) and the Cilium chart in `Chart.yaml`, and never automerges
-them (decision 12, [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Minor and major
-Talos and Kubernetes updates are turned off: they are planned upgrades, checked against
-Talos's supported Kubernetes range first. A Cilium update leaves `cilium.yaml` stale,
-so its `CI Check` fails until an agent runs `mise run omni:render` on the branch and
-reviews the change; then it merges like Renovate's `oci/` PRs
+`# renovate:` comments) and the Cilium chart in `Chart.yaml`, and never automerges them
+(decision 12, [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Minor and major Talos and
+Kubernetes updates are turned off: they are planned upgrades, checked against Talos's
+supported Kubernetes range first. A Cilium update leaves `cilium.yaml` stale, so its
+`Check configuration and documentation` fails until an agent runs `mise run omni:render`
+on the branch and reviews the change; then it merges like Renovate's `oci/` PRs
 ([merging](delivery.md#merging)). Omni upgrades Talos and Kubernetes one node at a time.
 
 ## Cluster check

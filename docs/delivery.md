@@ -8,14 +8,14 @@ deploy is in [infrastructure](infrastructure.md) (`oci/`) and [tamia](tamia.md)
 
 - [`ci.yml`](../.github/workflows/ci.yml) runs `mise run check` with the locked tools on
   every PR, every main push and on manual dispatch. In parallel a separate job runs
-  `nix flake check` and builds [tamia](tamia.md). The final `CI Check` is the single
-  required status (owner, 2026-12-17 02:41 UTC (11:41 JST)). It always runs and requires
-  both jobs plus any applicable OCI preview to succeed. A failed, cancelled, skipped or
-  missing result cannot pass. A newer push to a PR cancels its older run; every main
-  push finishes its own run. On PRs, configuration verification compares the merge
-  commit with its base to select OCI changes, including the CI and OCI workflows, OCI
-  scripts and mise inputs. Only same-repository branches can preview. A missing
-  selection or required preview fails the verdict.
+  `nix flake check` and builds [tamia](tamia.md). Require both jobs and `Preview OCI`
+  directly. The separate `OCI preview policy` guard skips on an exact match between
+  selection and outcome. It fails if a required preview skips or an excluded preview
+  runs. A newer push to a PR cancels its older run; every main push finishes its own
+  run. On PRs, configuration verification compares the merge commit with its base to
+  select OCI changes, including the CI and OCI workflows, OCI scripts and mise inputs.
+  Only same-repository branches can preview. A missing selection or required preview
+  blocks the PR.
 - [`codeql.yml`](../.github/workflows/codeql.yml) analyzes the GitHub Actions workflows
   (`actions`) with the `security-extended` queries on every PR, every main push and
   weekly. It is risu729/pateat's workflow with another schedule and language list. It
@@ -47,9 +47,9 @@ The settings follow risu729/pateat's "Repository configuration" (its
 - Issues enabled; wiki, projects, discussions and downloads disabled.
 - `main` ruleset: no deletion, force push or creation; linear history and signed commits
   required; PRs required with zero approvals and earlier approvals dismissed on push;
-  `CI Check` from GitHub Actions required; the CodeQL rule blocks every new alert a PR
-  introduces, of any severity. The administrator can bypass only through a PR, never
-  with a direct push.
+  the verification jobs and OCI preview policy required; the CodeQL rule blocks every
+  new alert a PR introduces, of any severity. The administrator can bypass only through
+  a PR, never with a direct push.
 - `testing-tamia` ruleset: only the repository admin role (bypass "always") may create,
   update, delete or force-push branch `testing-tamia`, because comin deploys it to tamia
   as root ([tamia](tamia.md#changes-and-deployment)). Created on 2026-12-10 13:22 UTC
@@ -82,11 +82,11 @@ settings.
 ## Merging
 
 An agent merges its own PR with a squash merge once an independent review is done, its
-findings and review threads are resolved, and `CI Check` and CodeQL pass on the final
-head commit. For OCI, keep the branch up to date with main and inspect the final preview
-before merging. Before merging, read the PR's description and comments: an open question
-to the owner blocks the merge. Never change the ruleset to get a merge through, and do
-not use the administrator bypass.
+findings and review threads are resolved, and required checks and CodeQL pass on the
+final head commit. For OCI, keep the branch up to date with main and inspect the final
+preview before merging. Before merging, read the PR's description and comments: an open
+question to the owner blocks the merge. Never change the ruleset to get a merge through,
+and do not use the administrator bypass.
 
 Renovate PRs merge through the shared preset's automerge, except under `oci/` and
 `hosts/`. An agent reviews Renovate's `oci/` PRs and merges them when they are sound
