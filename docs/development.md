@@ -38,7 +38,7 @@ The tasks live in [`mise.toml`](../mise.toml) under `[tasks]`. A file task goes 
 
 | Step or group | Checks |
 | --- | --- |
-| `github-actions` | arbitre (pedantic, online; workflows and `action.yml`), gh-actions-lock (`.github/workflows/actions.lock`) |
+| `github-actions` | arbitre (pedantic; online lookups only in CI's `ci` profile; workflows and `action.yml`), gh-actions-lock (`.github/workflows/actions.lock`) |
 | `oxfmt` | JSON formatting |
 | `tombi` | TOML lint and formatting |
 | `rumdl` | Markdown lint and formatting |
@@ -62,8 +62,10 @@ root: today only [`oci/`](../oci/). The validate step sets
 `~/.tflint.hcl`. `mise run tofu:init:oci` installs the locked providers without
 connecting to the state backend.
 
-Checks need no cloud credentials. arbitre's online lookups read upstream actions with
-the `GITHUB_TOKEN` that CI passes (the job's read-only token).
+Checks need no cloud credentials. arbitre's online lookups run only in hk's `ci`
+profile (`HK_PROFILE: ci` on the CI check step) and read upstream actions with the
+`GITHUB_TOKEN` that CI passes (the job's read-only token). Local runs and the
+pre-commit hook skip them.
 
 ## OpenTofu
 
