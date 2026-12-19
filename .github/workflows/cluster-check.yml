@@ -47,7 +47,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.11
+          version: 2026.12.12
       # The kubeconfig holds a token valid for three hours, longer than the job may run; it
       # stays in the runner's temporary directory and is never printed.
       - name: Get a kubeconfig
