@@ -14,16 +14,17 @@ from its [official distribution](https://mise.jdx.dev/getting-started.html), the
 ```sh
 mise trust
 mise install --locked
-mise run hooks:install
 mise run fix
 mise run check
 ```
+
+Outside CI, `mise install` also installs the pre-commit hook: the `[hooks] postinstall`
+in `mise.toml` runs `hk install --mise`.
 
 | Task | What it does |
 | --- | --- |
 | `mise run check` | `hk check --all --no-fail-fast`: every check on every file, no rewrites; on GitHub Actions also `--github-annotations` (findings as annotations and in the job summary) |
 | `mise run fix` | `hk fix --all --no-fail-fast`: apply formatting and supported fixes |
-| `mise run hooks:install` | Install the pre-commit hook (`hk install --mise`) |
 | `mise run omni:render` | Render Cilium into `omni/cilium/cilium.yaml` with Helm ([cluster](cluster.md#cilium)) |
 | `mise run omni:check` | Fail if `omni/cilium/cilium.yaml` is stale, and validate the cluster template offline with `omnictl`; `mise run check` runs it first |
 
