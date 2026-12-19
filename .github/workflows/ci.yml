@@ -59,8 +59,6 @@ jobs:
       - name: Check all configuration and documentation
         run: mise run check
         env:
-          # hk profile for the checks that call the GitHub API (hk-config ADR 0004).
-          HK_PROFILE: ci
           # Read-only job token for arbitre's online lookups of upstream actions.
           GITHUB_TOKEN: ${{ github.token }}
 
