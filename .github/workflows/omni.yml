@@ -41,7 +41,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.11
+          version: 2026.12.12
       - name: Check the template
         run: mise run omni:check
       # The template holds no secrets, so the diff and the sync output may be logged.
