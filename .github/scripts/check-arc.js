@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { posix } from "node:path";
 import { parse, render } from "./arc-chart.js";
+import { assertInactive } from "./check-inactive.js";
 
 function checkPod(spec, name) {
   assert(spec.securityContext.runAsNonRoot);
@@ -124,26 +125,7 @@ unchanged(deployed, controller.release);
 unchanged(deployed, parse("kubernetes/arc/source.yaml"));
 // During drain the scale-set HelmRelease is removed before its dependencies.
 unchanged(installerObjects, runners.release, true);
-unchanged(installerObjects, parse(runnerPath + "/source.yaml"));
 const appFile = runnerPath + "/github-app.sops.yaml";
-// Keep the installer, its RBAC and the App key out of every other tree.
-const scope = (d) =>
-  [d.apiVersion.split("/")[0], d.kind, d.metadata.namespace, d.metadata.name].join("/");
-const privateObjects = new Set(installerObjects.map(scope));
-const guard = (items) => {
-  for (const d of items) {
-    assert(!privateObjects.has(scope(d)), "Unexpected ARC installer object in a parent");
-    if (d.kind === "HelmRelease") {
-      assert(
-        d.spec.targetNamespace !== "arc-runners" &&
-          d.spec.chartRef?.name !== "nebus-infra" &&
-          d.spec.releaseName !== "nebus-infra",
-      );
-    }
-    if (d.kind === "Secret") assert(d.metadata.name !== set.spec.githubConfigSecret);
-  }
-};
-guard(root);
 const children = root.filter((d) => d.kind === "Kustomization");
 const pathOf = (d) => posix.normalize(d.spec.path).replace(/\/$/, "");
 const controllers = children.filter((d) => pathOf(d) === "kubernetes/arc");
@@ -151,11 +133,6 @@ assert.equal(controllers.length, 1);
 assert.equal(controllers[0].metadata.name, "arc");
 assert.deepEqual(controllers[0].spec.dependsOn, [{ name: "isolation" }]);
 unchanged(root, parse("kubernetes/clusters/nebus/arc.yaml"));
-for (const child of children) {
-  const path = pathOf(child);
-  assert(path.startsWith("kubernetes/"));
-  if (path !== runnerPath) guard(build(path));
-}
 const active = root.some((d) => d.kind === "Kustomization" && d.metadata.name === "arc-runners");
 const links = children.filter((d) => pathOf(d) === runnerPath);
 assert.equal(links.length, active ? 1 : 0);
@@ -165,6 +142,22 @@ assert.equal(
   "Activate the runner set and its encrypted App Secret together",
 );
 assert.equal(installerObjects.filter((d) => d.kind === "Secret").length, active ? 1 : 0);
+// The approved link is the only path skipped by the recursive check below.
+// Reject extra syncs, raw sets and changes to the installer's rendered RBAC.
+const setup = [
+  parse(runnerPath + "/installer.yaml"),
+  installer,
+  parse(runnerPath + "/installer-binding.yaml"),
+  parse(runnerPath + "/source.yaml"),
+];
+const installed = installerObjects.filter((o) => !["HelmRelease", "Secret"].includes(o.kind));
+assert.equal(installed.length, setup.length);
+for (const expected of setup) {
+  assert.ok(
+    installed.some((o) => isDeepStrictEqual(o, expected)),
+    "Unexpected installer RBAC or chart source",
+  );
+}
 if (active) {
   unchanged(root, parse("kubernetes/clusters/nebus/arc-runners.yaml"));
   const k = links[0];
@@ -182,3 +175,23 @@ if (active) {
   assert(!secret.stringData);
   assert(secret.sops?.age?.length === 1);
 }
+
+// Check every local sync and Omni input even during an approved deployment.
+// A HelmRelease or raw scale set can bypass the normal chart source.
+assertInactive(
+  runnerPath,
+  installerObjects,
+  (item, message) => {
+    if (item.kind === "HelmRelease") {
+      assert.ok(
+        item.spec.targetNamespace !== "arc-runners" &&
+          item.spec.chartRef?.name !== "nebus-infra" &&
+          item.spec.releaseName !== "nebus-infra",
+        message,
+      );
+    }
+    assert.ok(item.kind !== "AutoscalingRunnerSet", message);
+    if (item.kind === "Secret") assert.notEqual(item.metadata?.name, set.spec.githubConfigSecret);
+  },
+  links[0],
+);

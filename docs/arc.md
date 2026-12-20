@@ -151,7 +151,14 @@ to preserve cleanup time. Neither case fails the placement test. Keep the
    the ciphertext file itself. Run `mise run fix` and `mise run check`. The
    [ARC check in hk](../.github/scripts/check-arc.js) renders the two upstream
    OCI charts by digest without cluster access. Keep the controller image and
-   both chart versions together on upgrades. Check the runner image
+   both chart versions together on upgrades. The
+   [activation check](../.github/scripts/check-inactive.js) follows local Flux
+   syncs, reads Kustomize inputs before name or namespace changes, and
+   inspects inline and file-based Omni manifests. Keep resource transforms
+   in local Kustomize files. The check rejects extra Flux patches,
+   components, namespace and name changes and post-build substitutions
+   because the local render cannot reproduce them. Only the reviewed link
+   at the cluster root can install the set. Check the runner image
    independently. The native Flux manager reads both OCI sources and the
    HelmRelease images. Wait for Flux, the Helm release and listener to become
    ready.
