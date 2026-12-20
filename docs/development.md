@@ -52,7 +52,9 @@ picks:
 | `hygiene` | Line endings, final newlines, whitespace, merge markers, symlinks, shebangs |
 | `mise` | mise configuration formatting and task validation |
 | `hk-validate`, `pkl` | hk configuration (`pkl` holds pkl and pkl-format) |
-| `betterleaks` | Secrets |
+| `betterleaks` | Secret scanning |
+| `sops`, `sops-tests` | [SOPS envelope checks](#secrets) and synthetic regression tests |
+| `renovate` | Shared preset policy and strict configuration validation |
 
 The shared catalog has no OpenTofu group, so `hk.pkl` adds hk's own builtins
 from the preset's hk release: `tofu fmt`, `tofu validate` and TFLint's bundled
@@ -68,6 +70,23 @@ Checks need no cloud credentials. arbitre's online lookups run only in hk's `ci`
 profile (`mise run check` passes `--profile ci` to hk in GitHub Actions) and
 read upstream actions with the `GITHUB_TOKEN` that CI passes (the job's
 read-only token). Local runs and the pre-commit hook skip them.
+
+## Secrets
+
+Follow the [identity policy](bootstrap.md#10-age-key-pair). Edit host secrets
+with SOPS outside plaintext buffers in the repository. Keep private keys
+outside the checkout even though Git ignores `*.agekey`.
+
+The [hk check](../.github/scripts/check-sops.js) runs before commit and in CI.
+Host files at `hosts/*/secrets.yaml` must have encrypted string values and the
+configured recipients. For YAML and JSON manifests under `kubernetes/`, it
+checks Secret `data` and `stringData`, including lists and multiple documents.
+It rejects missing metadata and malformed envelopes without printing values.
+Only ryl and betterleaks skip the host ciphertext. No private keys are needed.
+Use individual Secret manifests. The check rejects SecretList and blocks Secrets
+until the cluster recipient rule exists. These are structural checks. Only
+decryption verifies the MAC, the recipients' ability to recover the data and the
+contents. Never put secrets in comments, names or annotations.
 
 ## OpenTofu
 

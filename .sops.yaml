@@ -2,6 +2,8 @@
 # step 10 (docs/bootstrap.md); tamia's is its own post-quantum age key
 # (docs/tamia.md). Every recipient here must be age1pq1…, or the public
 # ciphertext loses post-quantum protection.
+# Put the owner first and the runtime second. Do not install the owner key
+# in either runtime. Flux will have a separate pair (docs/bootstrap.md).
 creation_rules:
   - path_regex: ^hosts/tamia/secrets\.yaml$
     age: >-

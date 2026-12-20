@@ -23,11 +23,11 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`) and
   same-repository branches can preview. A missing selection or required preview
   blocks the PR.
 - [`codeql.yml`](../.github/workflows/codeql.yml) analyzes the GitHub Actions
-  workflows (`actions`) with the `security-extended` queries on every PR, every
-  main push and weekly. It is risu729/pateat's workflow with another schedule
-  and language list. It is an advanced setup, so CodeQL default setup stays off;
-  the two cannot run together. Add a language to its matrix when code in that
-  language lands.
+  workflows, Python and JavaScript with the `security-extended` queries on every
+  PR, every main push and weekly. It is risu729/pateat's workflow with another
+  schedule and language list. It is an advanced setup, so CodeQL default setup
+  stays off; the two cannot run together. Add a language to its matrix when code
+  in that language lands.
 - [`oci.yml`](../.github/workflows/oci.yml) runs on main. Only `oci/` changes on
   main trigger automatic apply. Destructive operations need a scoped dispatch
   ([infrastructure](infrastructure.md)).

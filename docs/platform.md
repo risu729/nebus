@@ -23,7 +23,8 @@ outside the reviewed tree cannot silently replace a base.
   the same immutable release.
 - The [age recipient](bootstrap.md#10-age-key-pair) encrypts data but cannot
   recover it. [SOPS decryption](https://github.com/risu729/nebus/issues/191)
-  needs the private identity supplied independently. A service hosted on this
+  needs a dedicated cluster identity. Keep the owner recovery key out of Flux
+  because it can also decrypt tamia secrets. A service hosted on this
   cluster cannot be the only way to retrieve its own bootstrap credentials.
   An external secrets service would also require a bootstrap identity.
 - Keep the SOPS identity and independent backup access available during a
