@@ -129,10 +129,7 @@ function check() {
     // Custom resources must have an API in the preceding installation phase.
     for (const [installed, clients] of [
       [operator, [instance]],
-      [
-        flux,
-        synced.filter((d) => d.kind !== "FluxInstance" && d.apiVersion.includes(".fluxcd.io/")),
-      ],
+      [flux, synced.filter((d) => d !== instance && d.apiVersion !== "v1")],
     ]) {
       for (const client of clients)
         assert(
