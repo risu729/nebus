@@ -19,7 +19,7 @@ steps = (
       "shell"
       "ruff"
       "repository"
-      "renovate-policy"
+      "renovate"
       "hygiene"
       "mise"
       "hk-validate"

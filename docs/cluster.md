@@ -168,13 +168,14 @@ interception.
 
 ### Updates
 
-Renovate updates the Talos and Kubernetes patch versions in the template (from
-the `# renovate:` comments) and the Cilium chart in `Chart.yaml`, and never
-automerges them (decision 12, [ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
-Minor and major Talos and Kubernetes updates are turned off: they are planned
-upgrades, checked against Talos's supported Kubernetes range first. A Cilium
-update leaves `cilium.yaml` stale, so its
-`Check configuration and documentation` fails until an agent runs
+The [Renovate configuration](../.github/renovate.json) uses JSONata to read
+`talos.version` and `kubernetes.version` from the template's `Cluster` document.
+Renovate proposes patch updates for both and chart updates for Cilium in
+`Chart.yaml`. All three require manual review (decision 12,
+[ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Minor and major Talos and
+Kubernetes updates are turned off: they are planned upgrades, checked against
+Talos's supported Kubernetes range first. A Cilium update leaves `cilium.yaml`
+stale, so its `Check configuration and documentation` fails until an agent runs
 `mise run omni:render` on the branch and reviews the change; then it merges like
 Renovate's `oci/` PRs ([merging](delivery.md#merging)). Omni upgrades Talos and
 Kubernetes one node at a time.
