@@ -44,50 +44,25 @@ records the commit of each tag, and arbitre and gh-actions-lock check them.
 
 ## Repository configuration
 
-The settings follow risu729/pateat's "Repository configuration" (its
-`docs/delivery.md`), the reference for the owner's active public repositories:
+Change the
+[repository, environments and branch rules in infra](https://github.com/risu729/infra/blob/main/github/repository-nebus.tf).
+Update required check names there when changing CI here. Check the
+[active rules](https://github.com/risu729/nebus/rules) after the apply.
 
-- Public repository, default branch `main`.
-- Squash merges only, with the commit title from the commit or PR title and the
-  commit messages as body; auto-merge and "update branch" available; head
-  branches deleted after merge; web commit signoff required.
-- Issues enabled; wiki, projects, discussions and downloads disabled.
-- `main` ruleset: no deletion, force push or creation; linear history and signed
-  commits required; PRs required with zero approvals and earlier approvals
-  dismissed on push; the verification jobs and OCI preview policy required; the
-  CodeQL rule blocks every new alert a PR introduces, of any severity. The
-  administrator can bypass only through a PR, never with a direct push.
-- `testing-tamia` ruleset: only the repository admin role (bypass "always") may
-  create, update, delete or force-push branch `testing-tamia`, because comin
-  deploys it to tamia as root ([tamia](tamia.md#changes-and-deployment)).
-  Created on 2026-12-10 13:22 UTC (22:22 JST) after the owner agreed at 13:16
-  UTC (22:16 JST).
-- Actions: read-only default workflow permissions, Actions may not create or
-  approve PRs, every action must be pinned to a full commit SHA
-  (`sha_pinning_required`; the lockfile satisfies it for the workflows it
-  lists), workflows from all external fork contributors need approval, and
-  artifacts and logs are kept for 90 days.
-- Secret scanning with push protection, Dependabot security updates and
-  immutable releases enabled.
-
-Differences from pateat, kept from nebus's earlier settings (compared on
-2026-12-08):
-
-- The ruleset also requires review threads to be resolved before merging, as
-  risu729/infra's does.
-- Private vulnerability reporting, automatic dependency submission and grouped
-  security updates are enabled.
-- A push may update only a limited number of branches and tags.
-- Code scanning check runs fail from medium security alerts and from warnings,
-  where pateat fails only from high alerts and errors. The ruleset's CodeQL rule
-  blocks every new alert in both.
-
-Only collaborators can open PRs
-(`pull_request_creation_policy: collaborators_only`), as the owner asked on
-2026-12-09 14:42 UTC (23:42 JST); everyone can still read them.
-
-The settings are not managed as code yet; risu729/infra manages only its own
-repository settings.
+- Only collaborators can open PRs. The public repository accepts squash
+  merges into `main`. The `main` ruleset blocks creation, deletion and force
+  pushes, requires linear history and resolved review threads, and dismisses
+  stale approvals. It requires a PR with zero approvals. Independent review
+  still applies under [merging](#merging). The ruleset does not require signed
+  commits. Administrators can bypass only through a PR.
+- The branch must be current with `main`. Required checks are
+  `Check configuration and documentation`, `Check and build tamia`,
+  `Preview OCI` and `OCI preview policy`. CodeQL blocks every new alert.
+- Only administrators can change `testing-tamia`, because
+  [comin deploys it as root](tamia.md#changes-and-deployment).
+- The `omni` and `oci-apply` environments only accept `main` and disallow
+  administrator bypass. The separate `oci-plan` environment supplies
+  [read-only preview credentials](infrastructure.md#how-it-runs).
 
 ## Merging
 
@@ -99,14 +74,15 @@ description and comments: an open question to the owner blocks the merge. Never
 change the ruleset to get a merge through, and do not use the administrator
 bypass.
 
-Renovate PRs merge through the shared preset's automerge, except under `oci/`
-and `hosts/`. An agent reviews Renovate's `oci/` PRs and merges them when they
-are sound and the plan shows only the update
-([development](development.md#updating-dependencies); owner, 2026-12-12 02:00
-UTC (11:00 JST)). An agent reviews Renovate's `hosts/` PRs and merges them, and
-may push the relocked `flake.lock` to such a PR's branch
-([tamia](tamia.md#dependency-updates); owner, 2026-12-11 03:47 UTC (12:47 JST)).
-Who reviews a Renovate PR follows the
+Renovate PRs merge through the shared preset's automerge, except under `oci/`,
+`hosts/` and `omni/` and for the [Omni workflow](../.github/workflows/omni.yml).
+See [cluster updates](cluster.md#updates) for the manual review policy. An agent
+reviews Renovate's `oci/` PRs and merges them when they are sound and the plan
+shows only the update ([development](development.md#updating-dependencies);
+owner, 2026-12-12 02:00 UTC (11:00 JST)). An agent reviews Renovate's `hosts/`
+PRs and merges them, and may push the relocked `flake.lock` to such a PR's
+branch ([tamia](tamia.md#dependency-updates); owner, 2026-12-11 03:47 UTC (12:47
+JST)). Who reviews a Renovate PR follows the
 [infra daily Renovate review](https://github.com/risu729/infra/blob/main/docs/development.md#daily-renovate-review):
 by what the updated dependency does here, the Repos project takes updates that
 provide or enforce a shared development workflow and the rollout of shared

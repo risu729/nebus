@@ -128,9 +128,9 @@ installing the CNI this way on Omni
 
 Cilium 1.20 tests Kubernetes up to 1.36
 ([requirements](https://docs.cilium.io/en/v1.20/network/kubernetes/requirements/)).
-After the cluster is created, `cilium connectivity test` runs first; if it
-fails, the still-empty cluster is recreated on Kubernetes 1.36, since Kubernetes
-cannot be downgraded in place ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
+The initial plan to recreate the empty cluster on 1.36 if connectivity failed
+was retired after investigating the four failures on 1.37
+([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
 
 The test passed except four TLS interception tests
 ([verification](#verification)). Envoy's upstream TLS 1.2 handshakes with

@@ -46,8 +46,9 @@ owner's Bitwarden secure note `tamia age key (SOPS)`.
   Selkies. Traffic of virtual network `tamia-exit` leaves from `cloudflared`
   itself, not through FORWARD; Gateway network policy `Block tamia containers`
   (`net.dst.ip in {10.88.0.0/16}`, every virtual network, made by hand on
-  2026-12-11 13:38 UTC (22:38 JST), not yet in Terraform) keeps WARP clients out
-  of 10.88.0.0/16
+  2026-12-11 13:38 UTC (22:38 JST), now in
+  [infra](https://github.com/risu729/infra/blob/main/cloudflare/network-gateway-policy.tf))
+  keeps WARP clients out of 10.88.0.0/16
   ([risu729/infra#283](https://github.com/risu729/infra/issues/283)). Chrome is
   at `https://desk.risunosu.com` (owner asked for the hostname on 2026-12-11
   15:08 UTC (2026-12-12 00:08 JST) and chose the name at 15:09 UTC (00:09 JST)).
@@ -55,9 +56,12 @@ owner's Bitwarden secure note `tamia age key (SOPS)`.
   application `desk` (policy `Owner access`, email one-time PIN only, 24-hour
   session). The ingress rule has "Protect with Access", so cloudflared itself
   rejects requests without `desk`'s Access token: an agent chose it as the
-  stricter option at no cost, since Access is Selkies' only login. Made by hand
-  on 2026-12-11 15:09-15:10 UTC (2026-12-12 00:09-00:10 JST), not yet in
-  Terraform ([risu729/infra#284](https://github.com/risu729/infra/issues/284)).
+  stricter option at no cost, since Access is Selkies' only login. The manual
+  setup on 2026-12-11 15:09-15:10 UTC (2026-12-12 00:09-00:10 JST) is now
+  [managed in infra](https://github.com/risu729/infra/pull/314). See the
+  [Access application](https://github.com/risu729/infra/blob/main/cloudflare/access-desk.tf)
+  and
+  [tunnel ingress](https://github.com/risu729/infra/blob/main/cloudflare/network-tunnel.tf).
   The owner used it end to end on 2026-12-11 by 15:55 UTC (00:55 JST): Access
   login, the stream, loading Pateat from `/extensions` and Claude in Chrome. The
   image runs Chrome with `--no-sandbox` and `--password-store=basic`.
