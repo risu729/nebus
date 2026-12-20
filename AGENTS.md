@@ -1,7 +1,12 @@
 # Agent instructions
 
-Standing rules for any agent working in this repository. Rules live here only;
-the repository has no other agent instruction file.
+Start with the [engineering handbook](https://github.com/risu729/handbook). Read
+[where engineering knowledge belongs](https://github.com/risu729/handbook/blob/main/scope.md),
+the
+[link policy](https://github.com/risu729/handbook/blob/main/development/links.md)
+and
+[repository ownership](https://github.com/risu729/handbook/blob/main/agents/repository-ownership.md).
+Follow the relevant development guidance there and the project rules below.
 
 ## Language and references
 
@@ -20,6 +25,15 @@ the repository has no other agent instruction file.
 
 ## Decisions live in the repository
 
+- Check the [project issues](https://github.com/risu729/nebus/issues) and
+  [documentation index](docs/README.md) for the current state. Track remaining
+  work in the relevant issue and link to the implementation and verification
+  when reporting progress.
+- When bringing research here, translate project-specific findings into English.
+  Keep the date, environment, versions, sources, method, results and limitations
+  needed to interpret them. Bring relevant tests and scripts with them. Leave
+  private details out. Verify coverage and update references before removing
+  any source material. Keep shared comparisons with their other users.
 - Read [docs/README.md](docs/README.md) and the owning document before changing
   configuration.
 - Record every design decision the owner makes in the repository: larger ones in

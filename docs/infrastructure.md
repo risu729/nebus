@@ -1,8 +1,8 @@
 # Infrastructure (`oci/`)
 
-Status: the network and the image bucket are applied (see
-[verification](#verification)). The Talos image and the three nodes are
-configured here and apply with the merge that adds them.
+The network, image bucket, Talos image and three nodes have been provisioned.
+See [verification](#verification) for the rollout and
+[cluster verification](cluster.md#verification) for the Omni sync.
 
 [`oci/`](../oci/) is the OpenTofu root for OCI, run by the
 [`CI` workflow](../.github/workflows/ci.yml) for PRs and the
