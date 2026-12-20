@@ -66,10 +66,10 @@ it.
 1. Use `bootstrap` only on a fresh cluster after
    [cluster checks](cluster.md#cluster-check). An existing namespace stops
    installation. Wait for operator handover before merging workload changes.
-2. Use `check` for routine verification. It verifies all three controllers,
-   the operator, the deployed Helm release, OCI digest, the source and the
-   applied Git revision. Compare the disposable probe with Git while it exists
-   and verify absence after pruning.
+2. Use `check` for routine verification. It verifies all three controllers, the
+   operator, the deployed Helm release, OCI digest, the source and the applied
+   Git revision. Check pruning of the bootstrap ConfigMap and decryption of the
+   disposable Secret. Its expected value is public.
 3. Use `recovery` to exercise a missing Git ref in a disposable source without
    consumers. Require a fetch error for that ref, repair it to `main`, verify
    the exact revision, delete the source and check the real sync again. After
@@ -102,3 +102,27 @@ and repair the Git declaration before resuming reconciliation. Deleting Flux
 CRDs or the namespace can delete unrelated managed state and recovery keys.
 After a fresh cluster bootstrap restore the
 [dedicated SOPS identity](bootstrap.md#10-age-key-pair) separately.
+
+## Verification on 2026-12-20
+
+[Initial bootstrap](https://github.com/risu729/nebus/actions/runs/50677809099)
+at 20:48 UTC (2026-12-21 05:48 JST) on Kubernetes 1.37.4 verified Flux
+Operator 0.65.0 with Flux 2.10.2 on the three Arm64 control planes. All four
+Deployments reported ready with digest-pinned images and bounded resources.
+The operator HelmRelease, OCI chart, public Git source and root were Ready
+at the expected revision. The disposable ConfigMap matched Git. The Service
+and Ingress check found no external endpoint. Cluster health passed before
+and after.
+
+The [recovery test](https://github.com/risu729/nebus/actions/runs/50678133838)
+at 20:52 UTC (2026-12-21 05:52 JST) observed a failed fetch on the disposable
+source, a successful fetch of the exact main revision after repairing the
+ref, and deletion. This tests Git source recovery on the running cluster.
+A full control-plane rebuild is a
+[separate rehearsal](https://github.com/risu729/nebus/issues/200).
+
+[The probe update](https://github.com/risu729/nebus/pull/220) changed the
+ConfigMap in Git.
+[Readback](https://github.com/risu729/nebus/actions/runs/50678596517) at 20:54
+UTC (2026-12-21 05:54 JST) confirmed the new value and matching Git and applied
+revisions.

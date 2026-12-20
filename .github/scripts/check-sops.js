@@ -28,9 +28,12 @@ function recipient(rule) {
 export function targets(rules) {
   const host = rules.filter((r) => r.path_regex === "^hosts/tamia/secrets\\.yaml$");
   const cluster = rules.filter((r) => r.path_regex.startsWith("^kubernetes/"));
-  check(host.length === 1 && cluster.length <= 1 && rules.length === host.length + cluster.length);
+  check(host.length === 1 && cluster.length === 1 && rules.length === host.length + cluster.length);
   const tamia = recipient(host[0]);
-  const flux = cluster.length ? recipient(cluster[0]) : undefined;
+  check(cluster[0].path_regex === "^kubernetes/");
+  check(cluster[0].encrypted_regex === "^(data|stringData)$");
+  check(host[0].encrypted_regex === undefined);
+  const flux = recipient(cluster[0]);
   check(tamia !== flux);
   return { tamia, flux };
 }
@@ -89,6 +92,12 @@ export function validate(path, source, target) {
     check(Object.keys(values).length > 0);
     encryptedValues(values);
   } else {
+    if (path.endsWith(".sops.yaml")) {
+      check(mapping(doc) && doc.apiVersion === "v1" && doc.kind === "Secret");
+      check(Object.keys(doc.data ?? {}).length + Object.keys(doc.stringData ?? {}).length > 0);
+      check(doc.sops.unencrypted_suffix === undefined);
+      check(doc.sops.encrypted_regex === "^(data|stringData)$");
+    }
     manifest(doc, target);
   }
 }

@@ -51,14 +51,3 @@ spec:
           - op: replace
             path: /spec/ingress
             value: []
-      # Keep the key provisioning pod out of the permissive Flux policy.
-      - target:
-          kind: NetworkPolicy
-          name: allow-egress
-        patch: |-
-          - op: replace
-            path: /spec/podSelector
-            value:
-              matchExpressions:
-                - key: nebus.risu729.io/bootstrap
-                  operator: DoesNotExist

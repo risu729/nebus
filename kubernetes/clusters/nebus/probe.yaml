@@ -1,7 +1,0 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: bootstrap-probe
-  namespace: flux-system
-data:
-  stage: updated

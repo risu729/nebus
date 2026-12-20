@@ -85,17 +85,25 @@ outside the checkout even though Git ignores `*.agekey`.
 
 The [hk check](../.github/scripts/check-sops.js) runs before commit and in CI.
 Host files at `hosts/*/secrets.yaml` must have encrypted string values and the
-single host recipient. Only the exact [legacy file](tamia.md#secrets) can
-keep both original recipients. The check rejects the historical owner key
-in new rules and requires a separate recipient for the cluster.
-For YAML and JSON manifests under `kubernetes/`, it
-checks Secret `data` and `stringData`, including lists and multiple documents.
-It rejects missing metadata and malformed envelopes without printing values.
-Only ryl and betterleaks skip the host ciphertext. No private keys are needed.
-Use individual Secret manifests. The check rejects SecretList and blocks Secrets
-until the cluster recipient rule exists. These are structural checks. Only
-decryption verifies the MAC, the recipients' ability to recover the data and the
-contents. Never put secrets in comments, names or annotations.
+single host recipient. Only the exact [legacy file](tamia.md#secrets) can keep
+both original recipients. The check rejects the historical owner key in new
+rules and requires a separate recipient for the cluster. For YAML and JSON
+manifests under `kubernetes/`, it checks Secret `data` and `stringData`,
+including lists and multiple documents. It rejects missing metadata and
+malformed envelopes without printing values. Only ryl and betterleaks skip the
+host ciphertext. No private keys are needed. Reserve `kubernetes/**/*.sops.yaml`
+for a single encrypted v1 Secret per file. Preserve generated quoting, line
+lengths and block chomping. Keep structural YAML lint including duplicate-key
+detection, and scan the ciphertext with betterleaks. No formatter rewrites these
+bytes. The SOPS checker requires a nonempty encrypted payload and the exact
+creation rule. It rejects SecretList. The tests run real SOPS and age on
+temporary fixtures to check separate backups, invalid recipients and rotation of
+both the data key and a synthetic credential. Structural checks alone are
+limited. On a trusted workstation, verify the file MAC and intended contents
+with `sops decrypt`. A successful Flux reconcile alone does not prove this. The
+[controller](https://github.com/fluxcd/kustomize-controller/blob/v1.10.3/internal/decryptor/decryptor.go#L138-L142)
+leaves whole-document MAC verification off by default because Kustomize can
+change field order. Never put secrets in comments, names or annotations.
 
 ## OpenTofu
 

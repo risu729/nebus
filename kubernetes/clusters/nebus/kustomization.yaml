@@ -4,4 +4,4 @@ resources:
   - flux.yaml
   - operator.yaml
   - release.yaml
-  - probe.yaml
+  - decryption.yaml

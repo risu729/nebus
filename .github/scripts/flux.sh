@@ -69,18 +69,27 @@ check_flux() {
       (.spec.externalIPs | length == 0) and all(.spec.ports[]; .port != 9080))
     ' >/dev/null
 	echo 'All four deployments are ready with pinned digests and bounded resources. No public Service, Ingress or operator web port.'
-	local probe expected
-	if [[ -f ${root}/probe.yaml ]]; then
-		probe=$("${kube[@]}" get configmap/bootstrap-probe -o 'jsonpath={.data.stage}')
-		expected=$(bun -e 'console.log(Bun.YAML.parse(await Bun.stdin.text()).data.stage)' <"${root}/probe.yaml")
-		test -n "${probe}"
-		test "${probe}" = "${expected}"
-		echo 'The probe matches this revision.'
-	else
-		probe=$("${kube[@]}" get configmap/bootstrap-probe --ignore-not-found -o name)
-		test -z "${probe}"
-		echo 'No bootstrap probe remains.'
+	local probe
+	probe=$("${kube[@]}" get configmap/bootstrap-probe --ignore-not-found -o name)
+	test -z "${probe}"
+	echo 'The bootstrap ConfigMap was pruned.'
+	# Do not retrieve Secret data to check for temporary setup privileges.
+	"${kube[@]}" get jobs,pods,serviceaccounts,roles,rolebindings,ciliumnetworkpolicies,configmaps -o json |
+		jq -e 'all(.items[]; .metadata.name | startswith("age-bootstrap-") | not)' >/dev/null
+	echo 'No provisioning Job, Pod, API grant, policy or public input remains.'
+	if [[ $1 == bootstrap ]]; then
+		echo 'Restore the dedicated identity and dispatch check to verify decryption.'
+		return
 	fi
+	wait_for "kustomizations.kustomize.toolkit.fluxcd.io/decryption-probe" True '(.status.lastAppliedRevision | endswith(env.GITHUB_SHA)) and
+      .spec.decryption.provider == "sops" and .spec.decryption.secretRef.name == "sops-age"'
+	# Compare the public fixture, never query the age identity.
+	"${kube[@]}" get secret/decryption-probe -o json | jq -e '
+      .data == {proof: ("synthetic-nebus-flux-probe" | @base64)} and
+      .metadata.labels["kustomize.toolkit.fluxcd.io/name"] == "decryption-probe" and
+      .metadata.labels["kustomize.toolkit.fluxcd.io/namespace"] == "flux-system"
+    ' >/dev/null
+	echo 'Flux applied the exact synthetic payload from SOPS.'
 }
 
 case "${1:?}" in
@@ -91,11 +100,11 @@ bootstrap)
 	bun .github/scripts/check-flux.js bootstrap
 	kubectl wait --for=condition=Established crd/fluxinstances.fluxcd.controlplane.io --timeout=45s
 	"${kube[@]}" create --field-manager=kustomize-controller -f "${root}/flux.yaml"
-	check_flux
+	check_flux "$1"
 	;;
-check) check_flux ;;
+check) check_flux "$1" ;;
 recovery)
-	check_flux
+	check_flux "$1"
 	name="recovery-${GITHUB_RUN_ID:?}"
 	[[ ${name} =~ ^recovery-[0-9]+$ ]]
 	"${kube[@]}" create -f - <<MANIFEST
@@ -119,7 +128,7 @@ MANIFEST
 	wait_for "${git}/${name}" True '(.status.artifact.revision | endswith(env.GITHUB_SHA))'
 	"${kube[@]}" delete "${git}/${name}" --timeout=45s
 	trap - EXIT
-	check_flux
+	check_flux "$1"
 	echo 'Recovered the disposable source without changing the cluster source.'
 	;;
 *) exit 2 ;;
