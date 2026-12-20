@@ -44,6 +44,15 @@ or exec stderr. The
 on 2026-12-20 at 20:55 UTC (2026-12-21 05:55 JST) failed during preparation.
 Cleanup passed and upload and installation were skipped.
 
+On 2026-12-20 at 21:02 UTC (2026-12-21 06:02 JST), the
+[second run](https://github.com/risu729/nebus/actions/runs/50679419864)
+found that the archive streamed over exec did not match its SHA-256.
+It stopped before generation. Project the public archive in 384 KiB chunks,
+the public transfer recipient and the script from immutable ConfigMaps
+owned by the Job. Verify each input before use. These volumes are read-only.
+The private working directory stays in memory. No ConfigMap holds a private key
+or a backup.
+
 Recover `nebus-flux-backup` from the run that installed the identity within one
 day. Verify the SHA-256 of `nebus-flux.age` against the run log, then decrypt on
 a trusted machine in a private directory outside the checkout. Back up the
