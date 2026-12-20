@@ -63,7 +63,7 @@ Steps 1 and 10 do not depend on the others. Step 8 needs the values from steps
 | Result | Kept in | Read by |
 | --- | --- | --- |
 | Omni account recovery codes | Bitwarden | The owner |
-| Join token `nebus` (inside the join config) | Omni; GitHub environment `oci-apply` secret `OMNI_JOIN_CONFIG` | The OCI workflow's apply, as instance user data |
+| Join config (bootstrap token `nebus` revoked) | GitHub environment `oci-apply` secret `OMNI_JOIN_CONFIG` | OCI instance user data. [Refresh before any new launch](#new-nodes-and-rebuilds) |
 | OCI API private key of `nebus-terraform` | GitHub environment `oci-apply` secret `OCI_PRIVATE_KEY` | The OCI workflow's apply |
 | OCI API private key of `nebus-terraform-read` | GitHub environment `oci-plan` secret `OCI_PRIVATE_KEY` | The OCI workflow's PR plans |
 | Tenancy, user and compartment OCIDs, key fingerprints | Variables of both environments | The OCI workflow |
@@ -96,25 +96,12 @@ a rebuild needs it before Vaultwarden exists.
 4. Download `omnictl` and `omniconfig` from the Omni home page, and run
    `omnictl get machines` once to log in.
 
-5. Create a join token for these nodes only:
+5. Follow [new nodes and rebuilds](#new-nodes-and-rebuilds) for enrollment.
 
-   ```sh
-   omnictl jointoken create nebus --ttl 720h > /dev/null
-   ```
-
-   The token's ID is the secret itself, and `create` prints it, hence the
-   redirect. A token of its own can be revoked after the nodes joined (phase 3)
-   without touching the account's default token. The 30-day TTL (`--ttl` has no
-   default expiry in `omnictl` v1.14.2) ends a forgotten token; if phase 2
-   starts later, renew it with `omnictl jointoken renew <id> --ttl 720h`, taking
-   the ID from `omnictl jointoken list`.
-
-The join config (`omnictl jointoken machine-config --token-name nebus`) contains
-the token. It goes into secret `OMNI_JOIN_CONFIG` of GitHub environment
-`oci-apply` only, by piping it straight into `gh secret set`. PR plans in
-`oci-plan` pass a placeholder instead, so no branch can read the token (owner
-decision 2026-12-10 11:21 UTC (20:21 JST)). It was stored at 11:21:58 UTC (20:21
-JST) from the owner's PC with `omnictl` v1.14.2; the config was 352 bytes with
+The original join config contained the 30-day token `nebus`. The owner chose
+to keep it in `oci-apply` only and pass a placeholder to PR plans on
+2026-12-10 11:21 UTC (20:21 JST). It was stored at 11:21:58 UTC (20:21 JST)
+from the owner's PC with `omnictl` v1.14.2. The config was 352 bytes with
 documents `SideroLinkConfig`, `EventSinkConfig` and `KmsgLogConfig`.
 
 ### Enrollment review
@@ -134,14 +121,81 @@ of `nebus-ci` lacks audit log access. Keep audit records private and record only
 findings and the interval in the
 [audit issue](https://github.com/risu729/nebus/issues/193).
 
-Before retiring the shared token, confirm persistent credentials for all
-three machines and inspect the token's machine warnings in Omni. Obtain
-approval for revocation. Before a replacement, create a short-lived join
-token for that change, update `OMNI_JOIN_CONFIG` in `oci-apply` through the
-[bootstrap procedure](#8-state-bucket-and-github-environments) and follow
-the [node procedure](infrastructure.md#nodes). Verify the new machine and
-its persistent identity before retiring the temporary token. A new join
-config only affects new instances.
+### New nodes and rebuilds
+
+The stored bootstrap config can no longer enroll a machine. Before merging
+an approved [node change](infrastructure.md#nodes) that launches an instance,
+obtain approval for the temporary credential and secret update. Check the
+Omni context and use a unique name and a TTL covering only the launch
+window. For example, in a private Bash session with tracing off:
+
+```bash
+set -euo pipefail
+name="nebus-$(date -u +%Y%m%d%H%M%S)"
+omnictl jointoken create "$name" --ttl 1h >/dev/null
+config=$(omnictl jointoken machine-config --token-name "$name")
+test -n "$config"
+printf '%s\n' "$config" | gh secret set OMNI_JOIN_CONFIG --env oci-apply --repo risu729/nebus
+unset config
+```
+
+The token ID is secret. Never print it or the config. Leave the default
+token alone. Check the secret update succeeded and the token is still active
+before launch, including retries after capacity delays. Existing instances
+ignore metadata changes. If the token expires, repeat with a new name.
+
+Compare the new IDs with the approved inventory. Check each machine is
+connected and its `NodeUniqueTokenStatus` is `PERSISTENT`. In **Machines >
+Join Tokens**, open **Revoke** for the temporary name. Stop for any dependency
+or warning. With approval and the safe indication, revoke it and verify
+**Revoked** there. The [script](../.github/scripts/check-enrollment.sh)
+reports only the original `nebus` token and expects exactly three template
+IDs. Update the checks with any approved change in node count. Run the
+final [Cluster check](cluster.md#cluster-check) on `main` once the template
+contains the new IDs and the old machines have left Omni.
+
+### Bootstrap audit
+
+An Admin reviewed
+[Omni audit logs](https://nebus.na-west-2.omni.siderolabs.io/settings/audit-logs)
+from account creation on 2026-12-09 18:40 UTC (2026-12-10 03:40 JST) through
+2026-12-20 19:49 UTC (2026-12-21 04:49 JST). The export reached account
+creation. A final UI review covered the interval through revocation. No
+retention gap was apparent. Days without events do not prove inactivity.
+
+- The six registrations matched the
+  [UEFI launches](infrastructure.md#verification) in
+  [PR 85](https://github.com/risu729/nebus/pull/85) and
+  [PR 89](https://github.com/risu729/nebus/pull/89) on December 11 and the
+  [three replacements](https://github.com/risu729/nebus/pull/92) on December 12.
+  Only the three old IDs were removed, consistent with
+  [PR 93](https://github.com/risu729/nebus/pull/93). The survivors matched the
+  [template](../omni/cluster-template.yaml). No separate acceptance events
+  appeared, so individual approvals could not be reconstructed.
+- The two token creations and immediate updates aligned with account setup
+  and the dedicated token in the [record](#record). The latter appears at
+  19:40 UTC (04:40 JST the next day), one minute after the recorded time.
+  No other token changes appeared before retirement. The only users created
+  were the initial Admin and the CI Operator. No unexpected identity, key
+  or role changes appeared.
+- Cluster and manifest writes matched the
+  [first sync](https://github.com/risu729/nebus/pull/105) and
+  [Cilium update](https://github.com/risu729/nebus/pull/131). Kubernetes and
+  Talos activity, including three earlier reboots, matched the
+  [diagnostics and load tests](cluster.md#verification). No unexplained
+  administrative activity was found.
+
+On 2026-12-20 19:48 UTC (2026-12-21 04:48 JST), with owner approval, an
+agent revoked only `nebus` after Omni indicated it was safe. The entry was
+retained. The default token and GitHub secret were unchanged. Omni showed
+all three machines running and connected before and after.
+[Before](https://github.com/risu729/nebus/actions/runs/50671473657) and
+[after](https://github.com/risu729/nebus/actions/runs/50671723873) manual
+checks on [main](https://github.com/risu729/nebus/commit/7acfb13) passed.
+Both confirmed three Ready dual-stack nodes, matching registrations,
+persistent individual credentials and ready Cilium, Envoy, operator and
+CoreDNS rollouts. The shared token changed from `ACTIVE` to `REVOKED`.
+No reboot, load test or fresh enrollment was performed.
 
 ## 2. OCI compartment and quotas
 

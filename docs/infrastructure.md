@@ -75,16 +75,30 @@ new spending and permission or credential expansion.
 ## Emergency apply
 
 If GitHub Actions is unavailable or the workflow itself is broken, the owner can
-run the same root from their PC with the same state:
+run the same root from their PC with the same state. For a launch, use the
+[temporary token procedure](bootstrap.md#new-nodes-and-rebuilds) and its
+`name` below. If Actions is down, use the config locally and update the
+environment secret before the next automated launch. For a plan with no
+launch, a nonempty placeholder suffices. Stop if it plans a new instance.
 
 ```sh
 export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...   # a new R2 token, see below
 export TF_VAR_state_passphrase=...                       # Bitwarden: nebus tfstate passphrase
 export TF_VAR_tenancy_ocid=... TF_VAR_user_ocid=... TF_VAR_fingerprint=... TF_VAR_compartment_ocid=...
 export TF_VAR_private_key="$(cat <key of nebus-terraform>)"
-export TF_VAR_omni_join_config="$(omnictl jointoken machine-config --token-name nebus)"
+# For a launch only. Otherwise set TF_VAR_omni_join_config to a placeholder.
+TF_VAR_omni_join_config=$(omnictl jointoken machine-config --token-name "${name:?}") || exit 1
+export TF_VAR_omni_join_config
 mise exec -- tofu -chdir=oci init -lockfile=readonly
 mise exec -- tofu -chdir=oci plan -out=tfplan
+```
+
+Review the saved plan privately against the approved scope. If any instance
+will launch, verify the plan used a fresh config and the token is still active.
+If it used a placeholder, regenerate the plan with the fresh config first.
+Apply only the reviewed plan:
+
+```sh
 mise exec -- tofu -chdir=oci apply tfplan
 ```
 
@@ -244,7 +258,10 @@ a launch that hits host capacity costs nothing (owner, 2026-12-12 01:33 UTC
    fit, for example to 8 OCPU and 48 GB.
 2. A PR moves the current resource block to `oci/legacy-nodes.tf` under its old
    address and declares the new nodes in [`instances.tf`](../oci/instances.tf)
-   under another address. Its plan creates only the new nodes.
+   under another address. Its plan creates only the new nodes. Before merging,
+   [issue a short-lived token and update `OMNI_JOIN_CONFIG`](bootstrap.md#new-nodes-and-rebuilds).
+   The merge triggers the launch. A later secret update cannot repair user
+   data on a running instance.
 3. Once the new nodes show in Omni, a PR deletes `legacy-nodes.tf`, which
    terminates the old nodes, and the old machines are removed from Omni.
 4. Set the quota back to 4 OCPU and 24 GB.

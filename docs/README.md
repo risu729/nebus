@@ -31,9 +31,11 @@ deployed and verified.
   and limits. Four [TLS interception tests](cluster.md#cilium) failed. The age
   key was generated during bootstrap. Track
   [Flux](https://github.com/risu729/nebus/issues/190),
-  [SOPS](https://github.com/risu729/nebus/issues/191),
-  [workload isolation](https://github.com/risu729/nebus/issues/192) and
-  [bootstrap checks](https://github.com/risu729/nebus/issues/193) separately.
+  [SOPS](https://github.com/risu729/nebus/issues/191) and
+  [workload isolation](https://github.com/risu729/nebus/issues/192) separately.
+  The [bootstrap checks](https://github.com/risu729/nebus/issues/193) passed.
+  The [Omni audit](bootstrap.md#bootstrap-audit) records the shared token's
+  revocation and the checks on both sides of it.
 - **Actions runners.** The
   [Arm64 pilot](https://github.com/risu729/nebus/issues/194) can proceed after
   the shared platform is ready. The
