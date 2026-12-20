@@ -56,6 +56,7 @@ picks:
 | `flux` | [Flux rendering](flux.md#installation-and-verification), resource ownership and the [metadata deny](isolation.md#verification) |
 | `arc`, `arc-tests`, `arc-stats` | [ARC rendering and activation](arc.md#activate-the-pilot), [Flux and Omni input tests](../.github/scripts/check-inactive.test.js), synthetic App key handling and [preflight metrics](arc.md#reading-preflight-measurements) |
 | `sops-yaml` | Check generated [SOPS documents](#secrets) without formatting ciphertext |
+| `storage-probe` | [Storage](../kubernetes/storage/README.md) volume, provisioning and recovery checks with synthetic inputs |
 | `betterleaks` | Secret scanning |
 | `sops`, `sops-tests` | [SOPS envelope checks](#secrets) and synthetic regression tests |
 | `renovate` | Shared preset policy and strict configuration validation |

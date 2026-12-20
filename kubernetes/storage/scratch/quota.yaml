@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: marker
+  namespace: storage-probe
+spec:
+  hard:
+    pods: '1'
+    requests.cpu: 5m
+    requests.memory: 4Mi
+    requests.ephemeral-storage: 4Mi
+    limits.cpu: 50m
+    limits.memory: 16Mi
+    limits.ephemeral-storage: 16Mi
+    persistentvolumeclaims: '1'
+    requests.storage: 64Mi

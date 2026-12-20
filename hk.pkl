@@ -63,6 +63,16 @@ steps = (picked) {
     glob = clusterSecrets
     check = (sopsYaml.steps["ryl"] as Step).check
   }
+  ["storage-probe"] = new Step {
+    glob =
+      List(
+        "kubernetes/**",
+        "omni/**/*.{yaml,yml}",
+        ".github/scripts/check-inactive.js",
+        ".github/scripts/check-storage.js",
+      )
+    check = "bun .github/scripts/check-storage.js"
+  }
   ["flux"] = new Step {
     glob =
       List(

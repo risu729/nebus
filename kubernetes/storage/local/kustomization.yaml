@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - quota.yaml
+  - controller-account.yaml
+  - role.yaml
+  - role-binding.yaml
+  - cluster-role.yaml
+  - cluster-binding.yaml
+  - network.yaml
+  - controller.yaml
+  - storage-class.yaml
+configMapGenerator:
+  - name: local-path-config
+    namespace: local-path-storage
+    options:
+      # The controller reads this name and mounts it in each helper.
+      disableNameSuffixHash: true
+    files:
+      - config.json
+      - setup=setup.sh
+      - teardown=teardown.sh
+      - helperPod.yaml

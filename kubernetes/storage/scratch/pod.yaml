@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: marker
+  namespace: storage-probe
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: marker
+      image: >-
+        busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+      command:
+        - sh
+        - -ec
+        - |-
+            if test -e /data/marker; then
+              test "$(cat /data/marker)" = nebus-probe
+              echo restored
+            else
+              echo nebus-probe > /data/marker
+              sync /data/marker
+              echo written
+            fi
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 5m
+          memory: 4Mi
+          ephemeral-storage: 4Mi
+        limits:
+          cpu: 50m
+          memory: 16Mi
+          ephemeral-storage: 16Mi
+      volumeMounts:
+        - name: scratch
+          mountPath: /data
+  volumes:
+    - name: scratch
+      persistentVolumeClaim:
+        claimName: marker
