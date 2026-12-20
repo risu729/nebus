@@ -1,0 +1,12 @@
+# One base backup, only after verifying the source and WAL archiver.
+apiVersion: postgresql.cnpg.io/v1
+kind: Backup
+metadata:
+  name: baseline
+  namespace: pg-probe
+spec:
+  cluster:
+    name: source
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

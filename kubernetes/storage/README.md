@@ -131,3 +131,25 @@ before admitting other writers. Requests do **not** impose disk quotas.
    the rehearsal. Preserve the PV and disk, fence a lost node and restore
    into fresh storage. Review retained directory cleanup separately. Never
    wipe the disk or remove the volume patch as automatic rollback.
+
+## PostgreSQL and recovery
+
+The [database rehearsal](recovery.md) depends on this storage test and an
+independent backup account. The three separate bases are a
+[synthetic source](postgres/), a [single backup](backup/) and an
+[isolated restore](restore/). The [common manifests](common/) are included
+in each database namespace. No operator, credential or application is
+installed here. The endpoint is intentionally invalid.
+
+On 2026-12-20 20:40 UTC (2026-12-21 05:40 JST), the same Kustomize and
+schema checks with the pinned CloudNativePG and Barman CRDs accepted the
+16 database resources. Helm 4.3.3 rendered all three candidate operator
+charts for Kubernetes 1.37.4. The hk step checks namespace isolation,
+backup references, image major, credentials by name, plugin direction and
+the recovery target. Renovate 45.43.9's Kubernetes manager extracted the
+tags and digests from the controller, helper, marker and PostgreSQL images.
+The namespaced [ImageCatalog](common/images.yaml) keeps a single digest for
+both database bases. Major updates require a PostgreSQL migration so
+[Renovate](../../.github/renovate.json) leaves them to a planned change.
+These results exclude admission, credentials, any R2 operations and
+database or file recovery.

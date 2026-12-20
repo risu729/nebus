@@ -1,0 +1,59 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: database
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        # CNP scopes this selector to the current namespace.
+        - matchExpressions:
+            - key: cnpg.io/cluster
+              operator: Exists
+        - matchLabels:
+            io.kubernetes.pod.namespace: cnpg-system
+            app.kubernetes.io/name: cloudnative-pg
+      toPorts:
+        - ports:
+            - port: '5432'
+              protocol: TCP
+            - port: '8000'
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchExpressions:
+            - key: cnpg.io/cluster
+              operator: Exists
+      toPorts:
+        - ports:
+            - port: '5432'
+              protocol: TCP
+            - port: '8000'
+              protocol: TCP
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: '6443'
+              protocol: TCP
+            - port: '443'
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: '53'
+              protocol: UDP
+            - port: '53'
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: '*'
+    - toFQDNs:
+        - matchName: r2.invalid
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP

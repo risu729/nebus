@@ -72,6 +72,13 @@
       "matchManagers": ["kubernetes"],
       "matchFileNames": ["kubernetes/arc/runners/set.yaml"],
       "enabled": false
+    },
+    {
+      "description": "PostgreSQL major upgrades require a planned migration and a matching ImageCatalog major (kubernetes/storage/README.md).",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ],
   "lockFileMaintenance": {

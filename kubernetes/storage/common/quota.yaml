@@ -1,0 +1,16 @@
+# Per isolated namespace. Leave room for instance replacements.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: database
+spec:
+  hard:
+    pods: '6'
+    requests.cpu: 1
+    requests.memory: 4Gi
+    requests.ephemeral-storage: 1Gi
+    limits.cpu: 4
+    limits.memory: 7Gi
+    limits.ephemeral-storage: 4Gi
+    persistentvolumeclaims: '4'
+    requests.storage: 16Gi

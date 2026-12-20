@@ -1,0 +1,36 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: source
+spec:
+  instances: 3
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ImageCatalog
+    name: postgres
+    major: 18
+  affinity:
+    podAntiAffinityType: required
+  storage:
+    storageClass: nebus-local
+    size: 4Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+      ephemeral-storage: 64Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+      ephemeral-storage: 256Mi
+  bootstrap:
+    initdb:
+      database: vault_probe
+  managed:
+    roles:
+      - name: queue_probe
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: archive
