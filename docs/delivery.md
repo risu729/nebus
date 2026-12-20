@@ -94,9 +94,14 @@ and the plan shows only the update
 ([development](development.md#updating-dependencies); owner, 2026-12-12 02:00 UTC
 (11:00 JST)). An agent reviews Renovate's `hosts/` PRs and merges them, and may push the
 relocked `flake.lock` to such a PR's branch ([tamia](tamia.md#dependency-updates);
-owner, 2026-12-11 03:47 UTC (12:47 JST)). Otherwise an agent merges another bot's PR
-only when the owner asks, and never pushes to, closes or reopens a PR it did not
-open, except to close a PR that its own merged PR superseded, with a comment linking it.
+owner, 2026-12-11 03:47 UTC (12:47 JST)). Who reviews a Renovate PR follows the
+[infra daily Renovate review](https://github.com/risu729/infra/blob/main/docs/development.md#daily-renovate-review):
+by what the updated dependency does here, the Repos project takes updates that provide
+or enforce a shared development workflow and the rollout of shared configuration, and
+the infra project's daily review takes the rest (owner, 2026-12-20 05:11 UTC (14:11
+JST)). Either merges under the rules above. Otherwise an agent merges another bot's PR
+only when the owner asks, and never pushes to, closes or reopens a PR it did not open,
+except to close a PR that its own merged PR superseded, with a comment linking it.
 
 Delete branches whose contents are no longer needed, such as an agent branch whose PR
 was merged or closed. Never delete a bot's branch or the branch of an open PR.

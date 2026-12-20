@@ -247,7 +247,8 @@ Renovate ([development](development.md#updating-dependencies)):
   file maintenance PR, opened in the window above, waits about 20 hours for it (owner,
   2026-12-11 07:56 UTC (16:56 JST)). The same run reviews the Renovate PRs of
   risu729/infra and risu729/skills, grouped by dependency, since the owner merged the
-  two morning tasks on 2026-12-18 at 18:11 UTC (2026-12-19 03:11 JST)
+  two morning tasks on 2026-12-18 at 18:11 UTC (2026-12-19 03:11 JST). Updates of the
+  shared development workflow and shared configuration go to the Repos project instead
   ([infra procedure](https://github.com/risu729/infra/blob/main/docs/development.md#daily-renovate-review)).
 - The lock file maintenance PR covers every lock file, `mise.lock` and
   `oci/.terraform.lock.hcl` included, so merging it can run the OCI apply; read its
