@@ -10,7 +10,6 @@ import subprocess
 import sys
 import tarfile
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -98,15 +97,14 @@ def tools_only(archive):
 
 
 def upload_inputs(inputs, name, uid):
-    def create(manifest):
-        kube("create", "-f", "-", data=json.dumps(manifest).encode())
-
-    # Bound concurrent requests and let all in-flight requests settle before
-    # cleanup. No ServiceAccount is created on a partial upload.
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for i, _ in enumerate(pool.map(create, configmaps(inputs, name, uid)), 1):
-            if i % 4 == 0 or i == len(inputs):
-                print(f"Projected {i}/{len(inputs)} public inputs.", flush=True)
+    # Send one request at a time through Omni. Stop at the first failure,
+    # before creating any service account, and never log command or input.
+    for i, manifest in enumerate(configmaps(inputs, name, uid), 1):
+        try:
+            kube("create", "-f", "-", data=json.dumps(manifest).encode())
+        except subprocess.TimeoutExpired:
+            raise SystemExit("Public input projection timed out.") from None
+        print(f"Projected {i}/{len(inputs)} public inputs.", flush=True)
 
 
 def sources(name, archive, recipient):
