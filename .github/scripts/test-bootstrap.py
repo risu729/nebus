@@ -123,6 +123,39 @@ class PodTests(unittest.TestCase):
 
 
 class RunnerTests(unittest.TestCase):
+    def test_release_subset(self):
+        with tempfile.TemporaryDirectory() as d:
+            bundle = Path(d) / "release.tar.gz"
+            tool = Path(d) / "tool"
+            with tarfile.open(bundle, "w:gz") as tar:
+                for name in ("age/age", "age/age-keygen", "age/plugin"):
+                    tool.write_text(name)
+                    tar.add(tool, arcname=name)
+            data = bundle.read_bytes()
+            with patch.object(bootstrap, "ARCHIVE_HASH", bootstrap.digest(data)):
+                with self.assertRaisesRegex(SystemExit, "Unexpected age release"):
+                    bootstrap.tools_only(data[:-1])
+                bundle.write_bytes(bootstrap.tools_only(data))
+            with tarfile.open(bundle, "r:gz") as tar:
+                self.assertEqual(tar.getnames(), ["age/age", "age/age-keygen"])
+                for member in tar:
+                    self.assertEqual(
+                        tar.extractfile(member).read(), member.name.encode()
+                    )
+                    self.assertEqual(member.mode, 0o755)
+
+    @patch.object(bootstrap, "kube")
+    def test_project_all_or_fail(self, kube):
+        inputs = bootstrap.sources("example", b"a" * 2_000_000, b"fixture")
+        bootstrap.upload_inputs(inputs, "example", "uid")
+        self.assertCountEqual(
+            [json.loads(item.kwargs["data"]) for item in kube.call_args_list],
+            list(bootstrap.configmaps(inputs, "example", "uid")),
+        )
+        kube.side_effect = SystemExit("failed create")
+        with self.assertRaisesRegex(SystemExit, "failed create"):
+            bootstrap.upload_inputs(inputs, "example", "uid")
+
     def test_immutable_inputs(self):
         data = bytes(range(256)) * 5000
         inputs = bootstrap.sources("example", data, b"fixture")
