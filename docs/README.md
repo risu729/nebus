@@ -16,10 +16,9 @@ changes to the configuration and its owning document together.
 
 ## Cluster progress
 
-[Issue 11](https://github.com/risu729/nebus/issues/11) outlines the
-phases. For current behavior, use the records below. For example,
-[GitHub Actions, OpenTofu and R2](bootstrap.md#move-off-hcp-terraform-2026-12-10)
-supersede the HCP Terraform design in that issue.
+The [cluster roadmap](https://github.com/risu729/nebus/issues/11) tracks
+dependencies and remaining work. The records below describe what has been
+deployed and verified.
 
 - **Phases 1 and 2.** [Bootstrap](bootstrap.md#record) is complete.
   [OCI verification](infrastructure.md#verification) covers provisioning and
