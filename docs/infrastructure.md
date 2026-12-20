@@ -390,4 +390,23 @@ records the successful placement and the separate boot problem.
   `b3577bd17540835344f8bb8d7e405a0153ff8355491189fa3bc98a5029bc956a`, uploaded
   2026-12-10 through a write-only pre-authenticated request) was deleted from
   `nebus-images`.
-- Not yet checked: that the default security list has no rules.
+- The initial verification left the default security list unchecked. See the
+  [network readback](#network-readback) for the independent check and its
+  evidence.
+
+## Network readback
+
+Run [OCI network check](../.github/workflows/network-check.yml) from `main`
+after a network or machine change. It also runs when the check itself changes.
+The [data-only root](../checks/network/main.tf) shares the provider, version
+constraint and lock with `oci/` through relative symlinks. It uses the
+`oci-plan` read-only identity and reads OCI directly without the R2 backend,
+join config or apply credentials. Only the three boolean results are public.
+
+It checks that the default security list has no ingress or egress rules,
+that the nodes subnet uses just that list, and that exactly three distinct
+instances in the compartment each have one attached primary VNIC in that
+subnet and only the nodes NSG. The NSG must allow exactly the three stateful
+ingress rules in [Network](#network). Investigate any mismatch in OCI before
+changing the configuration. Record results in the
+[bootstrap audit](https://github.com/risu729/nebus/issues/193).

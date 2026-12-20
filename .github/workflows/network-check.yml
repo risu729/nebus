@@ -1,0 +1,71 @@
+name: OCI network check
+
+'on':
+  workflow_dispatch: {}
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/network-check.yml
+      - checks/network/**
+
+concurrency:
+  group: network-check
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  network:
+    name: Check effective ingress
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: oci-plan
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked tools
+        uses: jdx/mise-action@v5.6.2
+        with:
+          version: 2026.12.12
+      - name: Install the locked OCI provider
+        run: >-
+          tofu -chdir=checks/network init
+          -backend=false -input=false -lockfile=readonly
+      - name: Read network configuration with the preview identity
+        env:
+          TF_VAR_private_key: ${{ secrets.OCI_PRIVATE_KEY }}
+          TF_VAR_tenancy_ocid: ${{ vars.OCI_TENANCY_OCID }}
+          TF_VAR_user_ocid: ${{ vars.OCI_USER_OCID }}
+          TF_VAR_fingerprint: ${{ vars.OCI_FINGERPRINT }}
+          TF_VAR_compartment_ocid: ${{ vars.OCI_COMPARTMENT_OCID }}
+        # Keep provider diagnostics and plan contents out of logs.
+        run: |-
+          umask 077
+          plan="${RUNNER_TEMP}/network.tfplan"
+          trap 'rm -f "${plan}"' EXIT
+          tofu -chdir=checks/network plan -input=false -json \
+            -out="${plan}" 2>/dev/null |
+            jq -r '
+              select(.type == "diagnostic" and .diagnostic.severity == "error")
+              | .diagnostic.address // "Check provider configuration"
+              | split("[")[0]
+            '
+          unset TF_VAR_private_key
+          tofu -chdir=checks/network show -json "${plan}" 2>/dev/null |
+            jq -e '
+              .planned_values.outputs |
+              {default_list_empty: (.default_list_empty.value == true),
+               node_attachments_match: (.node_attachments_match.value == true),
+               ingress_matches: (.ingress_matches.value == true)} |
+              ., all(.[]; . == true)
+            '

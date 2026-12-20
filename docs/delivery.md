@@ -31,6 +31,9 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`) and
 - [`oci.yml`](../.github/workflows/oci.yml) runs on main. Only `oci/` changes on
   main trigger automatic apply. Destructive operations need a scoped dispatch
   ([infrastructure](infrastructure.md)).
+- [OCI network check](../.github/workflows/network-check.yml) reads
+  [effective ingress](infrastructure.md#network-readback) on manual dispatch
+  and on changes to the check on `main`. It uses the preview identity.
 - [`omni.yml`](../.github/workflows/omni.yml) syncs the cluster template to Omni
   after a merge ([cluster](cluster.md#delivery)).
 - [Cluster check](../.github/workflows/cluster-check.yml) reads
