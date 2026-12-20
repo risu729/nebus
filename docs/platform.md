@@ -10,7 +10,7 @@ empty cluster. Application sizing and authentication are still to be tested.
 ## What a rebuild needs
 
 [Omni installs Cilium](cluster.md#cilium) before Flux needs networking.
-[Flux bootstrap](https://github.com/risu729/nebus/issues/190) should seed the
+[Flux bootstrap](flux.md) seeds the
 operator and its FluxInstance once. Check the handover to Flux before making
 changes through HelmRelease. Otherwise, two reconcilers could undo each
 other's updates. Review changes to the Git source, reconciliation paths and

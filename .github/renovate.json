@@ -35,6 +35,27 @@
       "description": "comin deploys every merge under hosts/ to the machine within a minute, so review host updates before merging (docs/tamia.md). Overrides the preset's automerge.",
       "matchFileNames": ["hosts/**"],
       "automerge": false
+    },
+    {
+      "description": "Flux reconciles the cluster on merge. Review that tree, the probes and the privileged workflow. Overrides the preset's automerge.",
+      "matchFileNames": [
+        "kubernetes/**",
+        "checks/flux.yaml",
+        ".github/isolation/**",
+        ".github/workflows/flux.yml"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Keep the operator, its chart, the CLI and the validation manifests aligned.",
+      "matchPackageNames": [
+        "controlplaneio-fluxcd/flux-operator",
+        "ghcr.io/controlplaneio-fluxcd/charts/flux-operator",
+        "ghcr.io/controlplaneio-fluxcd/flux-operator",
+        "ghcr.io/controlplaneio-fluxcd/flux-operator-manifests"
+      ],
+      "groupName": "Flux Operator",
+      "automerge": false
     }
   ],
   "lockFileMaintenance": {
@@ -80,6 +101,26 @@
       "matchStrings": [
         "$[kind = \"Cluster\"].[{\"depName\": \"kubernetes/kubernetes\", \"currentValue\": kubernetes.version}, {\"depName\": \"siderolabs/talos\", \"currentValue\": talos.version}]"
       ]
+    },
+    {
+      "description": "The Flux manager does not yet read the operator's FluxInstance distribution.",
+      "customType": "jsonata",
+      "managerFilePatterns": ["/^kubernetes/clusters/nebus/flux\\.yaml$/"],
+      "fileFormat": "yaml",
+      "matchStrings": [
+        "$[kind = \"FluxInstance\"].{\"depName\":\"fluxcd/flux2\",\"currentValue\":spec.distribution.version}"
+      ],
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
-  ]
+  ],
+  "flux": {
+    "managerFilePatterns": ["/^kubernetes/.*\\.ya?ml$/"]
+  },
+  "kubernetes": {
+    "managerFilePatterns": ["/^\\.github/isolation/.*\\.yaml$/", "/^kubernetes/.*\\.ya?ml$/"]
+  },
+  "helm-values": {
+    "managerFilePatterns": ["/^checks/flux\\.yaml$/"]
+  }
 }

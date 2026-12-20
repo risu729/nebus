@@ -1,0 +1,3 @@
+# The CLI needs an OCI artifact. The running operator bundles these files.
+image: >-
+  ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.65.0@sha256:97fa95cfffc3fc952cb5a62eec31ebe6e35dfc2754a272ecf20722dcd167730a
