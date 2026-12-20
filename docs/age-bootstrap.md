@@ -75,10 +75,16 @@ the in-pod backup. Recovery from the encrypted artifact succeeded outside
 the cluster. A newer commit on main correctly stopped installation. The
 Job was removed. Never retain that uninstalled identity as the cluster key.
 
-That attempt took over seven minutes to project the 17,791,351-byte
-distribution and start the Pod under the nine-minute deadline. Verify the
-complete release against the pinned digest first, then copy only the
-`age` and `age-keygen` regular files into a smaller archive. Verify its
-SHA-256 in the Pod before unpacking it. Limit projection to four concurrent
-requests. Create the service account only after every input has succeeded.
+That attempt took over seven minutes to project the 17,791,351-byte distribution
+and start the Pod under the nine-minute deadline. Verify the complete release
+against the pinned digest first, then copy only the `age` and `age-keygen`
+regular files into a smaller archive. Verify its SHA-256 in the Pod before
+unpacking it. Create the service account only after every input has succeeded.
 Never retry with an older checkout or omit the final main revision check.
+
+[The concurrent attempt](https://github.com/risu729/nebus/actions/runs/50682838374)
+on 2026-12-20 at 21:36 UTC (2026-12-21 06:36 JST) failed while projecting
+the public inputs, before creating the service account. Cleanup succeeded.
+The generic error did not identify a cause. Keep the smaller transfer and
+use the proven sequential path through Omni. Stop at the first failed input
+and report timeouts without command arguments or payloads.

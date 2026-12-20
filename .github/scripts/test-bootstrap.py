@@ -148,13 +148,23 @@ class RunnerTests(unittest.TestCase):
     def test_project_all_or_fail(self, kube):
         inputs = bootstrap.sources("example", b"a" * 2_000_000, b"fixture")
         bootstrap.upload_inputs(inputs, "example", "uid")
-        self.assertCountEqual(
+        self.assertEqual(
             [json.loads(item.kwargs["data"]) for item in kube.call_args_list],
             list(bootstrap.configmaps(inputs, "example", "uid")),
         )
-        kube.side_effect = SystemExit("failed create")
+        kube.reset_mock()
+        kube.side_effect = [b"success", SystemExit("failed create")]
         with self.assertRaisesRegex(SystemExit, "failed create"):
             bootstrap.upload_inputs(inputs, "example", "uid")
+
+        self.assertEqual(kube.call_count, 2)
+        kube.reset_mock()
+        kube.side_effect = subprocess.TimeoutExpired("private", 80)
+        with self.assertRaisesRegex(
+            SystemExit, "^Public input projection timed out[.]$"
+        ):
+            bootstrap.upload_inputs(inputs, "example", "uid")
+        kube.assert_called_once()
 
     def test_immutable_inputs(self):
         data = bytes(range(256)) * 5000
