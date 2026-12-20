@@ -1,0 +1,50 @@
+# Start the client as written. The script derives one DNS peer per node.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: probe
+  labels:
+    role: client
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  activeDeadlineSeconds: 240
+  terminationGracePeriodSeconds: 1
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: check
+      image: >-
+        python:3.14.11-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+      command:
+        - python
+        - -I
+        - -B
+        - /check/probe.py
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 20m
+          memory: 24Mi
+          ephemeral-storage: 4Mi
+        limits:
+          cpu: 100m
+          memory: 48Mi
+          ephemeral-storage: 16Mi
+      volumeMounts:
+        - name: check
+          mountPath: /check
+          readOnly: true
+  volumes:
+    - name: check
+      configMap:
+        name: check

@@ -8,6 +8,7 @@
 | [Infrastructure](infrastructure.md) | OpenTofu for the network, Talos image and nodes |
 | [Cluster](cluster.md) | Omni cluster template, Cilium, connectivity and load tests |
 | [Workload design and evidence](platform.md) | Recovery, authentication boundaries and capacity assumptions |
+| [Pod isolation](isolation.md) | DNS and network policy checks on disposable pods |
 | [tamia](tamia.md) | The home server on NixOS: what runs, deployment, secrets and the install |
 | [ADRs](adr/) | Accepted design decisions |
 
