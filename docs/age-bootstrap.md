@@ -44,12 +44,12 @@ or exec stderr. The
 on 2026-12-20 at 20:55 UTC (2026-12-21 05:55 JST) failed during preparation.
 Cleanup passed and upload and installation were skipped.
 
-Recover `nebus-flux-backup` from that run within one day. Verify the SHA-256
-of `nebus-flux.age` against the run log, then decrypt on a trusted machine in
-a private directory outside the checkout. Back up the recovered identity
-independently. Derive the public recipient with `age-keygen -y` and verify
-decryption of synthetic data both from the backup and through Flux before
-using any real secrets.
+Recover `nebus-flux-backup` from the run that installed the identity within one
+day. Verify the SHA-256 of `nebus-flux.age` against the run log, then decrypt on
+a trusted machine in a private directory outside the checkout. Back up the
+recovered identity independently. Derive the public recipient with
+`age-keygen -y` and verify decryption of synthetic data both from the backup and
+through Flux before using any real secrets.
 
 If installation was interrupted, keep that run's artifact until the state
 is known. A new dispatch can proceed only if the Secret is absent or contains
