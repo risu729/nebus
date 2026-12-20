@@ -18,6 +18,9 @@ workflows:
         - 'github/codeql-action@v4.39.7'
         - 'jdx/mise-action@v5.6.2'
         - 'risu729/hk-config@v11.1.1'
+    '.github/workflows/network-check.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'jdx/mise-action@v5.6.2'
     '.github/workflows/oci.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.6.2'

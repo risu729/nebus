@@ -59,12 +59,13 @@ picks:
 The shared catalog has no OpenTofu group, so `hk.pkl` adds hk's own builtins
 from the preset's hk release: `tofu fmt`, `tofu validate` and TFLint's bundled
 `terraform` plugin with its `recommended` preset. They select `*.tf` files, so
-they run in every root: today only [`oci/`](../oci/). The validate step sets
-`TF_CLI_ARGS_init=-lockfile=readonly`, so it never rewrites a root's
-`.terraform.lock.hcl`. The shared `tflint` step in [`hk.pkl`](../hk.pkl) uses
-`--config=/dev/null` to isolate TFLint from personal settings. It disables only
-`terraform_required_version` ([OpenTofu](#opentofu)). `mise run tofu:init:oci`
-installs the locked providers without connecting to the state backend.
+they run in both [`oci/`](../oci/) and the [network check](../checks/network/).
+The validate step sets `TF_CLI_ARGS_init=-lockfile=readonly`, so it never
+rewrites a root's `.terraform.lock.hcl`. The shared `tflint` step in
+[`hk.pkl`](../hk.pkl) uses `--config=/dev/null` to isolate TFLint from personal
+settings. It disables only `terraform_required_version` ([OpenTofu](#opentofu)).
+`mise run tofu:init:oci` installs the locked providers without connecting to the
+state backend.
 
 Checks need no cloud credentials. arbitre's online lookups run only in hk's `ci`
 profile (`mise run check` passes `--profile ci` to hk in GitHub Actions) and
@@ -95,12 +96,13 @@ contents. Never put secrets in comments, names or annotations.
 ## OpenTofu
 
 The roots run on OpenTofu, not Terraform (owner decision 2026-12-10 10:02 UTC
-(19:02 JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). Each root commits
-its own `.terraform.lock.hcl`, with providers from `registry.opentofu.org`. The
-OpenTofu version is pinned in `mise.toml`, which CI and the workflows install.
-Roots do not set `required_version` in `.tf` files: OpenTofu 1.12+ ignores
-`terraform { required_version }` in `.tf` files, and the shared TFLint step
-disables `terraform_required_version`.
+(19:02 JST), [ADR 0001](adr/0001-talos-on-oci-with-omni.md)). The
+[network check](infrastructure.md#network-readback) links to the
+`.terraform.lock.hcl` in `oci/`. Both roots use the same provider from
+`registry.opentofu.org`. The OpenTofu version is pinned in `mise.toml`, which CI
+and the workflows install. Roots do not set `required_version` in `.tf` files:
+OpenTofu 1.12+ ignores `terraform { required_version }` in `.tf` files, and the
+shared TFLint step disables `terraform_required_version`.
 
 When changing a provider version, regenerate the root's lock file on a machine
 that reaches the OpenTofu registry:
