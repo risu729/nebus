@@ -1,0 +1,33 @@
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: archive
+spec:
+  configuration:
+    destinationPath: s3://nebus-recovery-probe/offline/
+    endpointURL: https://r2.invalid
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId:
+        name: r2-writer
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: r2-writer
+        key: ACCESS_SECRET_KEY
+      region:
+        name: r2-writer
+        key: REGION
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+  instanceSidecarConfiguration:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+        ephemeral-storage: 16Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+        ephemeral-storage: 256Mi

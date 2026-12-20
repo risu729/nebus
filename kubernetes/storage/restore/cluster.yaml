@@ -1,0 +1,39 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: recovered
+spec:
+  # Required by the Cluster schema even for the single-instance default.
+  instances: 1
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ImageCatalog
+    name: postgres
+    major: 18
+  storage:
+    storageClass: nebus-local
+    size: 4Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+      ephemeral-storage: 64Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+      ephemeral-storage: 256Mi
+  bootstrap:
+    recovery:
+      source: backup
+      database: vault_probe
+      recoveryTarget:
+        # Replace with the completed base backup ID for this rehearsal.
+        backupID: 20000101T000000
+        targetName: nebus_probe
+  externalClusters:
+    - name: backup
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: archive
+          serverName: source

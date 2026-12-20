@@ -1,0 +1,9 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: queue-probe
+spec:
+  name: queue_probe
+  owner: queue_probe
+  cluster:
+    name: source
