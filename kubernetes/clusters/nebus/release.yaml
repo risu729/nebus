@@ -1,0 +1,33 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-operator
+  namespace: flux-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: Disabled
+spec:
+  interval: 30m
+  serviceAccountName: helm-controller
+  chartRef:
+    kind: OCIRepository
+    name: flux-operator
+  driftDetection:
+    mode: enabled
+  values:
+    web:
+      enabled: false
+    rbac:
+      createAggregation: false
+    image:
+      # Renovate reads the repository alongside the tag and digest.
+      repository: ghcr.io/controlplaneio-fluxcd/flux-operator
+      tag: >-
+        v0.65.0@sha256:5621f0e4df2aa9864ca3419ab60a288d7ccc413d546e72d21eb29d037bc2c464
+    resources:
+      requests:
+        memory: 96Mi
+        ephemeral-storage: 16Mi
+      limits:
+        cpu: 500m
+        memory: 384Mi
+        ephemeral-storage: 128Mi

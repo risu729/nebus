@@ -7,7 +7,8 @@ without Intel macOS and Windows (`linux-x64`, `linux-x64-musl`, `linux-arm64`,
 `linux-arm64-musl`, `macos-arm64`; owner decision, 2026-12-18).
 
 `mise.toml` pins every tool: hk and the shared checks, OpenTofu and TFLint, and
-for the cluster Helm, `omnictl`, `kubectl` and `talosctl`
+for the cluster Helm, `omnictl`, `kubectl`, `talosctl`, the [Flux](flux.md)
+Operator CLI, kubeconform, SOPS and age
 ([cluster](cluster.md)). `mise.lock` locks tool artifacts. oxfmt uses the
 standalone Aqua binary. Install mise from its
 [official distribution](https://mise.jdx.dev/getting-started.html), then run:
@@ -141,7 +142,12 @@ the Nix rules of [tamia](tamia.md#dependency-updates):
   shows only the update; it does not wait for the owner (owner, 2026-12-12 02:00
   UTC (11:00 JST)). `omni/` and the workflow holding the Omni key follow the
   same rule, because the Omni workflow syncs a merge to the cluster
-  ([cluster](cluster.md#updates)); `kubernetes/` joins it when it lands.
+  ([cluster](cluster.md#updates)). Review `kubernetes/`, the isolation probes,
+  the Flux workflow and the operator pins manually. Renovate uses Flux for
+  OCI charts and HelmRelease images, Helm values for the CLI manifests,
+  Kubernetes for Pod images and JSONata for the FluxInstance distribution.
+  Keep the chart, CLI, image and validation artifact at matching versions.
+  Confirm the chosen release embeds the pinned Flux distribution.
 - Talos and Kubernetes in the cluster template, and talosctl and kubectl in
   `mise.toml` (packages `siderolabs/talos` and `kubernetes/kubernetes`), get
   patch updates only; a minor or major version is a planned upgrade

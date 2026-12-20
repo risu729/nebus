@@ -1,0 +1,64 @@
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: Disabled
+spec:
+  distribution:
+    version: 2.10.2
+    registry: ghcr.io/fluxcd
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+  cluster:
+    multitenant: true
+    # build instance does not apply the API server's true default.
+    networkPolicy: true
+  sync:
+    kind: GitRepository
+    url: https://github.com/risu729/nebus.git
+    ref: refs/heads/main
+    path: kubernetes/clusters/nebus
+  kustomize:
+    patches:
+      - target:
+          kind: Namespace
+        patch: |-
+          - op: add
+            path: /metadata/labels/pod-security.kubernetes.io~1enforce
+            value: restricted
+      - target:
+          kind: Deployment
+        patch: |-
+          - op: replace
+            path: /spec/template/spec/containers/0/resources
+            value:
+              requests:
+                cpu: 50m
+                memory: 96Mi
+                ephemeral-storage: 32Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+                ephemeral-storage: 512Mi
+      - target:
+          kind: NetworkPolicy
+          name: allow-scraping
+        patch: |-
+          - op: replace
+            path: /spec/ingress
+            value: []
+      # Keep the key provisioning pod out of the permissive Flux policy.
+      - target:
+          kind: NetworkPolicy
+          name: allow-egress
+        patch: |-
+          - op: replace
+            path: /spec/podSelector
+            value:
+              matchExpressions:
+                - key: nebus.risu729.io/bootstrap
+                  operator: DoesNotExist

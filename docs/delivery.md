@@ -1,8 +1,8 @@
 # Delivery
 
 This page covers the GitHub side: CI, repository settings and merging. What
-merges deploy is in [infrastructure](infrastructure.md) (`oci/`) and
-[tamia](tamia.md) (`hosts/tamia/`).
+merges deploy is in [infrastructure](infrastructure.md) (`oci/`),
+[tamia](tamia.md) (`hosts/tamia/`) and [Flux](flux.md) (`kubernetes/`).
 
 ## Workflows
 
@@ -39,6 +39,8 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`) and
 - [Cluster check](../.github/workflows/cluster-check.yml) reads
   [readiness and enrollment](cluster.md#cluster-check) on manual dispatch
   and on changes to the check on `main`.
+- [Flux](../.github/workflows/flux.yml) can seed a fresh cluster, check
+  [Git reconciliation](flux.md) and test recovery on manual dispatch.
 - [Isolation check](../.github/workflows/isolation-check.yml) runs
   [disposable network probes](isolation.md#verification) from `main`
   on manual dispatch and when the check changes.
@@ -80,8 +82,10 @@ change the ruleset to get a merge through, and do not use the administrator
 bypass.
 
 Renovate PRs merge through the shared preset's automerge, except under `oci/`,
-`hosts/` and `omni/` and for the [Omni workflow](../.github/workflows/omni.yml).
-See [cluster updates](cluster.md#updates) for the manual review policy. An agent
+`hosts/` and `omni/` and for the [Omni workflow](../.github/workflows/omni.yml),
+`kubernetes/` and the
+[Flux and isolation inputs](development.md#updating-dependencies). See
+[cluster updates](cluster.md#updates) for the manual review policy. An agent
 reviews Renovate's `oci/` PRs and merges them when they are sound and the plan
 shows only the update ([development](development.md#updating-dependencies);
 owner, 2026-12-12 02:00 UTC (11:00 JST)). An agent reviews Renovate's `hosts/`

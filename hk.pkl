@@ -44,6 +44,17 @@ steps = (picked) {
     }
   }
   ["betterleaks"] = skipHostSecrets(picked["betterleaks"] as Step)
+  ["flux"] = new Step {
+    glob =
+      List(
+        "kubernetes/clusters/nebus/**",
+        ".github/scripts/check-flux.js",
+        "checks/flux.yaml",
+        "omni/cluster-template.yaml",
+        "mise.toml",
+      )
+    check = "bun .github/scripts/check-flux.js"
+  }
   ["sops"] = new Step {
     glob =
       List(
