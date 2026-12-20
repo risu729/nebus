@@ -42,7 +42,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |-
-          [[ "$(git rev-parse HEAD^1)" == "${BASE}" ]]
+          parent=$(git rev-parse HEAD^1)
+          [[ "${parent}" == "${BASE}" ]]
           if git diff --quiet --no-renames "${BASE}" HEAD -- oci mise.toml \
             mise.lock \
             .github/workflows/ci.yml .github/workflows/oci.yml \
