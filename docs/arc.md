@@ -96,6 +96,49 @@ The check marks missing fields as `n/a` and skips unavailable or late samples
 to preserve cleanup time. Neither case fails the placement test. Keep the
 [load measurements](#measure-and-drain) as a separate requirement.
 
+## Preflight on 2026-12-20
+
+[Controller rollout](https://github.com/risu729/nebus/pull/230) installed one
+ARC 0.15.1 controller replica on the three-node cluster running Talos 1.14.8,
+Kubernetes 1.37.4 and Cilium 1.20.6.
+[Flux](https://github.com/risu729/nebus/actions/runs/50686220137) and
+[isolation](https://github.com/risu729/nebus/actions/runs/50686219186) passed.
+Before adding the listener or probes, CPU left after scheduled requests was
+1140m, 490m and 590m. Two jobs on every node would exceed the second node's
+budget even without the listener.
+
+By 22:12 UTC (2026-12-21 07:12 JST),
+[the hosted check](https://github.com/risu729/nebus/actions/runs/50686395408)
+verified the reconciled revision, controller image and rollout, runner
+namespace, policy, quota and access reviews. Strict server-side admission
+accepted the scale set in a dry run. There was no installed set or listener.
+
+Three probes used the pinned runner 2.339.1 image and the resource settings
+above. Each ran as UID 1001 with no capabilities, privilege escalation,
+Docker socket or mounted API token. Node.js, Runner.Listener, Git, tar,
+jq and gzip started. GitHub and CoreDNS were reachable. Connections to
+metadata, node and service API ports and CoreDNS metrics timed out.
+The workflow observed all three Ready on separate nodes **52 seconds**
+after submitting the Job. It then collected two samples and removed the
+Job and all its pods. The cluster check passed again.
+
+| Probe | Allocatable CPU | Start / Ready from creation | Node CPU, first / second | Probe working set, first / second | Free filesystem, second |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 950m | 37 / 43 s | 225.0 / 121.4m | 11.6 / 10.6 MiB | 12,715.9 MiB |
+| 2 | 950m | 36 / 43 s | 376.4 / 154.5m | 11.3 / 10.6 MiB | 12,824.1 MiB |
+| 3 | 1950m | 32 / 39 s | 177.9 / 174.2m | 10.6 / 10.6 MiB | 11,804.3 MiB |
+
+Probe numbers are independent of the node order in the isolation check.
+All three pods were scheduled within the creation timestamp's second.
+At idle they reported 12.9–32.5m CPU and 0.0 MiB of ephemeral usage at
+the reported precision. The node and image filesystems reported the same
+free space. Two simultaneous jobs could use up to 14 GiB of ephemeral
+storage on one host, more than the observed free space on any node.
+Scheduling takes requests into account, so required anti-affinity
+matters. These samples exclude GitHub jobs and cold tool installs.
+Retain the cap of three until the
+[load checks](#measure-and-drain) pass.
+
 ## Activate the pilot
 
 1. Confirm Flux and isolation are healthy and `arc` is Ready. Run
@@ -129,8 +172,10 @@ to preserve cleanup time. Neither case fails the placement test. Keep the
    with a unique name, the infra repository as its homepage, webhooks disabled
    and installation restricted to the owner's account. Grant repository
    **Administration: read and write** and the automatic **Metadata: read**
-   permission. Install on **only** infra. No organization runner permission
-   or client secret is needed for this repository scope. See
+   permission. Install on **only** infra. No organization runner permission or
+   client secret is needed for this repository scope. See the
+   [repository registration permissions](https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-registration-token-for-a-repository)
+   and
    [ARC authentication](https://docs.github.com/en/actions/how-tos/manage-runners/use-actions-runner-controller/authenticate-to-the-api).
 
 3. Use the numeric App ID, numeric installation ID from the installation URL and
@@ -161,7 +206,8 @@ to preserve cleanup time. Neither case fails the placement test. Keep the
    at the cluster root can install the set. Check the runner image
    independently. The native Flux manager reads both OCI sources and the
    HelmRelease images. Wait for Flux, the Helm release and listener to become
-   ready.
+   ready. Pod readiness alone cannot verify the listener's connection to
+   GitHub. Confirm registration by running the pilot.
 
 5. Run `ARC check` with `phase=postflight` while idle. It verifies the set,
    listener and effective runner permissions, repeats the probe on one pod with
@@ -173,7 +219,10 @@ to preserve cleanup time. Neither case fails the placement test. Keep the
    cleanup and repeat postflight after both success and cancellation. Start a
    fresh dispatch after cancellation. If a cancelled run leaves a pod behind,
    drain the set and check the runner and listener conditions privately. Restore
-   controller reconciliation before trying again. The probe Job also has a
+   controller reconciliation before trying again. Keep the
+   [production opt-in](https://github.com/risu729/infra/pull/567) disabled
+   until the hosted and Arm64 trials and measurements pass.
+   The probe Job also has a
    three-minute deadline and a one-minute cleanup TTL in case the hosted
    workflow itself is cancelled.
 
