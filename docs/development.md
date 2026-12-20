@@ -84,7 +84,10 @@ outside the checkout even though Git ignores `*.agekey`.
 
 The [hk check](../.github/scripts/check-sops.js) runs before commit and in CI.
 Host files at `hosts/*/secrets.yaml` must have encrypted string values and the
-configured recipients. For YAML and JSON manifests under `kubernetes/`, it
+single host recipient. Only the exact [legacy file](tamia.md#secrets) can
+keep both original recipients. The check rejects the historical owner key
+in new rules and requires a separate recipient for the cluster.
+For YAML and JSON manifests under `kubernetes/`, it
 checks Secret `data` and `stringData`, including lists and multiple documents.
 It rejects missing metadata and malformed envelopes without printing values.
 Only ryl and betterleaks skip the host ciphertext. No private keys are needed.

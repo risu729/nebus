@@ -70,8 +70,8 @@ Steps 1 and 10 do not depend on the others. Step 8 needs the values from steps
 | R2 tokens `nebus-tfstate-read` and `nebus-tfstate-write` | Secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` of `oci-plan` and `oci-apply` | The OCI workflow |
 | State passphrase | Bitwarden; secret `STATE_PASSPHRASE` of both environments | OpenTofu, to encrypt state and plans |
 | Omni service account key `nebus-ci` | GitHub environment `omni` secret `OMNI_SERVICE_ACCOUNT_KEY` | The template sync workflow (phase 3) |
-| Owner age identity | Bitwarden, outside the cluster | Editing and recovery |
-| Flux age identity (pending) | `flux-system/sops-age` and a separate recovery copy | Cluster secrets only |
+| tamia age identity | tamia and its Bitwarden backup | Host secrets only |
+| nebus age identity (pending) | `flux-system/sops-age` and an independent backup | Cluster secrets only |
 | Public age recipients | [SOPS rules](../.sops.yaml) | `sops` |
 
 The age identity is not kept only in the Vaultwarden that this cluster will run:
@@ -388,27 +388,35 @@ private directory outside the checkout with restrictive permissions.
 Since 1.4.0 `age-keygen` makes a post-quantum hybrid key (ML-KEM-768 with
 X25519) by default: the identity starts with `AGE-SECRET-KEY-PQ-1` and the
 recipient, printed as `Public key:`, with `age1pq1` (owner decision 2026-12-09
-15:41 UTC (2026-12-10 00:41 JST)). The identity recorded below belongs to the
-owner. It also decrypts [tamia's secrets](tamia.md#secrets). Keep it outside
-both runtimes.
+15:41 UTC (2026-12-10 00:41 JST)). Use one identity per environment (owner
+decision, 2026-12-20 19:08 UTC (2026-12-21 04:08 JST)). This supersedes the
+earlier plan for a shared recovery recipient. Use a backup of the environment's
+identity for editing and recovery. A separate owner key adds another way to open
+every file without providing an independent backup if kept in the same vault.
 
-On 2026-12-20 18:46 UTC (2026-12-21 03:46 JST) the owner approved separate
-runtime keys. Each file has two recipients, the owner for recovery and just
-the runtime that consumes it. Keep tamia's existing pair.
+The identity recorded below as `nebus age key (SOPS)` is the **old owner key**.
+It still opens [historical tamia files](tamia.md#secrets). Never install it in
+Flux or use it for new encryption. The existing tamia file needs no immediate
+change. See the [next edit](https://github.com/risu729/nebus/issues/213).
 
 For [Flux setup](https://github.com/risu729/nebus/issues/191), the owner will:
 
-1. Generate a new identity with `age-keygen -o flux.agekey`. Back it up
-   separately, verify the backup and keep it accessible during a cluster outage.
-2. Add only its public recipient alongside the owner's in a separate
-   `kubernetes/` creation rule. Check support for both post-quantum recipients
-   with the pinned SOPS and Flux versions before encrypting real data.
-3. Provision only `flux.agekey` in `flux-system/sops-age` through Omni. Never
-   pass the identity through Git, Actions or a PR. Remove the temporary local
-   copy after verification.
-4. Check synthetic files with each identity. The owner must be able to
-   recover both targets, and each runtime must fail on the other's file.
-   Rotate affected secrets as well as the key after an exposure.
+1. Generate a fresh identity with `age-keygen -o nebus-flux.agekey`. Back
+   it up under a distinct name. Verify recovery with the cluster and any
+   password manager hosted on it unavailable.
+2. Add its public recipient alone in the `kubernetes/` creation rule. Check
+   post-quantum support with the pinned SOPS and Flux versions before
+   encrypting real data.
+3. Provision only `nebus-flux.agekey` in `flux-system/sops-age` through Omni.
+   Never pass a private identity through Git, Actions or a PR.
+4. Use synthetic files to check each backup and confirm that neither
+   environment can decrypt the other's new files. Remove temporary keys
+   after verification. Rotate affected secrets as well after an exposure.
+
+Replacement credentials can restore access to a service. A replacement
+encryption key cannot recover old backups. Keep any keys needed to read
+stored data accessible outside the cluster and test recovery before relying
+on them.
 
 ## Record
 
@@ -429,7 +437,7 @@ in the owner's browser session, at the owner's request of 2026-12-09 18:19 UTC
 | 9 GitHub environment and Omni service account | Environment `omni` 2026-12-09 18:42 UTC (2026-12-10 03:42 JST). Service account `nebus-ci` (role Operator, public key ID `77df7a30e0f474abc797138aff5cb7b8ba457c6b`) 2026-12-09 20:28 UTC (2026-12-10 05:28 JST) on the owner's PC with `omnictl` v1.14.2; its key went straight into secret `OMNI_SERVICE_ACCOUNT_KEY` (20:28:35 UTC), and variable `OMNI_ENDPOINT` is `https://nebus.na-west-2.omni.siderolabs.io` | Created with required reviewer risu729; the reviewer was removed 2026-12-12 02:08 UTC (11:08 JST) by an agent in the owner's browser, at the owner's request. `main` only, administrators cannot bypass. Key expires 2027-12-09 20:28 UTC; renew by 2027-11-09. Whether the stored key authenticates is first shown by phase 3's sync run |
 | 10 age key pair | 2026-12-09 20:28 UTC (2026-12-10 05:28 JST), `age-keygen` v1.4.0 on the owner's PC | Identity in Bitwarden secure note `nebus age key (SOPS)` (2089 characters, the whole file); the local file and folder were deleted after the copy was checked. Recipient below |
 
-Owner recovery recipient of step 10 (public):
+Historical owner recipient of step 10 (public, retired for new files):
 
 ```text
 age1pq1erygeghzjkeeguyrvxe4a3sk2yj4aswnwm7ajelxutzuzf5nqmj4ekfyrkzyrpjczdgmc567d8fkdhszq3ss39szqgf6mxzns6dp07cvr5pecmsrwacjsqvu22vhleczf785smd7ssu2tqn5u8dtzpyy3tkzkfw62cmyn5ew943g9mwvxc77ev4mh8ymts9wjpqq8ta6hkykez37ggy5u4qgdvtjhycmzkj9d9p34g9t7kgp8mqh8ypnesqjs4qjnj039z6kvfzj2hr5hyhyvkkpks8ww9d8wppzkdss3vgw90hpkdekuck2ncnj7my4kd6rxdzgn2p3p6xtvpzmxrzfv9c9ew3gkg5zsf2ezsr5ts82rkczdj6qzuwld6u384exr268kz5znp5tpv5685zkse9smvvq588d5zrqgu73x2gsamt5tj6frks3enz6ygpw8j7w3fgc636832pzvpgrs7uzffd59n3g7hcqjtnu2n9ecfs9vaqqxjeqsjdfyr492lzc4f3752srmkmxyd8pe4d78dlf2xxjt2tktm62rxhp3vkzgju9ye632pqwwjay6cand2cfq6y7wq8xjdekncetk3ncx7l3kugf7wsa9p9d7xfn8wvksu4k3wqra9qgr6k2vg35kss9jz9scgg9dseqxs7v6vehth3esg4d0f8msghl98zjwmap2jftgcvd280qrx6u97ng8uecqctvyyp9r3p8kdp3kq9uq262n8ggwc5hw87kry3pfjvhx996ynzs48rnk78u53ffga4v4qty8u9s3xnqd0x80gf5nw34sxrp0e7sn7p9yp0ck4sdzem7856vskas4uy22d8pwkp89wfx6wjnzyhp3smxyxh0wgqxhqus5regr2r5wa64c45fef7qkk48ggqr98j4xhzg2aja9q40w6sdpvaycrvjh2cwwldh6q6p8j6wav4jgretwjg25q89c95fmaj6qsn9u2zreez9g0qu5g4kvv54l92y24rtcssf9x2syq3q9y9leg9kum3x0esmq90py4mntpnzxkyrelssf86xpgadmf83zcwrdggrc5s3zft4qkg4jrpzem9ml4r8elvsdnvghfhgxschl2yqy9t9z8fnfr6nwm4ecplzl5rats65jn7s4en4fqanvszwn76qalct4s24schl48wekauhrj57g7v6pf2ur35v0gw8g48m02qq5lk27nc53jux2ct9m3r6fpsfl2fy0cw4xpwc3ys9a0rvheuculc3de043w86w64kd9qekfu33zunylp5wecmpw8224nxy3cax9jvx02y5mjcsms38jfu7l9ut62z3h56ps2gn0fxaqsj6vrfx7mtkc89xs6r8zts2vlhdzw2dmdndzcvvwrk5fpu5y8ue3gjyx6jcsf287l9hvq6yhqazc9fc0tseh2steexqdsnlqz9uaxtyjgz4k5t04cxwk74tgha69dmawas86az35shqleu29ree67zgpd6pl5qxej9323senxpuh9z674rjf24863t98a2ja4y0ffx8g33slh880uhpfwecsktr6qpjfu2s7ft3zgg3dwaxa2zje6ezuscp0cnjjtnfffnmw2klzgjxdvhypdgy02rvs3ezz8ldrzxjleuyzn50wjv2xmkqxv8jrxxknrrmlq83c9tc9p8z965zg92f4chn8jny93pk4tv3p3m9lzvgymkxuqv96ms3r4rq0rf7a9rm4mzsdltsf8fn8e34f54jy2ayqu905wmfh97r9jm7qeky6jue2zn8f2ckkeejj3swc68hx45hjc5z3pytuz5pgld0z0zayer26v96a6ysqnzdskpgqtl2u7r92x75wdsed8z395rd0dxlcfnwtchyv33n86pmuty3zlwplhzv7cls04tasz7t7g9xazud2kjzgr2sqwc

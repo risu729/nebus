@@ -60,7 +60,13 @@
             ${../../.sops.yaml} | tr -d ' \n' | tr , '\n' | sort)
           yq -e '.sops | keys | all_c(. == "age" or . == "lastmodified" or . == "mac" or . == "unencrypted_suffix" or . == "version")' "$file"
           yq -e '.sops.age | all_c(.recipient | test("^age1pq1"))' "$file"
-          have=$(yq '.sops.age[].recipient' "$file" | sort)
+          # Only the unchanged pre-migration file has the old owner first.
+          # Remove this branch at the next edit (docs/tamia.md).
+          if [ "$(sha256sum < "$file" | cut -d' ' -f1)" = "c22479d0bdd86f3e5bd5314b19a9b893ac4cfb58a77031487e3282dfdb2f8a11" ]; then
+            have=$(yq '.sops.age[1].recipient' "$file")
+          else
+            have=$(yq '.sops.age[].recipient' "$file" | sort)
+          fi
           test -n "$want"
           test "$want" = "$have"
           touch $out
