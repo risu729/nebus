@@ -293,6 +293,16 @@ place. Re-run the workflow on `main` later.
 
 ## Verification
 
+The [network preview](https://github.com/risu729/nebus/actions/runs/48525613183)
+and
+[image and node preview](https://github.com/risu729/nebus/actions/runs/48535998144)
+both passed. The
+[retry after the quota change](https://github.com/risu729/nebus/actions/runs/48540921726)
+and the
+[run without fixed fault domains](https://github.com/risu729/nebus/actions/runs/48679297250)
+both failed. A passing preview cannot reserve A1 capacity. The rollout below
+records the successful placement and the separate boot problem.
+
 - 2026-12-10 11:07 UTC (20:07 JST),
   [OCI run](https://github.com/risu729/nebus/actions/runs/48532109506) for
   [f50d5f6](https://github.com/risu729/nebus/commit/f50d5f6): created the VCN,

@@ -122,3 +122,20 @@ that its own merged PR superseded, with a comment linking it.
 Delete branches whose contents are no longer needed, such as an agent branch
 whose PR was merged or closed. Never delete a bot's branch or the branch of an
 open PR.
+
+## Verification of the OCI and CI workflows
+
+The [OCI apply](https://github.com/risu729/nebus/actions/runs/49582421258)
+on 2026-12-15 at 15:55 UTC (2026-12-16 00:55 JST) succeeded. It exercised
+the main-branch path with encrypted R2 state. Check the
+[current apply policy](infrastructure.md#apply-policy) before repeating it.
+
+On 2026-12-17, [PR 128](https://github.com/risu729/nebus/pull/128) tested
+all 25 pairs of success, skipped, failure, cancellation and missing results
+for the configuration and tamia jobs. The
+[PR run](https://github.com/risu729/nebus/actions/runs/49963082582),
+[main run](https://github.com/risu729/nebus/actions/runs/49963500246) and
+[CodeQL run](https://github.com/risu729/nebus/actions/runs/49963500202)
+passed. The two-job test predates the
+[OCI preview policy](https://github.com/risu729/nebus/pull/173).
+It does not cover the later preview selection logic.
