@@ -2,12 +2,15 @@
 
 import base64
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -73,6 +76,37 @@ def run(*args, data=None, allow_exists=False, pod_script=False):
 
 def kube(*args, **kwargs):
     return run("kubectl", "-n", NS, *args, **kwargs)
+
+
+def tools_only(archive):
+    # Read the two regular files from the verified release. Do not extract
+    # anything into the hosted checkout or transfer the five unused binaries.
+    require(digest(archive) == ARCHIVE_HASH, "Unexpected age release.")
+    data = io.BytesIO()
+    with (
+        tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as release,
+        tarfile.open(fileobj=data, mode="w:gz") as output,
+    ):
+        for path in ("age/age", "age/age-keygen"):
+            member = release.getmember(path)
+            require(member.isfile(), "Unexpected age release member.")
+            info = tarfile.TarInfo(path)
+            info.size = member.size
+            info.mode = 0o755
+            output.addfile(info, release.extractfile(member))
+    return data.getvalue()
+
+
+def upload_inputs(inputs, name, uid):
+    def create(manifest):
+        kube("create", "-f", "-", data=json.dumps(manifest).encode())
+
+    # Bound concurrent requests and let all in-flight requests settle before
+    # cleanup. No ServiceAccount is created on a partial upload.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for i, _ in enumerate(pool.map(create, configmaps(inputs, name, uid)), 1):
+            if i % 4 == 0 or i == len(inputs):
+                print(f"Projected {i}/{len(inputs)} public inputs.", flush=True)
 
 
 def sources(name, archive, recipient):
@@ -259,7 +293,7 @@ def prepare(name, tmp):
     recipient = (HERE / "transfer.pub").read_bytes().strip()
     require(digest(recipient) == RECIPIENT_HASH, "Unexpected transfer recipient.")
     archive = run("curl", "--proto", "=https", "--max-time", "60", "-fsSL", ARCHIVE)
-    require(digest(archive) == ARCHIVE_HASH, "Unexpected age release.")
+    archive = tools_only(archive)
     print("Checking Flux and Cilium policy prerequisites.", flush=True)
     check_policies()
     print("Creating the placeholder and restricted Job.", flush=True)
@@ -285,10 +319,10 @@ def prepare(name, tmp):
     require(re.fullmatch("[a-f0-9-]{36}", uid), "Unexpected Job UID.")
     (tmp / "bootstrap-job").write_text(uid)
     print("Projecting immutable public inputs.", flush=True)
-    for manifest in configmaps(inputs, name, uid):
-        kube("create", "-f", "-", data=json.dumps(manifest).encode())
+    upload_inputs(inputs, name, uid)
     for manifest in permissions(name, uid):
         kube("create", "-f", "-", data=json.dumps(manifest).encode())
+    print("Waiting for a pod owned by the Job.", flush=True)
     selector = f"batch.kubernetes.io/controller-uid={uid}"
     for _ in range(60):
         pods = json.loads(kube("get", "pods", "-l", selector, "-o", "json"))["items"]
@@ -318,7 +352,9 @@ def prepare(name, tmp):
     print(
         "Checking the placeholder and API access before generating a key.", flush=True
     )
-    checksum = execute(pod, "prepare", ARCHIVE_HASH, RECIPIENT_HASH).decode().split()[0]
+    checksum = (
+        execute(pod, "prepare", digest(archive), RECIPIENT_HASH).decode().split()[0]
+    )
     require(re.fullmatch("[0-9a-f]{64}", checksum), "Invalid encrypted checksum.")
     print("Retrieving and verifying the encrypted backup.", flush=True)
     backup = kube("exec", pod, "--", "cat", "/work/backup.age")

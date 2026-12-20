@@ -47,7 +47,7 @@ Cleanup passed and upload and installation were skipped.
 On 2026-12-20 at 21:02 UTC (2026-12-21 06:02 JST), the
 [second run](https://github.com/risu729/nebus/actions/runs/50679419864)
 found that the archive streamed over exec did not match its SHA-256.
-It stopped before generation. Project the public archive in 384 KiB chunks,
+It stopped before generation. Project the verified tools in 384 KiB chunks,
 the public transfer recipient and the script from immutable ConfigMaps
 owned by the Job. Verify each input before use. These volumes are read-only.
 The private working directory stays in memory. No ConfigMap holds a private key
@@ -66,3 +66,19 @@ only the original marker. Never delete a populated Secret to retry. Remove
 the workflow, scripts, transfer recipient and temporary policy exclusion
 after verification, regenerate the Actions lock and record the outcome in
 the [bootstrap log](bootstrap.md).
+
+## Transfer time
+
+[The first projection](https://github.com/risu729/nebus/actions/runs/50680463925)
+on 2026-12-20 at 21:20 UTC (2026-12-21 06:20 JST) verified the archive and
+the in-pod backup. Recovery from the encrypted artifact succeeded outside
+the cluster. A newer commit on main correctly stopped installation. The
+Job was removed. Never retain that uninstalled identity as the cluster key.
+
+That attempt took over seven minutes to project the 17,791,351-byte
+distribution and start the Pod under the nine-minute deadline. Verify the
+complete release against the pinned digest first, then copy only the
+`age` and `age-keygen` regular files into a smaller archive. Verify its
+SHA-256 in the Pod before unpacking it. Limit projection to four concurrent
+requests. Create the service account only after every input has succeeded.
+Never retry with an older checkout or omit the final main revision check.
