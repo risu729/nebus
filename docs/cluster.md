@@ -182,93 +182,51 @@ Kubernetes one node at a time.
 
 ## Cluster check
 
-[`cluster-check.yml`](../.github/workflows/cluster-check.yml) runs on manual
-dispatch from `main`, in environment `omni`. With the key of service account
-`nebus-ci`, `omnictl kubeconfig --service-account` issues a kubeconfig for
-Kubernetes user `cluster-check` in group `system:masters` (Omni's default),
-which Omni's Kubernetes proxy impersonates. Its token lasts three hours and
-stays in the runner's temporary directory. The job:
+Run [Cluster check](../.github/workflows/cluster-check.yml) manually from
+`main` after a sync or when investigating readiness. It also runs when a
+change to the check itself lands. The job only reads state. Wait for a
+concurrent rollout to finish before interpreting a transient failure.
 
-1. checks that every node has an `InternalIP` and a pod range of each family
-   ([`check-dual-stack.sh`](../.github/scripts/check-dual-stack.sh)), and writes
-   them to the job summary;
-2. lists the Cilium operator pods in phase `Failed` (label
-   `io.cilium/app=operator` in `kube-system`) with their node and reason in the
-   job summary, and deletes them. While a node reboots without a cordon, as in
-   the [load test](#load-test), the kubelet kills the operator pod there (reason
-   `Terminated`). The operator tolerates `node.kubernetes.io/not-ready`, so its
-   replacements may be scheduled back onto that node, and the shutting-down
-   kubelet rejects each (reason `NodeShutdown`). cilium-cli 0.20.3 ignores pods
-   rejected for some reasons (`IsSupersededPodRejection`), but not these two,
-   and counts each as an error. Talos sets `--terminated-pod-gc-threshold` to
-   100, so kube-controller-manager removes them only beyond 100 terminated pods
-   in the cluster. The step can go once cilium-cli ignores both reasons;
-3. with input `restart-envoy`, deletes the Cilium Envoy pods (label
-   `k8s-app=cilium-envoy`), which their DaemonSet recreates, and waits until the
-   DaemonSet is ready again. The DaemonSet itself does not change, so Omni's
-   manifest sync has nothing to restore. It tests whether Envoy's state after a
-   reboot causes the TLS interception failures of 2026-12-18
-   ([verification](#verification)), and can go once that is settled;
-4. waits for `cilium status`;
-5. with input `envoy-debug`, sets Envoy's loggers `connection` and `pool` to
-   `debug` through each node's agent
-   (`cilium-dbg envoy admin logging set loggers`), so that Envoy logs each TLS
-   error and the reason of each upstream disconnect; a later step sets them back
-   to `info`, also when the test failed. Both steps check Envoy's reply, because
-   `cilium-dbg` does not. The input serves the same investigation as
-   `restart-envoy`;
-6. runs `cilium connectivity test` (cilium-cli 0.20.3). Its namespaces
-   (`cilium-test-1`, `cilium-test-ccnp1` and `cilium-test-ccnp2`) are labelled
-   `pod-security.kubernetes.io/enforce=privileged`, because some of its pods use
-   the host network, which Talos's default level `baseline` rejects. Input
-   `test` passes its regular expressions to `--test`, to run only some tests;
-   empty runs them all;
-7. when the test failed, shows Envoy's TLS and upstream counters on each node
-   since Envoy started, only those above zero
-   (`cilium-dbg envoy admin metrics`), and the warnings and errors that Envoy,
-   the agents and the operator logged during the test. Envoy logs TLS handshake
-   errors only at debug, below its level `info`, so the counters are the main
-   evidence. A rejected xDS update can carry a TLS secret, so the agent's copy
-   of Envoy's reason is cut and Envoy's own message shows only its first line:
-   the step does not show why an update was rejected. With `envoy-debug`, it
-   also shows Envoy's debug lines with `TLS_error` or a non-empty
-   `failure reason`, the direct evidence;
-8. deletes those namespaces (label `app.kubernetes.io/name=cilium-cli`), also
-   when the test failed.
+- [Kubernetes readiness](../.github/scripts/check-cluster.sh) checks the API,
+  three Ready nodes with dual-stack addresses and pod ranges, and the rollout
+  status of Cilium, Envoy, the Cilium operator and CoreDNS. It logs no node
+  addresses. The `omni` environment still holds an Operator credential and the
+  temporary kubeconfig still uses Omni's default `system:masters` group.
+  Treat changes to the job as administrative. The token lasts ten minutes
+  and the job removes the file on exit.
+- [Omni enrollment](../.github/scripts/check-enrollment.sh) compares the
+  registered machine IDs with the template and checks for persistent
+  per-machine credentials. It reports the shared token's state from status
+  resources only. Follow the [enrollment review](bootstrap.md#enrollment-review)
+  for a warning or mismatch.
 
-Some tests also apply cluster-wide policies and CIDR groups that select only the
-test namespaces; cilium-cli deletes each after its test, also when interrupted
-(it is left only if the job is killed during that cleanup). Its first run after
-the cluster was created decides between Kubernetes 1.37 and 1.36
-([Cilium](#cilium)). The test needs over an hour on these nodes (about 50
-seconds for each test it runs), hence the job's 150 minutes.
+On 2026-12-20 18:46 UTC (2026-12-21 03:46 JST) the owner approved retiring
+the empty-cluster tests. The former
+[connectivity workflow](https://github.com/risu729/nebus/blob/37b99c7/.github/workflows/cluster-check.yml)
+created privileged namespaces and could restart Envoy. The current check
+does not exercise network policies or the external TLS interception target.
+See [Cilium](#cilium) and [verification](#verification) for those results.
 
 ## Load test
 
-Runs once the cluster is up and before any application, so that a failure costs
-only recreating an empty cluster.
-[`load-test.yml`](../.github/workflows/load-test.yml) runs it on manual dispatch
-from `main`, in environment `omni`, like the [cluster check](#cluster-check): a
-kubeconfig for user `load-test` whose token lasts four hours (the job's limit),
-and a talosconfig from `omnictl talosconfig`, which names only Omni's endpoint;
-`talosctl` signs in with the same service account key. Input `minutes` sets the
-length of scenarios 1 to 5 (default 30, the baseline half of it, at most 38 so
-that the run fits the job's limit), so a short run can try the job first. Do not
-run the cluster check or merge `omni/` changes during a run; either would
-distort it.
-
-[`load-test.sh`](../.github/scripts/load-test.sh) applies
-[`.github/load-test/`](../.github/load-test) in namespace `load-test`
-(`pod-security.kubernetes.io/enforce=privileged`):
+The retired
+[load test](https://github.com/risu729/nebus/blob/37b99c7/.github/workflows/load-test.yml)
+was designed for the empty cluster. It created privileged workloads and rebooted
+a control plane. Reproduce it only in an isolated environment. The
+[script](https://github.com/risu729/nebus/blob/37b99c7/.github/scripts/load-test.sh)
+applied
+[these manifests](https://github.com/risu729/nebus/tree/37b99c7/.github/load-test)
+in a privileged namespace.
 
 - a DaemonSet of scrapers on the host network, which read etcd's metrics on
   `127.0.0.1:2381` and the node's own kube-apiserver's on `127.0.0.1:6443`
-  ([`scrape.sh`](../.github/load-test/scrape.sh)) at the start and end of every
-  scenario, through a ClusterRole for `/metrics`. It sums the mutating buckets
-  in the pod, so it prints a few dozen lines. `kubectl exec` runs it over SPDY
-  (`KUBECTL_REMOTE_COMMAND_WEBSOCKETS=false`) instead of WebSocket, and tries
-  each node three times. A wait for the scrapers retries errors for up to 15
-  minutes, and the run fails if they are not ready at the start;
+  ([`scrape.sh`](https://github.com/risu729/nebus/blob/37b99c7/.github/load-test/scrape.sh))
+  at the start and end of every scenario, through a ClusterRole for `/metrics`.
+  It sums the mutating buckets in the pod, so it prints a few dozen lines.
+  `kubectl exec` runs it over SPDY (`KUBECTL_REMOTE_COMMAND_WEBSOCKETS=false`)
+  instead of WebSocket, and tries each node three times. A wait for the scrapers
+  retries errors for up to 15 minutes, and the run fails if they are not ready
+  at the start;
 - etcd's recommended `fio` run on each node, once, before the scenarios;
 - the scenario pods, added one file at a time and never removed, so each
   scenario adds to the last. The pods are Alpine (pinned by digest) and install
@@ -280,7 +238,7 @@ distort it.
 | 1 | `stress-ng --cpu 1` on `nebus-2`, no requests or limits |
 | 2 | 1, plus random 64 KiB direct writes on the same node (`fio` into an `emptyDir`, on EPHEMERAL on the same boot volume as etcd) |
 | 3 | 2 on `nebus-2` and `nebus-3` |
-| 4 | 3, plus 10 ConfigMaps created and deleted per second ([`churn.sh`](../.github/load-test/churn.sh) on `nebus-3`, one curl connection per second, with a Role for ConfigMaps in `load-test` only; a slow second delays the next, so the report shows the rate reached) |
+| 4 | 3, plus 10 ConfigMaps created and deleted per second ([`churn.sh`](https://github.com/risu729/nebus/blob/37b99c7/.github/load-test/churn.sh) on `nebus-3`, one curl connection per second, with a Role for ConfigMaps in `load-test` only; a slow second delays the next, so the report shows the rate reached) |
 | 5 | 4, while `nebus-1` reboots (`talosctl reboot`, a sixth of the way in): the two 1-core nodes must elect a leader and carry on |
 
 It passes when:
@@ -303,15 +261,15 @@ It passes when:
   (`--rw=write --ioengine=sync --fdatasync=1 --size=22m --bs=2300`) on each node
   gives an fdatasync p99 under 10 ms.
 
-[`load-test-report.py`](../.github/scripts/load-test-report.py) computes the
-p99s from the change in each histogram between the two snapshots, as
-Prometheus's `histogram_quantile()` does, counting `nebus-1`'s from zero after
-its reboot. etcd's log is saved after every scenario and before the reboot,
-because Talos keeps it in memory. The report goes to the run's summary, also
-after a failed run (with the scenarios that finished), and the job fails when a
-criterion fails. Afterwards the job deletes the namespace and the ClusterRole
-and its binding (label `app.kubernetes.io/name=nebus-load-test`), also when the
-test failed.
+[`load-test-report.py`](https://github.com/risu729/nebus/blob/37b99c7/.github/scripts/load-test-report.py)
+computes the p99s from the change in each histogram between the two snapshots,
+as Prometheus's `histogram_quantile()` does, counting `nebus-1`'s from zero
+after its reboot. etcd's log is saved after every scenario and before the
+reboot, because Talos keeps it in memory. The report goes to the run's summary,
+also after a failed run (with the scenarios that finished), and the job fails
+when a criterion fails. Afterwards the job deletes the namespace and the
+ClusterRole and its binding (label `app.kubernetes.io/name=nebus-load-test`),
+also when the test failed.
 
 ## Verification
 
@@ -322,8 +280,8 @@ test failed.
   `cluster-nebus-cilium`, machine set `nebus-control-planes` and its three
   nodes. `status` reported the cluster `RUNNING Ready (3/3)` with
   `Kubernetes Upgrade Done` about two minutes later. A node becomes Ready only
-  with a working CNI, so Cilium was running; its connectivity test is the
-  [cluster check](#cluster-check).
+  with a working CNI, so Cilium was running; the connectivity test followed in a
+  separate run.
 
 - 2026-12-12 04:42 UTC (13:42 JST), the first
   [cluster check](https://github.com/risu729/nebus/actions/runs/48932160794):

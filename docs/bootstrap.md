@@ -117,6 +117,32 @@ decision 2026-12-10 11:21 UTC (20:21 JST)). It was stored at 11:21:58 UTC (20:21
 JST) from the owner's PC with `omnictl` v1.14.2; the config was 352 bytes with
 documents `SideroLinkConfig`, `EventSinkConfig` and `KmsgLogConfig`.
 
+### Enrollment review
+
+Run [Cluster check](cluster.md#cluster-check) weekly and after a replacement.
+Investigate any unexpected registration, missing persistent identity or
+active shared token. Stop further enrollment and compare the inventory with
+the approved change before modifying anything. Never copy a token to logs.
+
+Review Omni's audit log on the same cadence with an authorized account.
+Compare enrollment, machine acceptance, token changes and administrative
+activity against approved operations. Check the full interval since the
+previous review and record coverage gaps. Inventory alone cannot reveal
+short-lived registrations. The
+[Operator role](https://github.com/siderolabs/omni/blob/v1.14.2/internal/pkg/authz/roles.go)
+of `nebus-ci` lacks audit log access. Keep audit records private and record only
+findings and the interval in the
+[audit issue](https://github.com/risu729/nebus/issues/193).
+
+Before retiring the shared token, confirm persistent credentials for all
+three machines and inspect the token's machine warnings in Omni. Obtain
+approval for revocation. Before a replacement, create a short-lived join
+token for that change, update `OMNI_JOIN_CONFIG` in `oci-apply` through the
+[bootstrap procedure](#8-state-bucket-and-github-environments) and follow
+the [node procedure](infrastructure.md#nodes). Verify the new machine and
+its persistent identity before retiring the temporary token. A new join
+config only affects new instances.
+
 ## 2. OCI compartment and quotas
 
 In the OCI Console, home region `ap-osaka-1`:

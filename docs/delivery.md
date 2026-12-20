@@ -33,10 +33,9 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`) and
   ([infrastructure](infrastructure.md)).
 - [`omni.yml`](../.github/workflows/omni.yml) syncs the cluster template to Omni
   after a merge ([cluster](cluster.md#delivery)).
-- [`cluster-check.yml`](../.github/workflows/cluster-check.yml) checks the
-  running cluster on manual dispatch ([cluster](cluster.md#cluster-check)).
-- [`load-test.yml`](../.github/workflows/load-test.yml) runs the load test on
-  manual dispatch ([cluster](cluster.md#load-test)).
+- [Cluster check](../.github/workflows/cluster-check.yml) reads
+  [readiness and enrollment](cluster.md#cluster-check) on manual dispatch
+  and on changes to the check on `main`.
 
 Every workflow starts with `permissions: {}` and grants each job only what it
 needs; actions are referenced by release tag, `.github/workflows/actions.lock`

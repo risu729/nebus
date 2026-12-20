@@ -177,40 +177,6 @@ checksum = "sha256:f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6
 url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-darwin-aarch64.zip"
 url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900958532"
 
-[[tools.cilium-cli]]
-version = "0.20.3"
-backend = "aqua:cilium/cilium-cli"
-specifiers = ["0.20.3"]
-
-[tools.cilium-cli."platforms.linux-arm64"]
-checksum = "sha256:fa1bd66b407ec205e88746fc0b17590a247f255bf71bb9dfb0008b14d158f68d"
-checksum_source = "mise-versions"
-url = "https://github.com/cilium/cilium-cli/releases/download/v0.20.3/cilium-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/739456165"
-
-[tools.cilium-cli."platforms.linux-arm64-musl"]
-checksum = "sha256:fa1bd66b407ec205e88746fc0b17590a247f255bf71bb9dfb0008b14d158f68d"
-checksum_source = "mise-versions"
-url = "https://github.com/cilium/cilium-cli/releases/download/v0.20.3/cilium-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/739456165"
-
-[tools.cilium-cli."platforms.linux-x64"]
-checksum = "sha256:b987ad0d195310d3fc96553aa7bcd41d1e97b64713ecdfee3eb48dd27e1ec7d7"
-url = "https://github.com/cilium/cilium-cli/releases/download/v0.20.3/cilium-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/739456158"
-
-[tools.cilium-cli."platforms.linux-x64-musl"]
-checksum = "sha256:b987ad0d195310d3fc96553aa7bcd41d1e97b64713ecdfee3eb48dd27e1ec7d7"
-checksum_source = "mise-versions"
-url = "https://github.com/cilium/cilium-cli/releases/download/v0.20.3/cilium-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/739456158"
-
-[tools.cilium-cli."platforms.macos-arm64"]
-checksum = "sha256:5a53acbe09f1515f52b7e625517872dd0d0e02e2f6082c919527cc507b110a15"
-checksum_source = "mise-versions"
-url = "https://github.com/cilium/cilium-cli/releases/download/v0.20.3/cilium-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/739456160"
-
 [[tools.gh-actions-lock]]
 version = "0.5.1"
 backend = "aqua:github/gh-actions-lock"
