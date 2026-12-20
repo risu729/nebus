@@ -28,7 +28,35 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def run(*args, data=None, allow_exists=False):
+def safe_stage(stderr):
+    # Do not relay stderr, even for an unsuccessful exec.
+    stages = {
+        b"start",
+        b"transfer",
+        b"token",
+        b"transport",
+        b"unauthenticated",
+        b"forbidden",
+        b"marker",
+        b"api",
+        b"archive",
+        b"extraction",
+        b"generation",
+        b"recipient",
+        b"format",
+        b"encryption",
+        b"backup",
+        b"encoding",
+        b"argument",
+    }
+    for line in stderr.splitlines():
+        match = re.fullmatch(rb"bootstrap:([a-z]+):([0-9]{1,3})", line)
+        if match and match[1] in stages:
+            return f"Pod stage {match[1].decode()} failed (exit {int(match[2])})."
+    return "Bootstrap exec failed without a pod stage."
+
+
+def run(*args, data=None, allow_exists=False, pod_script=False):
     result = subprocess.run(args, input=data, capture_output=True, timeout=80)
     if (
         result.returncode
@@ -36,6 +64,8 @@ def run(*args, data=None, allow_exists=False):
         and result.stderr.strip().endswith(b'secrets "sops-age" already exists')
     ):
         return None
+    if result.returncode and pod_script:
+        raise SystemExit(safe_stage(result.stderr))
     require(result.returncode == 0, f"{args[0]} failed. Check bootstrap prerequisites.")
     return result.stdout
 
@@ -149,6 +179,7 @@ def execute(pod, phase, *args):
         phase,
         *args,
         data=(HERE / "age-in-pod.sh").read_bytes(),
+        pod_script=True,
     )
 
 
@@ -244,12 +275,20 @@ def prepare(name, tmp):
     kube("wait", "--for=condition=Ready", "--timeout=70s", "pod/" + pod)
     print("Streaming the verified age release into memory.", flush=True)
     kube("exec", "-i", pod, "--", "sh", "-c", "cat > /work/age.tar.gz", data=archive)
+    # Keep the long public recipient out of the exec request URL.
+    kube(
+        "exec", "-i", pod, "--", "sh", "-c", "cat > /work/transfer.pub", data=recipient
+    )
+    # Fail before the credential mount is used if the proxy truncated stdin.
+    received = kube("exec", pod, "--", "sha256sum", "/work/age.tar.gz")
+    require(
+        received.split()[0] == ARCHIVE_HASH.encode(),
+        "Incomplete age archive in memory.",
+    )
     print(
         "Checking the placeholder and API access before generating a key.", flush=True
     )
-    checksum = (
-        execute(pod, "prepare", ARCHIVE_HASH, recipient.decode()).decode().split()[0]
-    )
+    checksum = execute(pod, "prepare", ARCHIVE_HASH, RECIPIENT_HASH).decode().split()[0]
     backup = kube("exec", pod, "--", "cat", "/work/backup.age")
     verify_backup(backup, checksum)
     (tmp / "nebus-flux.age").write_bytes(backup)
