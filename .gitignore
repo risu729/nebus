@@ -21,8 +21,6 @@ terraform.rc
 talosconfig*
 *kubeconfig*
 omniconfig*
-# Protect identities left by older installation instructions.
-/work/tamia/var/lib/sops-nix/key.txt
 # nix build output links
 result
 result-*
