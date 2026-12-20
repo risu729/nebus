@@ -44,8 +44,9 @@ ms against 10 ms, and etcd logged warnings under the heaviest scenarios
 memory requests and limits, which keep applications from taking the CPU and
 memory etcd needs (they do not limit disk I/O), and the nodes stay control
 planes (owner, 2026-12-18 15:43 UTC (2026-12-19 00:43 JST),
-[ADR 0001](adr/0001-talos-on-oci-with-omni.md#decision)). Nothing enforces the
-rule in the cluster yet.
+[ADR 0001](adr/0001-talos-on-oci-with-omni.md#decision)).
+[Namespace quotas](isolation.md#namespaces) apply to the workloads that
+declare them. There is no cluster-wide admission check for these limits.
 
 | Machine (Omni UUID) | Host | OCPU | OCI instance |
 | --- | --- | --- | --- |

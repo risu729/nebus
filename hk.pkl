@@ -67,6 +67,8 @@ steps = (picked) {
     glob =
       List(
         "kubernetes/clusters/nebus/**",
+        "kubernetes/isolation/**",
+        "omni/cilium/**",
         ".github/scripts/check-flux.js",
         "checks/flux.yaml",
         "omni/cluster-template.yaml",

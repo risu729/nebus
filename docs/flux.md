@@ -67,8 +67,8 @@ it.
    installation. Wait for operator handover before merging workload changes.
 2. Use `check` for routine verification. It verifies all three controllers, the
    operator, the deployed Helm release, OCI digest, the source and the applied
-   Git revision. Check pruning of the bootstrap ConfigMap and decryption of the
-   disposable Secret. Its expected value is public.
+   Git revision. It also checks that no temporary bootstrap privileges,
+   public input volumes or disposable probes remain.
 3. Use `recovery` to exercise a missing Git ref in a disposable source without
    consumers. Require a fetch error for that ref, repair it to `main`, verify
    the exact revision, delete the source and check the real sync again. After
@@ -125,3 +125,11 @@ ConfigMap in Git.
 [Readback](https://github.com/risu729/nebus/actions/runs/50678596517) at 20:54
 UTC (2026-12-21 05:54 JST) confirmed the new value and matching Git and applied
 revisions.
+
+[The decryption check](https://github.com/risu729/nebus/actions/runs/50684900286)
+at 21:53 UTC (2026-12-21 06:53 JST) confirmed pruning of the ConfigMap and the
+exact payload and Flux ownership of a synthetic Secret decrypted with the
+cluster-only age identity. The disposable Secret and its Kustomization were then
+removed from Git. Verify pruning with the next `check` dispatch. Workloads that
+need SOPS must reference
+[the restored identity](bootstrap.md#restoring-the-cluster-identity).

@@ -32,11 +32,12 @@ def peer():
         socket.getaddrinfo("github.com.", 443)
     except socket.gaierror:
         sys.exit(11)
-    mode = Path("/check/mode").read_text()
-    if mode not in {"baseline", "deny"}:
+    try:
+        check_tcp("github.com.", 443, denied=False)
+    except OSError:
         sys.exit(12)
     try:
-        check_tcp(METADATA, 80, denied=mode == "deny")
+        check_tcp(METADATA, 80, denied=True)
     except (OSError, RuntimeError):
         sys.exit(13)
     listeners = [

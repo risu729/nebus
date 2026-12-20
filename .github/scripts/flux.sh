@@ -82,19 +82,21 @@ check_flux() {
       all(.matchExpressions[]?; .key != "nebus.risu729.io/bootstrap")
     ' >/dev/null
 	echo 'No provisioning Job, Pod, API grant, policy or public input remains.'
-	if [[ $1 == bootstrap ]]; then
-		echo 'Restore the dedicated identity and dispatch check to verify decryption.'
-		return
-	fi
-	wait_for "kustomizations.kustomize.toolkit.fluxcd.io/decryption-probe" True '(.status.lastAppliedRevision | endswith(env.GITHUB_SHA)) and
-      .spec.decryption.provider == "sops" and .spec.decryption.secretRef.name == "sops-age"'
-	# Compare the public fixture, never query the age identity.
-	"${kube[@]}" get secret/decryption-probe -o json | jq -e '
-      .data == {proof: ("synthetic-nebus-flux-probe" | @base64)} and
-      .metadata.labels["kustomize.toolkit.fluxcd.io/name"] == "decryption-probe" and
-      .metadata.labels["kustomize.toolkit.fluxcd.io/namespace"] == "flux-system"
-    ' >/dev/null
-	echo 'Flux applied the exact synthetic payload from SOPS.'
+	# A deleted child can still be pruning its inventory when the root is Ready.
+	local deadline=$((SECONDS + 90))
+	while :; do
+		probe=$("${kube[@]}" get kustomizations.kustomize.toolkit.fluxcd.io/decryption-probe \
+			secret/decryption-probe --ignore-not-found -o name)
+		if [[ -z ${probe} ]]; then
+			break
+		fi
+		if ((SECONDS >= deadline)); then
+			echo 'The disposable decryption resources are still present.'
+			return 1
+		fi
+		sleep 3
+	done
+	echo 'The disposable decryption Secret and its Kustomization were pruned.'
 }
 
 case "${1:?}" in
@@ -105,11 +107,11 @@ bootstrap)
 	bun .github/scripts/check-flux.js bootstrap
 	kubectl wait --for=condition=Established crd/fluxinstances.fluxcd.controlplane.io --timeout=45s
 	"${kube[@]}" create --field-manager=kustomize-controller -f "${root}/flux.yaml"
-	check_flux "$1"
+	check_flux
 	;;
-check) check_flux "$1" ;;
+check) check_flux ;;
 recovery)
-	check_flux "$1"
+	check_flux
 	name="recovery-${GITHUB_RUN_ID:?}"
 	[[ ${name} =~ ^recovery-[0-9]+$ ]]
 	"${kube[@]}" create -f - <<MANIFEST
@@ -133,7 +135,7 @@ MANIFEST
 	wait_for "${git}/${name}" True '(.status.artifact.revision | endswith(env.GITHUB_SHA))'
 	"${kube[@]}" delete "${git}/${name}" --timeout=45s
 	trap - EXIT
-	check_flux "$1"
+	check_flux
 	echo 'Recovered the disposable source without changing the cluster source.'
 	;;
 *) exit 2 ;;
