@@ -6,7 +6,7 @@ import "https://raw.githubusercontent.com/risu729/hk-config/v9.3.0/helpers.pkl"
 // betterleaks would read as text. Edit it only with `sops` (docs/tamia.md).
 // omni/cilium/cilium.yaml is Helm's output, kept byte for byte so that `mise run
 // omni:check` can compare it with a fresh render (docs/cluster.md#cilium).
-exclude = List("**/.terraform/**", "work/**", "hosts/*/secrets.yaml", "omni/cilium/cilium.yaml")
+exclude = List("hosts/*/secrets.yaml", "omni/cilium/cilium.yaml")
 
 steps = (
   helpers.withNativeOxfmt(

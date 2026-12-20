@@ -296,18 +296,22 @@ binding) is down from the erase until NixOS starts `cloudflared`.
 ### Before the day
 
 On a Linux machine with Nix (on the thinkpad, Nix in WSL), in a checkout of this
-repository. `work/` is ignored by Git.
+repository. Keep the identity outside the checkout in a private temporary
+directory on the Linux filesystem.
 
 1. Make tamia's age identity and keep it, because a reinstall must reuse it:
 
    ```sh
-   mkdir -p work/tamia/var/lib/sops-nix
-   nix shell nixpkgs#age -c age-keygen -pq -o work/tamia/var/lib/sops-nix/key.txt
+   tamia_dir=$(mktemp -d)
+   mkdir -p "$tamia_dir"/var/lib/sops-nix
+   nix shell nixpkgs#age -c age-keygen -pq -o "$tamia_dir"/var/lib/sops-nix/key.txt
    ```
 
    Save the whole file in a Bitwarden secure note, as the owner's `nebus age key
    (SOPS)` is. tamia's is the note `tamia age key (SOPS)`; to reinstall, put its
-   content back at that path instead of making a new identity.
+   content back at that path instead of making a new identity. If the shell or
+   temporary directory is gone on installation day, recreate the directory tree
+   and restore the saved key with mode 600 before continuing.
 
 2. Add its recipient (`age-keygen -y` of the file) to `.sops.yaml` after the owner's,
    separated by a comma.
@@ -340,7 +344,7 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
    ```
 
    Then run `ssh root@<wired address> true` from the Nix machine. Check that
-   `stat -c %a work/tamia/var/lib/sops-nix/key.txt` prints `600`: keep the checkout on
+   `stat -c %a "$tamia_dir"/var/lib/sops-nix/key.txt` prints `600`: keep the key on
    WSL's own file system, since a Windows drive (`/mnt/c`) loses the mode.
 
 3. From the Nix machine, in the repository:
@@ -349,11 +353,11 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
    nix run github:nix-community/nixos-anywhere/1.14.0 -- \
      --flake ./hosts/tamia#tamia \
      --generate-hardware-config nixos-generate-config ./hosts/tamia/hardware.nix \
-     --extra-files work/tamia \
+     --extra-files "$tamia_dir" \
      --target-host root@<wired address>
    ```
 
-   `--extra-files` copies everything under `work/tamia` to `/`, so it must hold only
+   `--extra-files` copies everything under `$tamia_dir` to `/`, so it must hold only
    `var/lib/sops-nix/key.txt` (mode 600). nixos-anywhere kexecs into its installer
    (wired network only), partitions with `disko.nix`, installs and reboots. If tamia
    stops answering at the kexec, nothing is erased yet and a power cycle starts the old
@@ -374,7 +378,7 @@ secrets, it has no Wi-Fi, no tunnel and no password for `risu`, and root has non
 6. If the generated `hardware.nix` differs from `main`'s in substance, open a PR with
    the difference, formatted with nixfmt (the flake's `format` check). Leave out what
    only the old system needed, such as `dm-snapshot` for its LVM. Then delete
-   `work/tamia` on the Nix machine: the key is in Bitwarden.
+   `$tamia_dir` on the Nix machine: the key is in Bitwarden.
 
 7. Check the Cloudflare dashboard: tunnel `tamia` healthy, and the exit IP through
    `tamia-exit`.
