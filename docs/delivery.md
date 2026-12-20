@@ -6,6 +6,11 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`) and
 
 ## Workflows
 
+- The optional `Audit mise tools` job runs on PRs that change mise TOML
+  files, `mise.lock` or the audit workflow, on every push to `main`, daily
+  and on manual dispatch. It checks supported project tools against
+  OSV. Review warnings and code scanning alerts when adding or updating
+  tools. Findings do not block merging. An incomplete audit fails the job.
 - [`ci.yml`](../.github/workflows/ci.yml) runs `mise run check` with the locked
   tools on every PR, every main push and on manual dispatch. In parallel a
   separate job runs `nix flake check` and builds [tamia](tamia.md). Require both
