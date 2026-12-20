@@ -39,6 +39,9 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`) and
 - [Cluster check](../.github/workflows/cluster-check.yml) reads
   [readiness and enrollment](cluster.md#cluster-check) on manual dispatch
   and on changes to the check on `main`.
+- [Isolation check](../.github/workflows/isolation-check.yml) runs
+  [disposable network probes](isolation.md#verification) from `main`
+  on manual dispatch and when the check changes.
 
 Every workflow starts with `permissions: {}` and grants each job only what it
 needs; actions are referenced by release tag, `.github/workflows/actions.lock`
