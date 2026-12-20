@@ -58,6 +58,8 @@ jobs:
           version: 2026.12.12
       - name: Test OCI plan policy
         run: bash .github/scripts/oci-test.sh
+      - name: Test readiness and enrollment offline
+        run: python3 .github/scripts/test-cluster.py
       - name: Check all configuration and documentation
         run: mise run check
         env:

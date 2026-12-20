@@ -48,6 +48,7 @@ picks:
 | `rumdl` | Markdown lint and formatting |
 | `ryl` | ryl (YAML lint and formatting) |
 | `shell` | shellcheck and shfmt (`.github/scripts/*.sh`) |
+| `ruff` | Python lint and formatting for the offline cluster tests |
 | `hygiene` | Line endings, final newlines, whitespace, merge markers, symlinks, shebangs |
 | `mise` | mise configuration formatting and task validation |
 | `hk-validate`, `pkl` | hk configuration (`pkl` holds pkl and pkl-format) |
@@ -69,6 +70,10 @@ Checks need no cloud credentials. arbitre's online lookups run only in hk's `ci`
 profile (`mise run check` passes `--profile ci` to hk in GitHub Actions) and
 read upstream actions with the `GITHUB_TOKEN` that CI passes (the job's
 read-only token). Local runs and the pre-commit hook skip them.
+
+CI runs `python3 .github/scripts/test-cluster.py` with synthetic Kubernetes and
+Omni responses. Run it under `mise exec --` with Python 3 on the host.
+It needs no cluster or credentials.
 
 ## Secrets
 

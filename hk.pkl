@@ -19,6 +19,7 @@ local picked =
       "rumdl"
       "ryl"
       "shell"
+      "ruff"
       "repository"
       "renovate"
       "hygiene"
