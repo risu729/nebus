@@ -71,7 +71,7 @@ Steps 1 and 10 do not depend on the others. Step 8 needs the values from steps
 | State passphrase | Bitwarden; secret `STATE_PASSPHRASE` of both environments | OpenTofu, to encrypt state and plans |
 | Omni service account key `nebus-ci` | GitHub environment `omni` secret `OMNI_SERVICE_ACCOUNT_KEY` | The template sync workflow (phase 3) |
 | tamia age identity | tamia and its Bitwarden backup | Host secrets only |
-| nebus age identity (pending) | `flux-system/sops-age` and an independent backup | Cluster secrets only |
+| nebus age identity | `flux-system/sops-age` and an independent backup | Cluster secrets only |
 | Public age recipients | [SOPS rules](../.sops.yaml) | `sops` |
 
 The age identity is not kept only in the Vaultwarden that this cluster will run:
@@ -457,19 +457,72 @@ The owner authorized an agent to provision and return a fresh cluster key on
 2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST). For
 [Flux decryption](https://github.com/risu729/nebus/issues/191):
 
-1. Follow the [single-use handoff](age-bootstrap.md) through Omni. Generate
-   the key in memory on nebus. Only an encrypted backup leaves that Pod.
-   Install only `nebus-flux.agekey` in `flux-system/sops-age`. Never pass a
-   private identity through Git, Actions or a PR.
-2. Recover the backup in a private directory outside the checkout. Keep
-   it under a distinct name. Verify recovery with the cluster and any
-   password manager hosted on it unavailable.
-3. Add its public recipient alone in the `kubernetes/` creation rule. Check
-   post-quantum support with the pinned SOPS and Flux versions before
-   encrypting real data.
-4. Use synthetic files to check each backup and confirm that neither
-   environment can decrypt the other's new files. Remove temporary keys
-   after verification. Rotate affected secrets as well after an exposure.
+- The dedicated cluster identity is the only key in
+  `flux-system/sops-age`, under `nebus-flux.agekey`. Back it up outside
+  nebus under a distinct name. Do not confuse it with the historical
+  owner record. The [creation rules](../.sops.yaml) contain only public
+  recipients. See [the envelope checks](development.md#secrets).
+- Use the public recipient on a trusted workstation to create new
+  ciphertext. Keep the identity outside all checkouts and Actions.
+  Never copy a credential to a shell argument or put it in a PR.
+- The one-time installer used an API-only Pod, verified age binaries and a
+  memory-backed volume. It sent only an encrypted backup for handoff.
+  The workflow, transfer recipient and temporary NetworkPolicy exception
+  were removed after provisioning. Do not reuse a previous transfer key.
+
+[The installation](https://github.com/risu729/nebus/actions/runs/50683852108)
+on 2026-12-20 at 21:46 UTC (2026-12-21 06:46 JST) used the
+[one-time procedure](https://github.com/risu729/nebus/blob/6bda8e6/docs/age-bootstrap.md).
+The encrypted backup matched the SHA-256 calculated in the Pod. An agent
+recovered the age 1.4.0 identity outside the checkout and checked a
+synthetic SOPS Secret before and after Kustomize. The temporary transfer
+identity could not open that Secret. Keep the
+[backup task](https://github.com/risu729/nebus/issues/191) open until the
+owner has verified a copy independent of the cluster and provisioning
+workspace.
+
+### Restoring the cluster identity
+
+Recover the file from an independent backup. In a trusted shell outside
+GitHub Actions with an Omni kubeconfig for nebus, confirm the derived
+recipient matches the cluster rule before creating anything. For a new
+cluster, restore the file after [Flux bootstrap](flux.md) has created its
+namespace. Creation fails on an existing Secret. Never replace a working
+identity to clear an error.
+
+```sh
+(
+  set -eu
+  umask 077
+  actual=$(age-keygen -y "$KEY_PATH")
+  expected=$(bun -e '
+    const rules = Bun.YAML.parse(await Bun.stdin.text()).creation_rules
+    console.log(rules.find(r => r.path_regex === "^kubernetes/").age)
+  ' <.sops.yaml)
+  test -n "$actual"
+  test "$actual" = "$expected"
+  kubectl -n flux-system create secret generic sops-age \
+    --from-file="nebus-flux.agekey=$KEY_PATH"
+)
+```
+
+Only Kustomizations consuming encrypted resources use
+`spec.decryption.provider: sops` and `secretRef.name: sops-age` in
+`flux-system`. Check the source and applied revision and verify a
+synthetic payload first. A missing key stops those decryptions.
+Keep public Git reconciliation and recovery through Omni independent of
+the applications.
+
+For a planned rotation, recover the old key, generate and back up the new
+one, and provision both identities temporarily under distinct `.agekey`
+names in this Secret. Verify both public recipients. In a single PR,
+change the cluster creation rule and use `sops rotate --add-age` and
+`--rm-age` with the public recipients on every affected current file.
+Verify the new identity independently, check the old key no longer opens
+the new revisions and wait for all decryptions before retiring the old
+identity from the cluster. Preserve old keys needed for backups. After
+suspected exposure also revoke and replace the actual application
+credentials. Changing encryption cannot revoke a leaked token.
 
 Replacement credentials can restore access to a service. A replacement
 encryption key cannot recover old backups. Keep any keys needed to read

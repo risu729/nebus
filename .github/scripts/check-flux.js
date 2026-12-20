@@ -69,10 +69,6 @@ function check() {
       "oci://" + distribution,
     ]),
   );
-  const policy = one(flux, "NetworkPolicy", "allow-egress").spec.podSelector;
-  assert.deepEqual(policy.matchExpressions, [
-    { key: "nebus.risu729.io/bootstrap", operator: "DoesNotExist" },
-  ]);
   assert.deepEqual(one(flux, "NetworkPolicy", "allow-scraping").spec.ingress, []);
   for (const item of synced.filter((d) => d.kind === "Kustomization")) {
     assert.match(item.spec.path, /^(?:\.\/)?kubernetes\/[a-z0-9/-]+$/);

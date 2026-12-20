@@ -10,6 +10,19 @@ exclude = List("omni/cilium/cilium.yaml")
 
 local hostSecrets = List("hosts/*/secrets.yaml")
 
+// Keep SOPS output byte-for-byte. The SOPS step requires a single encrypted
+// v1 Secret under this suffix. betterleaks still inspects cluster ciphertext.
+// SOPS owns quoting, long scalar values and age block style. Keep strict
+// structural lint including duplicate keys without rewriting its serialization.
+local sopsYaml =
+  helpers.yamlWith(
+    helpers.yamlFlags + List("--disable", "line-length,quoted-strings,block-scalar-chomping"),
+  )
+
+local clusterSecrets = List("kubernetes/**/*.sops.yaml")
+
+local encryptedYaml = hostSecrets + clusterSecrets
+
 local picked =
   helpers.withNativeOxfmt(
     helpers.pick(new Listing {
@@ -32,18 +45,24 @@ local picked =
 
 local ryl = picked["ryl"] as Group
 
-local function skipHostSecrets(step: Step): Step = (step) {
-  exclude = step.exclude + hostSecrets
+local function skipEncryptedYaml(step: Step): Step = (step) {
+  exclude = step.exclude + encryptedYaml
 }
 
 steps = (picked) {
   ["ryl"] = (ryl) {
     steps {
-      ["ryl"] = skipHostSecrets(ryl.steps["ryl"] as Step)
-      ["ryl-format"] = skipHostSecrets(ryl.steps["ryl-format"] as Step)
+      ["ryl"] = skipEncryptedYaml(ryl.steps["ryl"] as Step)
+      ["ryl-format"] = skipEncryptedYaml(ryl.steps["ryl-format"] as Step)
     }
   }
-  ["betterleaks"] = skipHostSecrets(picked["betterleaks"] as Step)
+  ["betterleaks"] = (picked["betterleaks"] as Step) {
+    exclude = (picked["betterleaks"] as Step).exclude + hostSecrets
+  }
+  ["sops-yaml"] = new Step {
+    glob = clusterSecrets
+    check = (sopsYaml.steps["ryl"] as Step).check
+  }
   ["flux"] = new Step {
     glob =
       List(
@@ -66,7 +85,7 @@ steps = (picked) {
     check = "bun .github/scripts/check-sops.js {{files}}"
   }
   ["sops-tests"] = new Step {
-    glob = List(".github/scripts/check-sops*.js")
+    glob = List(".sops.yaml", ".github/scripts/check-sops*.js", "mise.toml")
     check = "bun test ./.github/scripts/check-sops.test.js"
   }
   ["rumdl"] = helpers.markdown(helpers.prose, List())
