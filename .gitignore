@@ -7,8 +7,6 @@ crash.log
 crash.*.log
 *.tfvars
 *.tfvars.json
-!*.tfvars.example
-!*.tfvars.json.example
 override.tf
 override.tf.json
 *_override.tf
