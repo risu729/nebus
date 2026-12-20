@@ -1,0 +1,305 @@
+"""Orchestrate a single-use age bootstrap. Only ciphertext leaves the pod."""
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).parent
+NS = "flux-system"
+LABEL = "nebus.risu729.io/bootstrap"
+IMAGE = "curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c"
+ARCHIVE = "https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-arm64.tar.gz"
+ARCHIVE_HASH = "2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436"
+RECIPIENT_HASH = "ae83ce6610a3c04b7ecc9933476d453b007141bf9213320f9f0377fd0c03d6cf"
+RBAC = "rbac.authorization.k8s.io"
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def run(*args, data=None, allow_exists=False):
+    result = subprocess.run(args, input=data, capture_output=True, timeout=80)
+    if (
+        result.returncode
+        and allow_exists
+        and result.stderr.strip().endswith(b'secrets "sops-age" already exists')
+    ):
+        return None
+    require(result.returncode == 0, f"{args[0]} failed. Check bootstrap prerequisites.")
+    return result.stdout
+
+
+def kube(*args, **kwargs):
+    return run("kubectl", "-n", NS, *args, **kwargs)
+
+
+def job(name):
+    container = {
+        "name": "bootstrap",
+        "image": IMAGE,
+        "command": ["sleep", "600"],
+        "securityContext": {
+            "allowPrivilegeEscalation": False,
+            "readOnlyRootFilesystem": True,
+            "capabilities": {"drop": ["ALL"]},
+        },
+        "resources": {
+            "requests": {"cpu": "50m", "memory": "64Mi", "ephemeral-storage": "16Mi"},
+            "limits": {"cpu": "500m", "memory": "128Mi", "ephemeral-storage": "128Mi"},
+        },
+        "volumeMounts": [{"name": "work", "mountPath": "/work"}],
+    }
+    pod = {
+        "nodeSelector": {"kubernetes.io/arch": "arm64"},
+        "serviceAccountName": name,
+        "restartPolicy": "Never",
+        "securityContext": {
+            "runAsNonRoot": True,
+            "runAsUser": 65532,
+            "runAsGroup": 65532,
+            "fsGroup": 65532,
+            "seccompProfile": {"type": "RuntimeDefault"},
+        },
+        "volumes": [
+            {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "64Mi"}}
+        ],
+        "containers": [container],
+    }
+    return {
+        "apiVersion": "batch/v1",
+        "kind": "Job",
+        "metadata": {"name": name},
+        "spec": {
+            "backoffLimit": 0,
+            "activeDeadlineSeconds": 540,
+            "ttlSecondsAfterFinished": 30,
+            "template": {"metadata": {"labels": {LABEL: name}}, "spec": pod},
+        },
+    }
+
+
+def permissions(name, uid):
+    # The job cannot start until the last object, its service account, exists.
+    owner = {"apiVersion": "batch/v1", "kind": "Job", "name": name, "uid": uid}
+    meta = {"name": name, "ownerReferences": [owner]}
+    yield {
+        "apiVersion": "cilium.io/v2",
+        "kind": "CiliumNetworkPolicy",
+        "metadata": meta,
+        "spec": {
+            "endpointSelector": {"matchLabels": {LABEL: name}},
+            "ingressDeny": [{"fromEntities": ["all"]}],
+            "egress": [
+                {
+                    "toEntities": ["kube-apiserver"],
+                    "toPorts": [
+                        {
+                            "ports": [
+                                {"port": p, "protocol": "TCP"} for p in ("443", "6443")
+                            ]
+                        }
+                    ],
+                }
+            ],
+        },
+    }
+    yield {
+        "apiVersion": RBAC + "/v1",
+        "kind": "Role",
+        "metadata": meta,
+        "rules": [
+            {
+                "apiGroups": [""],
+                "resources": ["secrets"],
+                "resourceNames": ["sops-age"],
+                "verbs": ["patch"],
+            }
+        ],
+    }
+    yield {
+        "apiVersion": RBAC + "/v1",
+        "kind": "RoleBinding",
+        "metadata": meta,
+        "roleRef": {"apiGroup": RBAC, "kind": "Role", "name": name},
+        "subjects": [{"kind": "ServiceAccount", "name": name, "namespace": NS}],
+    }
+    yield {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": meta}
+
+
+def execute(pod, phase, *args):
+    return kube(
+        "exec",
+        "-i",
+        pod,
+        "--",
+        "sh",
+        "-s",
+        "--",
+        phase,
+        *args,
+        data=(HERE / "age-in-pod.sh").read_bytes(),
+    )
+
+
+def verify_backup(data, checksum):
+    require(
+        digest(data) == checksum
+        and data.startswith(b"age-encryption.org/v1\n")
+        and b"\n-> mlkem768x25519 " in data
+        and b"AGE-SECRET-KEY-" not in data
+        and 3000 < len(data) < 12000,
+        "Backup verification failed.",
+    )
+
+
+def check_policies():
+    # Kubernetes and Cilium allow rules are additive. Refuse an unpatched
+    # Flux NetworkPolicy or any other source of egress permissions.
+    policies = json.loads(
+        kube(
+            "get",
+            "networkpolicies.networking.k8s.io,ciliumnetworkpolicies.cilium.io,ciliumclusterwidenetworkpolicies.cilium.io",
+            "-o",
+            "json",
+        )
+    )["items"]
+    excluded = False
+    for policy in policies:
+        require(policy["kind"] == "NetworkPolicy", "Unexpected Cilium network policy.")
+        spec = policy["spec"]
+        if spec.get("egress"):
+            selector = spec["podSelector"].get("matchExpressions", [])
+            require(
+                policy["metadata"]["name"] == "allow-egress"
+                and any(
+                    rule["key"] == LABEL and rule["operator"] == "DoesNotExist"
+                    for rule in selector
+                ),
+                "Unexpected egress policy. Check the Flux bootstrap exclusion.",
+            )
+            excluded = True
+    require(excluded, "Missing Flux egress policy.")
+
+
+def prepare(name, tmp):
+    recipient = (HERE / "transfer.pub").read_bytes().strip()
+    require(digest(recipient) == RECIPIENT_HASH, "Unexpected transfer recipient.")
+    archive = run("curl", "--proto", "=https", "--max-time", "60", "-fsSL", ARCHIVE)
+    require(digest(archive) == ARCHIVE_HASH, "Unexpected age release.")
+    print("Checking Flux and Cilium policy prerequisites.", flush=True)
+    check_policies()
+    print("Creating the placeholder and restricted Job.", flush=True)
+    # Create only. A previous attempt may already have left the placeholder.
+    # The pod tests the complete data map atomically on both dry run and install.
+    kube(
+        "create",
+        "secret",
+        "generic",
+        "sops-age",
+        "--from-literal=bootstrap.pending=pending",
+        allow_exists=True,
+    )
+    uid = kube(
+        "create",
+        "-f",
+        "-",
+        "-o",
+        "jsonpath={.metadata.uid}",
+        data=json.dumps(job(name)).encode(),
+    ).decode()
+    require(re.fullmatch("[a-f0-9-]{36}", uid), "Unexpected Job UID.")
+    (tmp / "bootstrap-job").write_text(uid)
+    for manifest in permissions(name, uid):
+        kube("create", "-f", "-", data=json.dumps(manifest).encode())
+    selector = f"batch.kubernetes.io/controller-uid={uid}"
+    for _ in range(60):
+        pods = json.loads(kube("get", "pods", "-l", selector, "-o", "json"))["items"]
+        if pods:
+            break
+        time.sleep(2)
+    require(len(pods) == 1, "Expected one bootstrap pod.")
+    pod = pods[0]["metadata"]["name"]
+    require(
+        pods[0]["spec"]["serviceAccountName"] == name
+        and pods[0]["metadata"]["labels"].get(LABEL) == name
+        and any(
+            ref["uid"] == uid and ref.get("controller")
+            for ref in pods[0]["metadata"]["ownerReferences"]
+        )
+        and [item["image"] for item in pods[0]["spec"]["containers"]] == [IMAGE],
+        "Unexpected bootstrap pod.",
+    )
+    print("Waiting for the bootstrap pod.", flush=True)
+    kube("wait", "--for=condition=Ready", "--timeout=70s", "pod/" + pod)
+    print("Streaming the verified age release into memory.", flush=True)
+    kube("exec", "-i", pod, "--", "sh", "-c", "cat > /work/age.tar.gz", data=archive)
+    print(
+        "Checking the placeholder and API access before generating a key.", flush=True
+    )
+    checksum = (
+        execute(pod, "prepare", ARCHIVE_HASH, recipient.decode()).decode().split()[0]
+    )
+    backup = kube("exec", pod, "--", "cat", "/work/backup.age")
+    verify_backup(backup, checksum)
+    (tmp / "nebus-flux.age").write_bytes(backup)
+    (tmp / "bootstrap-pod").write_text(pod)
+    print("Verified encrypted backup SHA-256", checksum)
+
+
+def main(phase):
+    tmp = Path(os.environ["RUNNER_TEMP"])
+    name = "age-bootstrap-" + os.environ["GITHUB_RUN_ID"]
+    if phase == "cleanup":
+        marker = tmp / "bootstrap-job"
+        if marker.exists():
+            uid = kube(
+                "get",
+                "job",
+                name,
+                "--ignore-not-found",
+                "-o",
+                "jsonpath={.metadata.uid}",
+            )
+            if uid:
+                require(
+                    uid.decode() == marker.read_text(), "Job changed. Check cleanup."
+                )
+                kube("delete", "job", name, "--cascade=foreground", "--timeout=60s")
+        return
+    head = (
+        run("gh", "api", "repos/risu729/nebus/commits/main", "--jq", ".sha")
+        .decode()
+        .strip()
+    )
+    require(
+        head == os.environ["GITHUB_SHA"], "Main advanced. Review the current commit."
+    )
+    if phase == "prepare":
+        prepare(name, tmp)
+    elif phase == "install":
+        require(os.environ.get("ARTIFACT_ID", "").isdigit(), "Missing backup artifact.")
+        checksum = digest((tmp / "nebus-flux.age").read_bytes())
+        execute((tmp / "bootstrap-pod").read_text(), "install", checksum)
+        print("Installed the identity for the uploaded backup.")
+    else:
+        raise SystemExit("Unknown phase.")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1])
+    except Exception:
+        raise SystemExit(
+            "Bootstrap failed. Check the run phase before retrying."
+        ) from None
