@@ -1,5 +1,5 @@
 # shellcheck shell=sh
-# Sent over exec to a restricted pod. Never run in Actions or emit the identity.
+# Mounted read-only in a restricted pod. Never run in Actions or emit the identity.
 set -eu
 # Only the runner's fixed vocabulary can reach the public log.
 stage=start
@@ -49,16 +49,17 @@ guard='{"op":"test","path":"/data","value":{"bootstrap.pending":"cGVuZGluZw=="}}
 case "$1" in
 prepare)
 	stage=transfer
-	printf '%s  transfer.pub\n' "$3" | sha256sum -c - >/dev/null
-	recipient=$(cat transfer.pub)
+	printf '%s  /inputs/transfer.pub\n' "$3" | sha256sum -c - >/dev/null
+	recipient=$(cat /inputs/transfer.pub)
+	stage=archive
+	cat /inputs/age.part-* >age.tar.gz
+	printf '%s  age.tar.gz\n' "$2" | sha256sum -c - >/dev/null
 	stage=token
 	token=$(cat "${sa}/token")
 	printf 'Authorization: Bearer %s\n' "${token}" >authorization
 	unset token
 	printf '[%s]\n' "${guard}" >patch.json
 	patch '?dryRun=All'
-	stage=archive
-	printf '%s  age.tar.gz\n' "$2" | sha256sum -c - >/dev/null
 	stage=extraction
 	tar -xzf age.tar.gz age/age age/age-keygen
 	stage=generation

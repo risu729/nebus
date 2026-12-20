@@ -22,6 +22,7 @@ class PodTests(unittest.TestCase):
             (bootstrap.HERE / "age-in-pod.sh")
             .read_text()
             .replace("cd /work", "cd .")
+            .replace("/inputs/", "./")
             .replace("/var/run/secrets/kubernetes.io/serviceaccount", ".")
         )
         (self.work / "transfer.pub").write_bytes(b"fixture")
@@ -34,7 +35,7 @@ class PodTests(unittest.TestCase):
         self.executable(
             "mock-age", 'test "$3" = fixture; echo fixture-ciphertext > "$5"'
         )
-        archive = self.work / "age.tar.gz"
+        archive = self.work / "age.part-000"
         with tarfile.open(archive, "w:gz") as bundle:
             for name in ("age", "age-keygen"):
                 bundle.add(
@@ -68,6 +69,12 @@ class PodTests(unittest.TestCase):
 
     def test_transfer_mismatch_before_generation(self):
         (self.work / "transfer.pub").write_bytes(b"other")
+        self.phase("prepare", self.checksum, success=False)
+        self.assertFalse((self.work / "nebus-flux.agekey").exists())
+        self.assertFalse((self.work / "requests").exists())
+
+    def test_truncated_archive_stops_before_api(self):
+        (self.work / "age.part-000").write_bytes(b"truncated")
         self.phase("prepare", self.checksum, success=False)
         self.assertFalse((self.work / "nebus-flux.agekey").exists())
         self.assertFalse((self.work / "requests").exists())
@@ -116,6 +123,27 @@ class PodTests(unittest.TestCase):
 
 
 class RunnerTests(unittest.TestCase):
+    def test_immutable_inputs(self):
+        data = bytes(range(256)) * 5000
+        inputs = bootstrap.sources("example", data, b"fixture")
+        volumes = bootstrap.job("example", inputs)["spec"]["template"]["spec"][
+            "volumes"
+        ]
+        names = [v["configMap"]["name"] for v in volumes[1]["projected"]["sources"]]
+        self.assertEqual(list(inputs), names)
+        files = {}
+        for cm in bootstrap.configmaps(inputs, "example", "uid"):
+            self.assertTrue(cm["immutable"])
+            self.assertLess(len(json.dumps(cm)), 1024 * 1024)
+            self.assertEqual(cm["metadata"]["ownerReferences"][0]["uid"], "uid")
+            for key, value in cm["binaryData"].items():
+                files[key] = base64.b64decode(value)
+        self.assertEqual(files.pop("transfer.pub"), b"fixture")
+        self.assertEqual(
+            files.pop("run.sh"), (bootstrap.HERE / "age-in-pod.sh").read_bytes()
+        )
+        self.assertEqual(b"".join(files[k] for k in sorted(files)), data)
+
     def test_safe_stage(self):
         unknown = "Bootstrap exec failed without a pod stage."
         for error in [
