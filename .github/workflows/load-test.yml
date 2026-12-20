@@ -1,15 +1,17 @@
 name: Load test
 
-# Runs the load test of cluster nebus on demand (docs/cluster.md#load-test): six scenarios
-# of growing load, one of them rebooting nebus-1, then a pass or fail report in the run's
-# summary. It reaches Kubernetes and Talos through Omni with service account nebus-ci
-# from environment omni, and deletes everything it created afterwards.
+# Runs the load test of cluster nebus on demand (docs/cluster.md#load-test): six
+# scenarios of growing load, one of them rebooting nebus-1, then a pass or fail
+# report in the run's summary. It reaches Kubernetes and Talos through Omni with
+# service account nebus-ci from environment omni, and deletes everything it
+# created afterwards.
 
 'on':
   workflow_dispatch:
     inputs:
       minutes:
-        description: Length of scenarios 1 to 5 in minutes; the baseline runs half of it
+        description: >-
+          Length of scenarios 1 to 5 in minutes; the baseline runs half of it
         type: number
         required: true
         default: 30
@@ -42,9 +44,10 @@ jobs:
         uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.12
-      # The kubeconfig holds a token valid as long as the job may run; the talosconfig
-      # names only Omni's endpoint, and talosctl signs in with the service account key.
-      # Both stay in the runner's temporary directory and are never printed.
+      # The kubeconfig holds a token valid as long as the job may run; the
+      # talosconfig names only Omni's endpoint, and talosctl signs in with the
+      # service account key. Both stay in the runner's temporary directory and
+      # are never printed.
       - name: Get a kubeconfig and a talosconfig
         id: configs
         env:
@@ -53,14 +56,17 @@ jobs:
         run: |-
           echo "KUBECONFIG=${RUNNER_TEMP}/kubeconfig" >> "${GITHUB_ENV}"
           echo "TALOSCONFIG=${RUNNER_TEMP}/talosconfig" >> "${GITHUB_ENV}"
-          omnictl kubeconfig "${RUNNER_TEMP}/kubeconfig" --cluster nebus --service-account \
+          omnictl kubeconfig "${RUNNER_TEMP}/kubeconfig" --cluster nebus \
+            --service-account \
             --user load-test --ttl 4h > /dev/null
-          omnictl talosconfig "${RUNNER_TEMP}/talosconfig" --cluster nebus > /dev/null
+          omnictl talosconfig "${RUNNER_TEMP}/talosconfig" --cluster nebus > \
+            /dev/null
       - name: Run the load test
         env:
-          # Through Omni's Kubernetes proxy, kubectl exec over WebSocket (kubectl's default)
-          # failed 28 of 36 scrapes with "websocket: close 1006 (abnormal closure)" in the
-          # first trial (docs/cluster.md#verification); "false" makes kubectl use SPDY
+          # Through Omni's Kubernetes proxy, kubectl exec over WebSocket
+          # (kubectl's default) failed 28 of 36 scrapes with "websocket: close
+          # 1006 (abnormal closure)" in the first trial
+          # (docs/cluster.md#verification); "false" makes kubectl use SPDY
           # (RemoteCommandWebsockets in kubectl's pkg/cmd/util/helpers.go).
           KUBECTL_REMOTE_COMMAND_WEBSOCKETS: 'false'
           MINUTES: ${{ inputs.minutes }}

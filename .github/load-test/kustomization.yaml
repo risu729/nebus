@@ -1,5 +1,6 @@
-# The load test's namespace, permissions and metrics scrapers (docs/cluster.md#load-test).
-# The scenario pods are applied one file at a time by .github/scripts/load-test.sh.
+# The load test's namespace, permissions and metrics scrapers
+# (docs/cluster.md#load-test). The scenario pods are applied one file at a time
+# by .github/scripts/load-test.sh.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

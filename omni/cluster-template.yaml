@@ -26,10 +26,10 @@ patches:
       apiVersion: v1alpha1
       kind: KubeProxyConfig
       enabled: false
-  # Dual-stack (ADR 0001, 2026-12-12): Talos's default IPv4 and IPv6 ranges. These
-  # lists replace Talos's, so the IPv4 defaults are repeated. The kubelet then takes
-  # one node IP of each family (the VNIC's 10.0.0.x and its global IPv6 address;
-  # SideroLink is excluded).
+  # Dual-stack (ADR 0001, 2026-12-12): Talos's default IPv4 and IPv6 ranges.
+  # These lists replace Talos's, so the IPv4 defaults are repeated. The kubelet
+  # then takes one node IP of each family (the VNIC's 10.0.0.x and its global
+  # IPv6 address; SideroLink is excluded).
   - name: dual-stack
     inline:
       apiVersion: v1alpha1
@@ -48,7 +48,8 @@ patches:
       taints:
         node-role.kubernetes.io/control-plane:
           $patch: delete
-  # etcd's metrics on loopback only, for the load test (docs/cluster.md#load-test).
+  # etcd's metrics on loopback only, for the load test
+  # (docs/cluster.md#load-test).
   - name: etcd-metrics
     inline:
       cluster:
@@ -56,7 +57,8 @@ patches:
           extraArgs:
             listen-metrics-urls: http://127.0.0.1:2381
   # EPHEMERAL stops at 20 GB, leaving the rest of the 50 GB boot volume for the
-  # Local Path Provisioner volume of phase 5. It must exist before EPHEMERAL is made.
+  # Local Path Provisioner volume of phase 5. It must exist before EPHEMERAL is
+  # made.
   - name: ephemeral-size
     inline:
       apiVersion: v1alpha1

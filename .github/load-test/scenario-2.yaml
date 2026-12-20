@@ -1,6 +1,6 @@
-# Scenario 2 (docs/cluster.md#load-test).
-# Random 64 KiB direct writes into an emptyDir, which lies on EPHEMERAL on the boot
-# volume, the same volume as etcd's data.
+# Scenario 2 (docs/cluster.md#load-test). Random 64 KiB direct writes into an
+# emptyDir, which lies on EPHEMERAL on the boot volume, the same volume as
+# etcd's data.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -14,13 +14,16 @@ spec:
     kubernetes.io/hostname: nebus-2
   containers:
     - name: fio
-      image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+      image: >-
+        alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
       command:
         - sh
         - -c
         - >-
-            apk add --no-cache fio && exec fio --name=load --directory=/data --rw=randwrite
-            --bs=64k --size=2g --ioengine=libaio --direct=1 --iodepth=4 --time_based
+            apk add --no-cache fio && exec fio --name=load --directory=/data
+            --rw=randwrite
+            --bs=64k --size=2g --ioengine=libaio --direct=1 --iodepth=4
+            --time_based
             --runtime=24h
       readinessProbe:
         exec:

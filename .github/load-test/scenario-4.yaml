@@ -1,5 +1,5 @@
-# Scenario 4 (docs/cluster.md#load-test): churn.sh, 10 ConfigMaps created and deleted per
-# second. On nebus-3, which stays up in scenario 5.
+# Scenario 4 (docs/cluster.md#load-test): churn.sh, 10 ConfigMaps created and
+# deleted per second. On nebus-3, which stays up in scenario 5.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -14,11 +14,14 @@ spec:
   serviceAccountName: churn
   containers:
     - name: churn
-      image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+      image: >-
+        alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
       command:
         - sh
         - -c
-        - apk add --no-cache curl && touch /tmp/ready && exec sh /scripts/churn.sh
+        - >-
+            apk add --no-cache curl && touch /tmp/ready && exec sh
+            /scripts/churn.sh
       readinessProbe:
         exec:
           command:
