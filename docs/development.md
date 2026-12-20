@@ -7,7 +7,7 @@ without Intel macOS and Windows (`linux-x64`, `linux-x64-musl`, `linux-arm64`,
 `linux-arm64-musl`, `macos-arm64`; owner decision, 2026-12-18).
 
 `mise.toml` pins every tool: hk and the shared checks, OpenTofu and TFLint, and
-for the cluster Helm, `omnictl`, `kubectl`, cilium-cli and `talosctl`
+for the cluster Helm, `omnictl`, `kubectl` and `talosctl`
 ([cluster](cluster.md)). `mise.lock` locks tool artifacts. oxfmt uses the
 standalone Aqua binary. Install mise from its
 [official distribution](https://mise.jdx.dev/getting-started.html), then run:
@@ -47,8 +47,7 @@ picks:
 | `tombi` | TOML lint and formatting |
 | `rumdl` | Markdown lint and formatting |
 | `ryl` | ryl (YAML lint and formatting) |
-| `shell` | shellcheck and shfmt (`.github/scripts/*.sh`, `.github/load-test/*.sh`) |
-| `ruff` | Python lint and formatting (`.github/scripts/load-test-report.py`) |
+| `shell` | shellcheck and shfmt (`.github/scripts/*.sh`) |
 | `hygiene` | Line endings, final newlines, whitespace, merge markers, symlinks, shebangs |
 | `mise` | mise configuration formatting and task validation |
 | `hk-validate`, `pkl` | hk configuration (`pkl` holds pkl and pkl-format) |
@@ -137,9 +136,6 @@ the Nix rules of [tamia](tamia.md#dependency-updates):
   `mise.toml` (packages `siderolabs/talos` and `kubernetes/kubernetes`), get
   patch updates only; a minor or major version is a planned upgrade
   ([cluster](cluster.md#updates)).
-- The kubernetes manager reads the load test's pod manifests under
-  `.github/load-test/`, so their Alpine image gets tag and digest updates
-  ([cluster](cluster.md#load-test)).
 
 After changing a pinned tool version by hand, run `mise install`, review
 `mise.lock` and `.mise/locks/`, and run the full checks.

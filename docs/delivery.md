@@ -23,7 +23,7 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`) and
   same-repository branches can preview. A missing selection or required preview
   blocks the PR.
 - [`codeql.yml`](../.github/workflows/codeql.yml) analyzes the GitHub Actions
-  workflows, Python and JavaScript with the `security-extended` queries on every
+  workflows and JavaScript with the `security-extended` queries on every
   PR, every main push and weekly. It is risu729/pateat's workflow with another
   schedule and language list. It is an advanced setup, so CodeQL default setup
   stays off; the two cannot run together. Add a language to its matrix when code
@@ -33,10 +33,9 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`) and
   ([infrastructure](infrastructure.md)).
 - [`omni.yml`](../.github/workflows/omni.yml) syncs the cluster template to Omni
   after a merge ([cluster](cluster.md#delivery)).
-- [`cluster-check.yml`](../.github/workflows/cluster-check.yml) checks the
-  running cluster on manual dispatch ([cluster](cluster.md#cluster-check)).
-- [`load-test.yml`](../.github/workflows/load-test.yml) runs the load test on
-  manual dispatch ([cluster](cluster.md#load-test)).
+- [Cluster check](../.github/workflows/cluster-check.yml) reads
+  [readiness and enrollment](cluster.md#cluster-check) on manual dispatch
+  and on changes to the check on `main`.
 
 Every workflow starts with `permissions: {}` and grants each job only what it
 needs; actions are referenced by release tag, `.github/workflows/actions.lock`
