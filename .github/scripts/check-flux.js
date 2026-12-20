@@ -77,6 +77,28 @@ function check() {
     assert.equal(item.metadata.namespace, ns);
     assert(item.spec.serviceAccountName);
   }
+  // An unintended cluster-wide default deny can break DNS and GitOps itself.
+  const policyRoot = one(synced, "Kustomization", "isolation").spec;
+  assert.deepEqual(policyRoot, {
+    interval: "10m",
+    path: "./kubernetes/isolation",
+    prune: true,
+    serviceAccountName: "kustomize-controller",
+    sourceRef: { kind: "GitRepository", name: ns },
+  });
+  const policies = docs(run(["kubectl", "kustomize", policyRoot.path]));
+  assert.equal(policies.length, 1);
+  const deny = one(policies, "CiliumClusterwideNetworkPolicy", "deny-oci-metadata");
+  assert.equal(deny.apiVersion, "cilium.io/v2");
+  assert.equal(deny.specs, undefined);
+  assert.deepEqual(deny.spec, {
+    endpointSelector: {},
+    enableDefaultDeny: { egress: false },
+    egressDeny: [{ toCIDR: ["169.254.169.254/32"] }],
+  });
+  const cilium = one(yaml("omni/cilium/cilium.yaml"), "ConfigMap", "cilium-config").data;
+  assert.equal(cilium["enable-non-default-deny-policies"], "true");
+  assert.equal(cilium["enable-policy"], "default");
   const git = one(flux, "GitRepository", ns).spec;
   assert.equal(git.url, "https://github.com/risu729/nebus.git");
   assert.equal(git.ref.name, "refs/heads/main");

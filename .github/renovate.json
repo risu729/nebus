@@ -42,7 +42,8 @@
         "kubernetes/**",
         "checks/flux.yaml",
         ".github/isolation/**",
-        ".github/workflows/flux.yml"
+        ".github/workflows/flux.yml",
+        ".github/workflows/isolation-check.yml"
       ],
       "automerge": false
     },

@@ -10,6 +10,8 @@ name: Isolation check
       - .github/isolation/**
       - .github/scripts/check-isolation.sh
       - .github/scripts/check-cluster.sh
+      - kubernetes/clusters/nebus/*.yaml
+      - kubernetes/isolation/**
 
 concurrency:
   group: isolation-check

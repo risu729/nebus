@@ -43,7 +43,7 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`),
   [Git reconciliation](flux.md) and test recovery on manual dispatch.
 - [Isolation check](../.github/workflows/isolation-check.yml) runs
   [disposable network probes](isolation.md#verification) from `main`
-  on manual dispatch and when the check changes.
+  on manual dispatch and when the check, policy or cluster manifests change.
 
 Every workflow starts with `permissions: {}` and grants each job only what it
 needs; actions are referenced by release tag, `.github/workflows/actions.lock`
