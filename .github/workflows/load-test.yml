@@ -5,7 +5,7 @@ name: Load test
 # summary. It reaches Kubernetes and Talos through Omni with service account nebus-ci
 # from environment omni, and deletes everything it created afterwards.
 
-"on":
+'on':
   workflow_dispatch:
     inputs:
       minutes:
@@ -62,7 +62,7 @@ jobs:
           # failed 28 of 36 scrapes with "websocket: close 1006 (abnormal closure)" in the
           # first trial (docs/cluster.md#verification); "false" makes kubectl use SPDY
           # (RemoteCommandWebsockets in kubectl's pkg/cmd/util/helpers.go).
-          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
+          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: 'false'
           MINUTES: ${{ inputs.minutes }}
           OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
         run: .github/scripts/load-test.sh

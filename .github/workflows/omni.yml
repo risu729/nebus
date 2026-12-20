@@ -4,7 +4,7 @@ name: Omni
 # with the key of Omni service account nebus-ci from environment omni. PRs validate
 # the template offline in CI (mise run check). See docs/cluster.md.
 
-"on":
+'on':
   push:
     branches:
       - main

@@ -28,7 +28,7 @@ spec:
   volumes:
     - name: data
       emptyDir: {}
---- # ryl disable-line rule:document-start
+---  # ryl disable-line rule:document-start
 apiVersion: v1
 kind: Pod
 metadata:
@@ -57,7 +57,7 @@ spec:
   volumes:
     - name: data
       emptyDir: {}
---- # ryl disable-line rule:document-start
+---  # ryl disable-line rule:document-start
 apiVersion: v1
 kind: Pod
 metadata:

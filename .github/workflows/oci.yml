@@ -5,7 +5,7 @@ name: OCI
 # and actions, never attribute values: this repository and its logs are public.
 # See docs/infrastructure.md.
 
-"on":
+'on':
   push:
     branches:
       - main
@@ -43,8 +43,8 @@ defaults:
     shell: bash
 
 env:
-  TF_IN_AUTOMATION: "true"
-  TF_INPUT: "false"
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: 'false'
 
 jobs:
   apply:

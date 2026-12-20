@@ -1,6 +1,6 @@
 name: CI
 
-"on":
+'on':
   pull_request: {}
   push:
     branches:
@@ -19,7 +19,7 @@ defaults:
     shell: bash
 
 env:
-  TF_IN_AUTOMATION: "true"
+  TF_IN_AUTOMATION: 'true'
 
 jobs:
   verify:
@@ -89,7 +89,7 @@ jobs:
       ${{ needs.verify.outputs.preview == 'true'
       && github.event.pull_request.head.repo.full_name == github.repository }}
     env:
-      TF_INPUT: "false"
+      TF_INPUT: 'false'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment: oci-plan

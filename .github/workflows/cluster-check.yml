@@ -4,7 +4,7 @@ name: Cluster check
 # connectivity test. It reaches Kubernetes through Omni with a short-lived kubeconfig of
 # service account nebus-ci from environment omni. See docs/cluster.md#cluster-check.
 
-"on":
+'on':
   workflow_dispatch:
     inputs:
       test:
@@ -97,7 +97,7 @@ jobs:
         if: ${{ inputs.envoy-debug }}
         timeout-minutes: 5
         env:
-          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
+          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: 'false'
         # cilium-dbg prints Envoy's reply without checking its status, so the reply
         # must list both loggers at the new level.
         run: |-
@@ -134,7 +134,7 @@ jobs:
         if: ${{ failure() && steps.connectivity.outcome == 'failure' }}
         timeout-minutes: 10
         env:
-          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
+          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: 'false'
         run: |-
           filter='ssl|tls_wrapper|upstream_cx_connect_(fail|timeout)|upstream_cx_none_healthy'
           filter+='|upstream_rq_5xx'
@@ -163,7 +163,7 @@ jobs:
         if: ${{ always() && steps.envoy-debug.outcome != 'skipped' }}
         timeout-minutes: 5
         env:
-          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false"
+          KUBECTL_REMOTE_COMMAND_WEBSOCKETS: 'false'
         # Every node is tried, and the step fails at the end if any was not restored.
         run: |-
           failed=0

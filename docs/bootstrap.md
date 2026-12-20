@@ -1,46 +1,48 @@
 # Bootstrap (phase 1)
 
-Status: done; the [record](#record) says when each step was done. Steps 6 and 8 were
-redone for
+Status: done; the [record](#record) says when each step was done. Steps 6 and 8
+were redone for
 [GitHub Actions instead of HCP Terraform](#move-off-hcp-terraform-2026-12-10).
 
-Phase 1 of [issue 11](https://github.com/risu729/nebus/issues/11) prepares the accounts,
-guards and credentials that OpenTofu, Omni and Flux need, before anything runs. It
-happens once, by hand, outside OpenTofu: OpenTofu never manages its own permissions or
-the place that keeps its state ([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
+Phase 1 of [issue 11](https://github.com/risu729/nebus/issues/11) prepares the
+accounts, guards and credentials that OpenTofu, Omni and Flux need, before
+anything runs. It happens once, by hand, outside OpenTofu: OpenTofu never
+manages its own permissions or the place that keeps its state
+([ADR 0001](adr/0001-talos-on-oci-with-omni.md)).
 
-Every step creates an account, a credential, a permission or a spending guard, so the
-owner does each one. An agent prepared this page; it may do a step in the owner's
-browser session only after the owner approved that step, and the owner completes
-passwords, passkeys and MFA. Paste secrets straight into the place that keeps them; do
-not save them in files, chats or this repository.
+Every step creates an account, a credential, a permission or a spending guard,
+so the owner does each one. An agent prepared this page; it may do a step in the
+owner's browser session only after the owner approved that step, and the owner
+completes passwords, passkeys and MFA. Paste secrets straight into the place
+that keeps them; do not save them in files, chats or this repository.
 
 ## Move off HCP Terraform (2026-12-10)
 
-On 2026-12-09 (UTC) HashiCorp reported unauthorized access within the HCP Terraform
-environment and suspended HCP Terraform
+On 2026-12-09 (UTC) HashiCorp reported unauthorized access within the HCP
+Terraform environment and suspended HCP Terraform
 ([HCSEC-2026-64](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)).
 Steps 6 and 8 were on hold for it. On 2026-12-10 10:02 UTC (19:02 JST) the owner
 decided not to use HCP at all: OpenTofu runs in GitHub Actions with its state in
 Cloudflare R2, encrypted by OpenTofu
-([ADR 0001](adr/0001-talos-on-oci-with-omni.md)). No OCI credential ever went into
-HCP.
+([ADR 0001](adr/0001-talos-on-oci-with-omni.md)). No OCI credential ever went
+into HCP.
 
-The variables of workspace `nebus`'s old configuration may have been exposed. Revoke
-any Cloudflare API token they held (`cloudflare_api_token`,
-`bastion_cloudflare_token`) in the Cloudflare dashboard if it is still live; this
-needs no HCP.
+The variables of workspace `nebus`'s old configuration may have been exposed.
+Revoke any Cloudflare API token they held (`cloudflare_api_token`,
+`bastion_cloudflare_token`) in the Cloudflare dashboard if it is still live;
+this needs no HCP.
 
 The R2 bucket, its tokens and the passphrase are made by hand here, never by an
-OpenTofu root that GitHub Actions runs: a root that managed the place keeping its own
-state, or the token it runs with, could lock itself out. If GitHub Actions is down,
-the owner applies from their own device with a new write token and the passphrase from
-Bitwarden ([emergency apply](infrastructure.md#emergency-apply)).
+OpenTofu root that GitHub Actions runs: a root that managed the place keeping
+its own state, or the token it runs with, could lock itself out. If GitHub
+Actions is down, the owner applies from their own device with a new write token
+and the passphrase from Bitwarden
+([emergency apply](infrastructure.md#emergency-apply)).
 
 ## Order
 
-The guards come before the credentials they guard, so that the first API key upload
-already proves that the alert works.
+The guards come before the credentials they guard, so that the first API key
+upload already proves that the alert works.
 
 1. [Omni account and join token](#1-omni-account-and-join-token)
 2. [OCI compartment and quotas](#2-oci-compartment-and-quotas)
@@ -53,8 +55,8 @@ already proves that the alert works.
 9. [GitHub environment and Omni service account](#9-github-environment-and-omni-service-account)
 10. [age key pair](#10-age-key-pair)
 
-Steps 1 and 10 do not depend on the others. Step 8 needs the values from steps 2, 5
-and 6.
+Steps 1 and 10 do not depend on the others. Step 8 needs the values from steps
+2, 5 and 6.
 
 ## Where the results live
 
@@ -71,21 +73,23 @@ and 6.
 | age identity (`AGE-SECRET-KEY-PQ-1…`) | Bitwarden; Secret `flux-system/sops-age` from phase 3 | Flux |
 | age recipient (`age1pq1…`) | `.sops.yaml` in this repository (phase 3) | `sops` |
 
-The age identity is not kept only in the Vaultwarden that this cluster will run: a
-rebuild needs it before Vaultwarden exists.
+The age identity is not kept only in the Vaultwarden that this cluster will run:
+a rebuild needs it before Vaultwarden exists.
 
 ## 1. Omni account and join token
 
-1. Sign up at [Omni sign-up](https://siderolabs.com/omni-signup) with plan **Hobby**
-   (free, up to 10 nodes and 2 users; owner decision 2026-12-09 13:27 UTC (22:27
-   JST)). The form asks for a name, an email address, a hosting region (US or EU)
-   and an Omni subdomain. There is no region in Asia; the region only carries
-   management traffic (SideroLink, `omnictl`), not the applications'.
+1. Sign up at [Omni sign-up](https://siderolabs.com/omni-signup) with plan
+   **Hobby** (free, up to 10 nodes and 2 users; owner decision 2026-12-09 13:27
+   UTC (22:27 JST)). The form asks for a name, an email address, a hosting
+   region (US or EU) and an Omni subdomain. There is no region in Asia; the
+   region only carries management traffic (SideroLink, `omnictl`), not the
+   applications'.
 
-2. Protect the login with a passkey or MFA and keep the recovery codes in Bitwarden.
+2. Protect the login with a passkey or MFA and keep the recovery codes in
+   Bitwarden.
 
-3. Check and write in the [record](#record): whether a service account counts against
-   the two users, and whether Hobby offers etcd backups
+3. Check and write in the [record](#record): whether a service account counts
+   against the two users, and whether Hobby offers etcd backups
    (`features.backupConfiguration` in the cluster template).
 
 4. Download `omnictl` and `omniconfig` from the Omni home page, and run
@@ -97,30 +101,30 @@ rebuild needs it before Vaultwarden exists.
    omnictl jointoken create nebus --ttl 720h > /dev/null
    ```
 
-   The token's ID is the secret itself, and `create` prints it, hence the redirect.
-   A token of its own can be revoked after the nodes joined (phase 3) without touching
-   the account's default token. The 30-day TTL (`--ttl` has no default expiry in
-   `omnictl` v1.14.2) ends a forgotten token; if phase 2 starts later, renew it with
-   `omnictl jointoken renew <id> --ttl 720h`, taking the ID from
-   `omnictl jointoken list`.
+   The token's ID is the secret itself, and `create` prints it, hence the
+   redirect. A token of its own can be revoked after the nodes joined (phase 3)
+   without touching the account's default token. The 30-day TTL (`--ttl` has no
+   default expiry in `omnictl` v1.14.2) ends a forgotten token; if phase 2
+   starts later, renew it with `omnictl jointoken renew <id> --ttl 720h`, taking
+   the ID from `omnictl jointoken list`.
 
-The join config (`omnictl jointoken machine-config --token-name nebus`) contains the
-token. It goes into secret `OMNI_JOIN_CONFIG` of GitHub environment `oci-apply` only,
-by piping it straight into `gh secret set`. PR plans in `oci-plan` pass a placeholder
-instead, so no branch can read the token (owner decision 2026-12-10 11:21 UTC (20:21
-JST)). It was stored at 11:21:58 UTC (20:21 JST) from the owner's PC with `omnictl`
-v1.14.2; the config was 352 bytes with documents `SideroLinkConfig`,
-`EventSinkConfig` and `KmsgLogConfig`.
+The join config (`omnictl jointoken machine-config --token-name nebus`) contains
+the token. It goes into secret `OMNI_JOIN_CONFIG` of GitHub environment
+`oci-apply` only, by piping it straight into `gh secret set`. PR plans in
+`oci-plan` pass a placeholder instead, so no branch can read the token (owner
+decision 2026-12-10 11:21 UTC (20:21 JST)). It was stored at 11:21:58 UTC (20:21
+JST) from the owner's PC with `omnictl` v1.14.2; the config was 352 bytes with
+documents `SideroLinkConfig`, `EventSinkConfig` and `KmsgLogConfig`.
 
 ## 2. OCI compartment and quotas
 
 In the OCI Console, home region `ap-osaka-1`:
 
-1. **Identity & Security > Compartments > Create compartment**: name `nebus`, parent
-   the root compartment. Copy its OCID for step 8.
+1. **Identity & Security > Compartments > Create compartment**: name `nebus`,
+   parent the root compartment. Copy its OCID for step 8.
 
-2. **Governance & Administration > Quota policies > Create quota policy** in the root
-   compartment, name `nebus-compute`, with these statements in this order:
+2. **Governance & Administration > Quota policies > Create quota policy** in the
+   root compartment, name `nebus-compute`, with these statements in this order:
 
    ```text
    zero compute-core quotas in compartment nebus
@@ -130,31 +134,33 @@ In the OCI Console, home region `ap-osaka-1`:
    set compute-memory quota standard-a1-memory-regional-count to 24 in compartment nebus
    ```
 
-   Within one quota policy a later statement overrides an earlier one, so every compute
-   shape gets zero cores except A1, which gets 4 OCPU and 24 GB: the free allowance of
-   this tenancy. A1 has a regional quota next to the per-AD one, which OCI's compute
-   quota page does not list (`oci limits definition list --service-name compute` does);
-   `LaunchInstance` checks both, and the `zero` line also zeroes the regional one, so
-   both need a `set` line. The later E2.1.Micro exit VM adds its own `set` line (quota
+   Within one quota policy a later statement overrides an earlier one, so every
+   compute shape gets zero cores except A1, which gets 4 OCPU and 24 GB: the
+   free allowance of this tenancy. A1 has a regional quota next to the per-AD
+   one, which OCI's compute quota page does not list
+   (`oci limits definition list --service-name compute` does); `LaunchInstance`
+   checks both, and the `zero` line also zeroes the regional one, so both need a
+   `set` line. The later E2.1.Micro exit VM adds its own `set` line (quota
    `standard-e2-micro-core-count`).
 
-3. Check **Governance & Administration > Limits, Quotas and Usage** for compartment
-   `nebus`: `standard-a1-core-count` and `standard-a1-core-regional-count` show quota
-   4, and another core count, such as `standard-e4-core-count`, shows 0. A changed
-   quota policy took about ten minutes to reach `LaunchInstance`, although the limits
-   page showed it at once.
+3. Check **Governance & Administration > Limits, Quotas and Usage** for
+   compartment `nebus`: `standard-a1-core-count` and
+   `standard-a1-core-regional-count` show quota 4, and another core count, such
+   as `standard-e4-core-count`, shows 0. A changed quota policy took about ten
+   minutes to reach `LaunchInstance`, although the limits page showed it at
+   once.
 
 ## 3. Budget alert
 
 **Billing & Cost Management > Budgets > Create budget**:
 
-- Scope **Compartment**, target the root compartment, so spending anywhere in the
-  tenancy counts. A compartment can have only one budget; if the root already has
-  one, keep it and add the alert rules it lacks (the [record](#record) says what
-  this tenancy has).
+- Scope **Compartment**, target the root compartment, so spending anywhere in
+  the tenancy counts. A compartment can have only one budget; if the root
+  already has one, keep it and add the alert rules it lacks (the
+  [record](#record) says what this tenancy has).
 - Schedule **Monthly**, amount 100 in the tenancy's currency.
-- Alert rule 1: **Actual Spend**, **Percentage of Budget** 1, so any real spending
-  sends a mail. The design expects none.
+- Alert rule 1: **Actual Spend**, **Percentage of Budget** 1, so any real
+  spending sends a mail. The design expects none.
 - Alert rule 2: **Forecast Spend**, **Percentage of Budget** 100.
 - Recipients: the owner's OCI alert address.
 
@@ -164,31 +170,32 @@ Custom image storage may be billed; this alert is how that would show.
 
 Create these in the home region, in the root compartment, before step 6:
 
-1. **Developer Services > Notifications > Topics > Create topic** `nebus-alerts`,
-   then a subscription with protocol **Email** to the owner's OCI alert address.
-   Confirm the subscription from the mail OCI sends.
+1. **Developer Services > Notifications > Topics > Create topic**
+   `nebus-alerts`, then a subscription with protocol **Email** to the owner's
+   OCI alert address. Confirm the subscription from the mail OCI sends.
 2. **Observability & Management > Events Service > Rules > Create rule**
    `nebus-credential-added`:
-   - condition **Event Type**, service **Identity**, event types **Upload API Key**,
-     **Create Customer Secret Key** and **Create Auth Token**
-     (`com.oraclecloud.identityControlPlane.UploadApiKey`, `CreateCustomerSecretKey`,
-     `CreateAuthToken`);
+   - condition **Event Type**, service **Identity**, event types
+     **Upload API Key**, **Create Customer Secret Key** and
+     **Create Auth Token** (`com.oraclecloud.identityControlPlane.UploadApiKey`,
+     `CreateCustomerSecretKey`, `CreateAuthToken`);
    - action **Notifications**, topic `nebus-alerts`.
 
-The rule covers every user of the tenancy, not only the `nebus-terraform` users: such
-events are rare, and a key added to any user deserves a look. Step 6 tests it.
+The rule covers every user of the tenancy, not only the `nebus-terraform` users:
+such events are rare, and a key added to any user deserves a look. Step 6 tests
+it.
 
 ## 5. IAM user, group and policy
 
 **Identity & Security > Domains > Default**:
 
 1. Create group `nebus-terraform`.
-2. Create user `nebus-terraform` with an address of the owner that can receive the
-   activation mail, and add it to the group. It is not an administrator and gets no
-   other group.
+2. Create user `nebus-terraform` with an address of the owner that can receive
+   the activation mail, and add it to the group. It is not an administrator and
+   gets no other group.
 3. **Edit user capabilities**: keep only **API keys**. Clear **Local password**,
-   **Auth token**, **SMTP credentials**, **Customer secret keys**, **OAuth 2.0 client
-   credentials** and **Database passwords**.
+   **Auth token**, **SMTP credentials**, **Customer secret keys**,
+   **OAuth 2.0 client credentials** and **Database passwords**.
 4. Copy the user's OCID for step 8.
 
 **Identity & Security > Policies > Create policy** `nebus-terraform` in the root
@@ -205,23 +212,25 @@ Allow group nebus-terraform to read objects in compartment nebus where target.bu
 
 Pull request plans use a second user that can only read, so a branch, which any
 workflow change can run, never holds a key that can change OCI. Create group
-`nebus-terraform-read` and user `nebus-terraform-read` the same way (an address of
-the owner, capabilities API keys only, no other group), and policy
+`nebus-terraform-read` and user `nebus-terraform-read` the same way (an address
+of the owner, capabilities API keys only, no other group), and policy
 `nebus-terraform-read` in the root compartment:
 
 ```text
 Allow group nebus-terraform-read to read all-resources in compartment nebus
 ```
 
-Nothing is granted at tenancy level. Phase 2 confirms the exact set: whether listing
-availability domains needs a grant, and whether `use volume-family` covers deleting a
-boot volume with its instance (otherwise `manage boot-volumes`). Changes to this
-policy are made here and recorded in this page.
+Nothing is granted at tenancy level. Phase 2 confirms the exact set: whether
+listing availability domains needs a grant, and whether `use volume-family`
+covers deleting a boot volume with its instance (otherwise
+`manage boot-volumes`). Changes to this policy are made here and recorded in
+this page.
 
 ## 6. API keys
 
 One key for each user of step 5. On the owner's device, for each of `apply`
-(`nebus-terraform`) and `plan` (`nebus-terraform-read`), in a new temporary folder:
+(`nebus-terraform`) and `plan` (`nebus-terraform-read`), in a new temporary
+folder:
 
 ```sh
 umask 077
@@ -231,39 +240,39 @@ openssl rsa -pubin -in apply_pub.pem -outform DER | openssl md5 -c
 gh secret set OCI_PRIVATE_KEY --env oci-apply --repo risu729/nebus < apply.pem
 ```
 
-The third command prints the fingerprint. The plan key goes to `--env oci-plan`. The
-keys have no passphrase: GitHub would keep it next to the key, so it would protect
-nothing.
+The third command prints the fingerprint. The plan key goes to `--env oci-plan`.
+The keys have no passphrase: GitHub would keep it next to the key, so it would
+protect nothing.
 
-1. Upload each public key to its user: **API keys > Add API key > Paste a public
-   key**, or in Cloud Shell
-   `oci iam user api-key upload --user-id <user OCID> --key-file apply_pub.pem`. The
-   fingerprint OCI shows must match.
-2. The `nebus-alerts` mail for **Upload API Key** must arrive. If it does not, fix
-   step 4 before going on.
-3. Delete the temporary folder with the private keys. GitHub cannot show a secret
-   again, so a lost key is replaced, not recovered.
+1. Upload each public key to its user:
+   **API keys > Add API key > Paste a public key**, or in Cloud Shell
+   `oci iam user api-key upload --user-id <user OCID> --key-file apply_pub.pem`.
+   The fingerprint OCI shows must match.
+2. The `nebus-alerts` mail for **Upload API Key** must arrive. If it does not,
+   fix step 4 before going on.
+3. Delete the temporary folder with the private keys. GitHub cannot show a
+   secret again, so a lost key is replaced, not recovered.
 4. Put each fingerprint and user OCID into its environment's variables (step 8).
-5. Write the rotation date in the [record](#record): six months after the upload is
-   proposed. A user holds at most three API keys, so a rotation adds the new key,
-   replaces the secret and fingerprint, and then deletes the old key.
+5. Write the rotation date in the [record](#record): six months after the upload
+   is proposed. A user holds at most three API keys, so a rotation adds the new
+   key, replaces the secret and fingerprint, and then deletes the old key.
 
 ## 7. Audit retention
 
-Open **Tenancy details** and read **Audit retention period**. OCI's documentation
-disagrees with itself: its summary says the period defaults to 90 days and can be
-raised to 365, and its body says logs are kept 365 days and the period cannot be
-changed. If the Console offers to edit it and it is below 365 days, set 365. Record
-the value.
+Open **Tenancy details** and read **Audit retention period**. OCI's
+documentation disagrees with itself: its summary says the period defaults to 90
+days and can be raised to 365, and its body says logs are kept 365 days and the
+period cannot be changed. If the Console offers to edit it and it is below 365
+days, set 365. Record the value.
 
 ## 8. State bucket and GitHub environments
 
 The OCI workflow keeps its state in
 R2 and reads its credentials from two GitHub environments.
 
-1. **Cloudflare > R2 > Create bucket** `nebus-tfstate` in the owner's account, Standard
-   storage, automatic location. Leave its public development URL off and give it no
-   custom domain.
+1. **Cloudflare > R2 > Create bucket** `nebus-tfstate` in the owner's account,
+   Standard storage, automatic location. Leave its public development URL off
+   and give it no custom domain.
 
 2. **R2 > Manage API tokens > Create Account API token**, both for bucket
    `nebus-tfstate` only and with no expiry and no IP filter:
@@ -273,17 +282,17 @@ R2 and reads its credentials from two GitHub environments.
    | `nebus-tfstate-read` | Object Read only | PR plans (`-lock=false`, because it cannot write the lock object) |
    | `nebus-tfstate-write` | Object Read & Write | Applies on `main` |
 
-   Create the two environments of item 4 first, then paste each token's Access Key ID
-   and Secret Access Key from Cloudflare's token page, which shows them only once,
-   straight into its environment's secrets (item 4 below). They are kept nowhere else,
-   so a lost value means a new token. The owner decided on 2026-12-11 at 11:15 UTC
-   (20:15 JST) not to keep the tokens in Bitwarden: the workflow reads them from GitHub,
-   and an emergency apply makes its own token.
+   Create the two environments of item 4 first, then paste each token's Access
+   Key ID and Secret Access Key from Cloudflare's token page, which shows them
+   only once, straight into its environment's secrets (item 4 below). They are
+   kept nowhere else, so a lost value means a new token. The owner decided on
+   2026-12-11 at 11:15 UTC (20:15 JST) not to keep the tokens in Bitwarden: the
+   workflow reads them from GitHub, and an emergency apply makes its own token.
 
 3. In Bitwarden, generate a 64-character passphrase (letters and digits) in item
-   `nebus tfstate passphrase`. It encrypts the state and plans (`oci/encryption.tf`); a
-   lost passphrase makes the state unreadable, so it lives only in Bitwarden and the
-   two environments.
+   `nebus tfstate passphrase`. It encrypts the state and plans
+   (`oci/encryption.tf`); a lost passphrase makes the state unreadable, so it
+   lives only in Bitwarden and the two environments.
 
 4. **Settings > Environments** in risu729/nebus:
 
@@ -295,24 +304,24 @@ R2 and reads its credentials from two GitHub environments.
    The owner pastes the R2 secrets from Cloudflare's token page (item 2) and the
    passphrase from Bitwarden; nobody else sees them.
 
-A merge to `main` that touches `oci/` changes OCI without a further approval (owner
-decision 2026-12-09 13:27 UTC (22:27 JST)). An agent merges such a PR only when the
-owner approved its scope and its plan shows exactly that change.
+A merge to `main` that touches `oci/` changes OCI without a further approval
+(owner decision 2026-12-09 13:27 UTC (22:27 JST)). An agent merges such a PR
+only when the owner approved its scope and its plan shows exactly that change.
 
 ## 9. GitHub environment and Omni service account
 
-The template sync workflow of phase 3 uses these. They can wait until that workflow's
-PR, but the key's one-year lifetime starts when it is created.
+The template sync workflow of phase 3 uses these. They can wait until that
+workflow's PR, but the key's one-year lifetime starts when it is created.
 
 1. **Settings > Environments > New environment** `omni` in risu729/nebus:
    - **Required reviewers**: off. A run on `main` syncs without waiting for an
-     approval; the review is the PR's (owner, 2026-12-12 02:01 UTC (11:01 JST): the
-     approval on every run is in the way, and an agent may approve).
+     approval; the review is the PR's (owner, 2026-12-12 02:01 UTC (11:01 JST):
+     the approval on every run is in the way, and an agent may approve).
    - **Deployment branches and tags**: selected branches, `main` only;
    - **Allow administrators to bypass configured protection rules**: off.
 
-2. Create the service account with role `Operator` and the default one-year key, and
-   pipe the key into the environment without printing it:
+2. Create the service account with role `Operator` and the default one-year key,
+   and pipe the key into the environment without printing it:
 
    ```sh
    omnictl serviceaccount create nebus-ci --use-user-role=false --role=Operator \
@@ -321,12 +330,13 @@ PR, but the key's one-year lifetime starts when it is created.
    gh variable set OMNI_ENDPOINT --env omni --repo risu729/nebus --body "<Omni URL>"
    ```
 
-   `omnictl` prints `OMNI_ENDPOINT` and `OMNI_SERVICE_ACCOUNT_KEY` on standard output
-   and its notes on standard error; the key is shown only once. If the pipe fails,
-   run `omnictl serviceaccount destroy nebus-ci` and start again.
+   `omnictl` prints `OMNI_ENDPOINT` and `OMNI_SERVICE_ACCOUNT_KEY` on standard
+   output and its notes on standard error; the key is shown only once. If the
+   pipe fails, run `omnictl serviceaccount destroy nebus-ci` and start again.
 
-3. Write the key's renewal date in the [record](#record). Before then, renew it the
-   same way, which adds a new key and keeps the old one valid until it expires:
+3. Write the key's renewal date in the [record](#record). Before then, renew it
+   the same way, which adds a new key and keeps the old one valid until it
+   expires:
 
    ```sh
    omnictl serviceaccount renew nebus-ci \
@@ -338,9 +348,9 @@ PR, but the key's one-year lifetime starts when it is created.
    `omnictl serviceaccount revoke-key nebus-ci <public-key-id>` (the IDs are in
    `omnictl serviceaccount list`).
 
-`Operator` reaches Omni, Talos and Kubernetes as `system:masters`, which the sync
-needs. The `Reader` service account for the audit check is
-created later, if Hobby's user limit allows it (section 7 of
+`Operator` reaches Omni, Talos and Kubernetes as `system:masters`, which the
+sync needs. The `Reader` service account for the audit check is created later,
+if Hobby's user limit allows it (section 7 of
 [issue 11](https://github.com/risu729/nebus/issues/11)).
 
 ## 10. age key pair
@@ -351,18 +361,18 @@ With age 1.4.0 or later:
 age-keygen -o nebus.agekey
 ```
 
-Since 1.4.0 `age-keygen` makes a post-quantum hybrid key (ML-KEM-768 with X25519) by
-default: the identity starts with `AGE-SECRET-KEY-PQ-1` and the recipient, printed as
-`Public key:`, with `age1pq1` (owner decision 2026-12-09 15:41 UTC (2026-12-10 00:41
-JST)). Store the whole file in Bitwarden, give the recipient to an agent for
-`.sops.yaml`, and delete the local file. Phase 3 creates Secret `flux-system/sops-age`
-from the Bitwarden copy.
+Since 1.4.0 `age-keygen` makes a post-quantum hybrid key (ML-KEM-768 with
+X25519) by default: the identity starts with `AGE-SECRET-KEY-PQ-1` and the
+recipient, printed as `Public key:`, with `age1pq1` (owner decision 2026-12-09
+15:41 UTC (2026-12-10 00:41 JST)). Store the whole file in Bitwarden, give the
+recipient to an agent for `.sops.yaml`, and delete the local file. Phase 3
+creates Secret `flux-system/sops-age` from the Bitwarden copy.
 
 ## Record
 
-Times are UTC with Japan time in parentheses. An agent did the parts marked done in
-the owner's browser session, at the owner's request of 2026-12-09 18:19 UTC (2026-12-10
-03:19 JST).
+Times are UTC with Japan time in parentheses. An agent did the parts marked done
+in the owner's browser session, at the owner's request of 2026-12-09 18:19 UTC
+(2026-12-10 03:19 JST).
 
 | Step | Done | Notes |
 | --- | --- | --- |
@@ -403,5 +413,5 @@ Read on 2026-12-09:
   [user capabilities](https://docs.oracle.com/en-us/iaas/Content/Identity/users/edit-users-capabilities.htm),
   [API signing keys](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/apisigningkey.htm),
   [Audit retention](https://docs.oracle.com/en-us/iaas/Content/Audit/Tasks/settingretentionperiod.htm).
-- age: [v1.4.0 release](https://github.com/FiloSottile/age/releases/tag/v1.4.0) and
-  `cmd/age-keygen/keygen.go` at that tag.
+- age: [v1.4.0 release](https://github.com/FiloSottile/age/releases/tag/v1.4.0)
+  and `cmd/age-keygen/keygen.go` at that tag.

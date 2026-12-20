@@ -23,7 +23,7 @@ spec:
           command:
             - pgrep
             - stress-ng
---- # ryl disable-line rule:document-start
+---  # ryl disable-line rule:document-start
 # Random 64 KiB direct writes into an emptyDir, which lies on EPHEMERAL on the boot
 # volume, the same volume as etcd's data.
 apiVersion: v1
