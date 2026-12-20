@@ -17,11 +17,11 @@ changes to the configuration and its owning document together.
 
 Accepted decisions are ADRs under [`adr/`](adr/):
 
-- [ADR 0001](adr/0001-talos-on-oci-with-omni.md): Talos Linux on OCI, managed by Omni,
-  infrastructure in Terraform, `cloudflared` as an in-cluster Deployment.
-- [ADR 0002](adr/0002-tamia-on-nixos.md): the home server tamia on NixOS, deployed by
-  comin from `hosts/tamia/`.
+- [ADR 0001](adr/0001-talos-on-oci-with-omni.md): Talos Linux on OCI, managed by
+  Omni, infrastructure in Terraform, `cloudflared` as an in-cluster Deployment.
+- [ADR 0002](adr/0002-tamia-on-nixos.md): the home server tamia on NixOS,
+  deployed by comin from `hosts/tamia/`.
 
 The rest of the cluster design is proposed in
-[issue 11](https://github.com/risu729/nebus/issues/11) and lands here once the owner
-approves it.
+[issue 11](https://github.com/risu729/nebus/issues/11) and lands here once the
+owner approves it.

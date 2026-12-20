@@ -65,10 +65,10 @@ patches:
       provisioning:
         maxSize: 20GB
 # A template is one file of several YAML documents, hence the separator.
---- # ryl disable-line rule:document-start
+---  # ryl disable-line rule:document-start
 # No Machine documents: Omni installs to the system disk, the boot volume.
 kind: ControlPlane
 machines:
-  - 4ed1e53f-113e-4641-88fc-e6c5f41c5caa # nebus-1, 2 OCPU
-  - d47f720b-b2ab-40af-a6a1-c848fec91d96 # nebus-2, 1 OCPU
-  - 04975690-bff1-4065-a6ac-436e51611f57 # nebus-3, 1 OCPU
+  - 4ed1e53f-113e-4641-88fc-e6c5f41c5caa  # nebus-1, 2 OCPU
+  - d47f720b-b2ab-40af-a6a1-c848fec91d96  # nebus-2, 1 OCPU
+  - 04975690-bff1-4065-a6ac-436e51611f57  # nebus-3, 1 OCPU
