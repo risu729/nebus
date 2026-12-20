@@ -79,7 +79,9 @@ steps = (picked) {
   ["arc"] = new Step {
     glob =
       List(
-        "kubernetes/**/*.yaml",
+        "kubernetes/**",
+        "omni/**",
+        ".github/scripts/check-inactive.js",
         ".github/scripts/check-arc.js",
         ".github/scripts/arc-chart.js",
       )
@@ -90,8 +92,15 @@ steps = (picked) {
     check = "bun test ./.github/scripts/arc-stats.test.js"
   }
   ["arc-tests"] = new Step {
-    glob = List(".github/scripts/encrypt-arc*.js", ".github/scripts/check-sops.js", ".sops.yaml")
-    check = "bun test ./.github/scripts/encrypt-arc.test.js"
+    glob =
+      List(
+        ".github/scripts/encrypt-arc*.js",
+        ".github/scripts/check-inactive*.js",
+        ".github/scripts/check-sops.js",
+        ".sops.yaml",
+      )
+    check =
+      "bun test ./.github/scripts/encrypt-arc.test.js ./.github/scripts/check-inactive.test.js"
   }
   ["sops"] = new Step {
     glob =

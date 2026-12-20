@@ -54,7 +54,7 @@ picks:
 | `mise` | mise configuration formatting and task validation |
 | `hk-validate`, `pkl` | hk configuration (`pkl` holds pkl and pkl-format) |
 | `flux` | [Flux rendering](flux.md#installation-and-verification), resource ownership and the [metadata deny](isolation.md#verification) |
-| `arc`, `arc-tests`, `arc-stats` | [ARC rendering and activation](arc.md#activate-the-pilot), synthetic App key handling and [preflight metrics](arc.md#reading-preflight-measurements) |
+| `arc`, `arc-tests`, `arc-stats` | [ARC rendering and activation](arc.md#activate-the-pilot), [Flux and Omni input tests](../.github/scripts/check-inactive.test.js), synthetic App key handling and [preflight metrics](arc.md#reading-preflight-measurements) |
 | `sops-yaml` | Check generated [SOPS documents](#secrets) without formatting ciphertext |
 | `betterleaks` | Secret scanning |
 | `sops`, `sops-tests` | [SOPS envelope checks](#secrets) and synthetic regression tests |
