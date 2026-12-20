@@ -117,3 +117,14 @@ dual-stack ingress checks passed. The workflow removed the namespace and
 verified cluster readiness again. Use this positive control when interpreting
 subsequent timeouts. A timeout alone cannot distinguish a policy drop from
 an unavailable destination.
+
+## After enforcement
+
+[The first check with the deny](https://github.com/risu729/nebus/actions/runs/50685368840)
+on 2026-12-20 at 22:00 UTC (2026-12-21 07:00 JST) verified the applied
+revision, policy definition and Flux ownership on the same three nodes.
+All metadata connections timed out without sending an HTTP request. The
+peer DNS checks, CoreDNS, allowed and denied traffic over both IP families,
+namespace cleanup and cluster checks passed. Compare with the
+[baseline](#baseline) above. This covers Cilium-managed pods. It cannot
+establish protection for host-network processes.

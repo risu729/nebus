@@ -9,7 +9,8 @@
 | [Cluster](cluster.md) | Omni cluster template, Cilium, connectivity and load tests |
 | [Workload design and evidence](platform.md) | Recovery, authentication boundaries and capacity assumptions |
 | [Flux delivery](flux.md) | Ownership, bootstrap, reconciliation and recovery through Omni |
-| [Pod isolation](isolation.md) | DNS and network policy checks on disposable pods |
+| [Pod isolation](isolation.md) | Metadata deny, namespace policy and dual-stack checks |
+| [Arm64 runners](arc.md) | Isolation, capacity, App setup, verification and rollback |
 | [tamia](tamia.md) | The home server on NixOS: what runs, deployment, secrets and the install |
 | [ADRs](adr/) | Accepted design decisions |
 
@@ -30,19 +31,21 @@ deployed and verified.
   [cluster is synced](cluster.md#verification). The
   [load test](cluster.md#control-planes) narrowly failed. All three nodes remain
   control planes and each application container needs CPU and memory requests
-  and limits. Four [TLS interception tests](cluster.md#cilium) failed. The age
-  key was generated during bootstrap. Track
-  [Flux](https://github.com/risu729/nebus/issues/190),
-  [SOPS](https://github.com/risu729/nebus/issues/191) and
-  [workload isolation](https://github.com/risu729/nebus/issues/192) separately.
+  and limits. Four [TLS interception tests](cluster.md#cilium) failed.
+  [Flux reconciliation and recovery](flux.md#verification-on-2026-12-20),
+  [cluster decryption](bootstrap.md#restoring-the-cluster-identity) and the
+  [metadata deny](isolation.md#after-enforcement) passed their live checks.
+  [SOPS recovery](https://github.com/risu729/nebus/issues/191) still needs
+  confirmation of the independent owner backup.
   The [bootstrap checks](https://github.com/risu729/nebus/issues/193) passed.
   The [Omni audit](bootstrap.md#bootstrap-audit) records the shared token's
   revocation and the checks on both sides of it.
-- **Actions runners.** The
-  [Arm64 pilot](https://github.com/risu729/nebus/issues/194) can proceed after
-  the shared platform is ready. The
-  [workflow rollout](https://github.com/risu729/nebus/issues/195) depends on the
-  pilot. Neither needs inbound access.
+- **Actions runners.** The [controller and runner policies](arc.md) reconcile
+  separately from the scale set. The
+  [Arm64 pilot](https://github.com/risu729/nebus/issues/194) needs a dedicated
+  GitHub App for infra before registration. Keep
+  [workflow migration](https://github.com/risu729/nebus/issues/195) disabled
+  until the pilot passes. No inbound route is required.
 - **Ingress and storage.** The
   [application tunnel](https://github.com/risu729/nebus/issues/196),
   [Gateway](https://github.com/risu729/nebus/issues/197),
@@ -51,8 +54,8 @@ deployed and verified.
   alongside the
   [recovery rehearsal](https://github.com/risu729/nebus/issues/200) before
   [Vaultwarden](https://github.com/risu729/nebus/issues/155). The
-  [virtual network exit](https://github.com/risu729/nebus/issues/158) is planned
-  as a separate tunnel.
+  [virtual network exit](https://github.com/risu729/nebus/issues/158) has a
+  [separate network draft](https://github.com/risu729/infra/pull/565).
 - **Other candidates.** See
   [Infisical](https://github.com/risu729/nebus/issues/156) and
   [Immich](https://github.com/risu729/nebus/issues/157) for the constraints and

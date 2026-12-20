@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: jobs
+  namespace: arc-runners
+spec:
+  hard:
+    pods: '3'
+    requests.cpu: 750m
+    limits.cpu: 2250m
+    requests.memory: 3Gi
+    limits.memory: 9Gi
+    requests.ephemeral-storage: 12Gi
+    limits.ephemeral-storage: 21Gi

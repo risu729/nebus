@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - systems.yaml
+  - jobs.yaml
+  - systems-quota.yaml
+  - jobs-quota.yaml
+  - systems-network.yaml
+  - jobs-network.yaml
+  - source.yaml
+  - controller.yaml

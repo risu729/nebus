@@ -1,0 +1,45 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: arc-controller
+  namespace: flux-system
+spec:
+  serviceAccountName: helm-controller
+  targetNamespace: arc-systems
+  interval: 10m
+  chartRef:
+    kind: OCIRepository
+    name: arc-controller
+  upgrade:
+    crds: CreateReplace
+  values:
+    image:
+      # Pin the repository for Renovate to read the image and digest together.
+      repository: ghcr.io/actions/gha-runner-scale-set-controller
+      tag: >-
+        0.15.1@sha256:4b51a20db717b194e2f3fa96cfe2ddcb21602811f79053c75fd1a383517b9f90
+    serviceAccount:
+      name: arc-controller
+    flags:
+      watchSingleNamespace: arc-runners
+      logLevel: info
+      healthProbeBindAddress: :8081
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop:
+          - ALL
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+        ephemeral-storage: 64Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+        ephemeral-storage: 256Mi

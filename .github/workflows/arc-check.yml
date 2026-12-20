@@ -1,0 +1,63 @@
+name: ARC check
+
+'on':
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: Check before enabling the set or after the pilot drains
+        type: choice
+        options:
+          - preflight
+          - postflight
+
+concurrency:
+  group: arc-check
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  probe:
+    name: Verify runner isolation
+    if: >-
+      ${{ github.repository_id == '1164901321'
+      && github.actor_id == github.repository_owner_id
+      && github.triggering_actor == github.repository_owner
+      && github.ref == 'refs/heads/main' && github.ref_protected
+      && github.run_attempt == 1 }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: omni
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked tools
+        uses: jdx/mise-action@v5.6.2
+        with:
+          version: 2026.12.12
+      - name: Check controller and run a disposable job
+        env:
+          OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PHASE: ${{ inputs.phase }}
+        run: |-
+          head=$(gh api repos/risu729/nebus/commits/main --jq .sha)
+          test "${head}" = "${GITHUB_SHA}"
+          unset GH_TOKEN
+          umask 077
+          export KUBECONFIG="${RUNNER_TEMP}/kubeconfig"
+          trap 'rm -f "${KUBECONFIG}"' EXIT
+          omnictl kubeconfig "${KUBECONFIG}" --cluster nebus \
+            --service-account --user arc-check --ttl 10m > /dev/null
+          unset OMNI_SERVICE_ACCOUNT_KEY
+          bash .github/scripts/check-cluster.sh
+          bun .github/scripts/probe-arc.js "${PHASE}"
+          bash .github/scripts/check-cluster.sh

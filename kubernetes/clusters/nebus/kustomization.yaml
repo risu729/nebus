@@ -5,3 +5,4 @@ resources:
   - operator.yaml
   - release.yaml
   - isolation.yaml
+  - arc.yaml

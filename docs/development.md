@@ -53,6 +53,9 @@ picks:
 | `hygiene` | Line endings, final newlines, whitespace, merge markers, symlinks, shebangs |
 | `mise` | mise configuration formatting and task validation |
 | `hk-validate`, `pkl` | hk configuration (`pkl` holds pkl and pkl-format) |
+| `flux` | [Flux rendering](flux.md#installation-and-verification), resource ownership and the [metadata deny](isolation.md#verification) |
+| `arc`, `arc-tests`, `arc-stats` | [ARC rendering and activation](arc.md#activate-the-pilot), synthetic App key handling and [preflight metrics](arc.md#reading-preflight-measurements) |
+| `sops-yaml` | Check generated [SOPS documents](#secrets) without formatting ciphertext |
 | `betterleaks` | Secret scanning |
 | `sops`, `sops-tests` | [SOPS envelope checks](#secrets) and synthetic regression tests |
 | `renovate` | Shared preset policy and strict configuration validation |
@@ -151,11 +154,14 @@ the Nix rules of [tamia](tamia.md#dependency-updates):
   UTC (11:00 JST)). `omni/` and the workflow holding the Omni key follow the
   same rule, because the Omni workflow syncs a merge to the cluster
   ([cluster](cluster.md#updates)). Review `kubernetes/`, the isolation probes,
-  the Flux workflow and the operator pins manually. Renovate uses Flux for
+  the Flux and ARC workflows and operator pins manually. Renovate uses Flux for
   OCI charts and HelmRelease images, Helm values for the CLI manifests,
   Kubernetes for Pod images and JSONata for the FluxInstance distribution.
   Keep the chart, CLI, image and validation artifact at matching versions.
   Confirm the chosen release embeds the pinned Flux distribution.
+  Update both [ARC charts and their controller image](arc.md#activate-the-pilot)
+  together. The Flux manager already reads the runner image in the
+  HelmRelease, so the Kubernetes manager skips that file.
 - Talos and Kubernetes in the cluster template, and talosctl and kubectl in
   `mise.toml` (packages `siderolabs/talos` and `kubernetes/kubernetes`), get
   patch updates only; a minor or major version is a planned upgrade
