@@ -19,6 +19,7 @@ terraform.rc
 talosconfig*
 *kubeconfig*
 omniconfig*
+*.agekey
 # nix build output links
 result
 result-*

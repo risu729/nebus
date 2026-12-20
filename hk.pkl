@@ -6,9 +6,11 @@ import "https://raw.githubusercontent.com/risu729/hk-config/v11.0.0/helpers.pkl"
 // betterleaks would read as text. Edit it only with `sops` (docs/tamia.md).
 // omni/cilium/cilium.yaml is Helm's output, kept byte for byte so that `mise run
 // omni:check` can compare it with a fresh render (docs/cluster.md#cilium).
-exclude = List("hosts/*/secrets.yaml", "omni/cilium/cilium.yaml")
+exclude = List("omni/cilium/cilium.yaml")
 
-steps = (
+local hostSecrets = List("hosts/*/secrets.yaml")
+
+local picked =
   helpers.withNativeOxfmt(
     helpers.pick(new Listing {
       "oxfmt"
@@ -27,7 +29,35 @@ steps = (
       "betterleaks"
     }),
   )
-) {
+
+local ryl = picked["ryl"] as Group
+
+local function skipHostSecrets(step: Step): Step = (step) {
+  exclude = step.exclude + hostSecrets
+}
+
+steps = (picked) {
+  ["ryl"] = (ryl) {
+    steps {
+      ["ryl"] = skipHostSecrets(ryl.steps["ryl"] as Step)
+      ["ryl-format"] = skipHostSecrets(ryl.steps["ryl-format"] as Step)
+    }
+  }
+  ["betterleaks"] = skipHostSecrets(picked["betterleaks"] as Step)
+  ["sops"] = new Step {
+    glob =
+      List(
+        "hosts/*/secrets.yaml",
+        ".sops.yaml",
+        "kubernetes/**/*.{yaml,yml,json}",
+        ".github/scripts/check-sops*.js",
+      )
+    check = "bun .github/scripts/check-sops.js {{files}}"
+  }
+  ["sops-tests"] = new Step {
+    glob = List(".github/scripts/check-sops*.js")
+    check = "bun test ./.github/scripts/check-sops.test.js"
+  }
   ["rumdl"] = helpers.markdown(helpers.prose, List())
   ["tofu-format"] = helpers.builtins().tofu
   ["tofu-validate"] = helpers.lintSteps()["tofu-validate"]
