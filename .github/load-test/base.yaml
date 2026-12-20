@@ -1,12 +1,13 @@
-# Everything carries app.kubernetes.io/name=nebus-load-test; the workflow deletes the
-# namespace and the cluster-wide objects by that label afterwards.
+# Everything carries app.kubernetes.io/name=nebus-load-test; the workflow
+# deletes the namespace and the cluster-wide objects by that label afterwards.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: load-test
   labels:
     app.kubernetes.io/name: nebus-load-test
-    # The scrapers use the host network, which the default level (baseline) rejects.
+    # The scrapers use the host network, which the default level (baseline)
+    # rejects.
     pod-security.kubernetes.io/enforce: privileged
 ---  # ryl disable-line rule:document-start
 apiVersion: v1
@@ -86,9 +87,10 @@ subjects:
     name: churn
     namespace: load-test
 ---  # ryl disable-line rule:document-start
-# One pod per node in the node's network namespace, so that it reaches etcd's metrics on
-# 127.0.0.1:2381 and the node's own kube-apiserver on 127.0.0.1:6443. The workflow runs
-# scrape.sh in each with kubectl exec at the start and end of every scenario.
+# One pod per node in the node's network namespace, so that it reaches etcd's
+# metrics on 127.0.0.1:2381 and the node's own kube-apiserver on 127.0.0.1:6443.
+# The workflow runs scrape.sh in each with kubectl exec at the start and end of
+# every scenario.
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -110,7 +112,8 @@ spec:
       serviceAccountName: scraper
       containers:
         - name: scraper
-          image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          image: >-
+            alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
           command:
             - sh
             - -c

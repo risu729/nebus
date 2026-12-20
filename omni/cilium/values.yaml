@@ -1,7 +1,8 @@
-# Values of the Cilium chart (under its dependency name). Talos's requirements follow
-# Sidero's Cilium guide for Omni (docs/cluster.md#cilium).
+# Values of the Cilium chart (under its dependency name). Talos's requirements
+# follow Sidero's Cilium guide for Omni (docs/cluster.md#cilium).
 cilium:
-  # Talos allocates each node's pod ranges (both families) in kube-controller-manager.
+  # Talos allocates each node's pod ranges (both families) in
+  # kube-controller-manager.
   ipam:
     mode: kubernetes
   ipv6:
@@ -35,8 +36,8 @@ cilium:
     autoMount:
       enabled: false
     hostRoot: /sys/fs/cgroup
-  # A CronJob makes Hubble's certificates in the cluster, so the rendered manifest
-  # holds no keys and renders the same every time.
+  # A CronJob makes Hubble's certificates in the cluster, so the rendered
+  # manifest holds no keys and renders the same every time.
   hubble:
     tls:
       auto:

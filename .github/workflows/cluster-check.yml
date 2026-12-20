@@ -1,22 +1,26 @@
 name: Cluster check
 
-# Checks cluster nebus on demand: every node dual-stack, Cilium healthy, and Cilium's
-# connectivity test. It reaches Kubernetes through Omni with a short-lived kubeconfig of
-# service account nebus-ci from environment omni. See docs/cluster.md#cluster-check.
+# Checks cluster nebus on demand: every node dual-stack, Cilium healthy, and
+# Cilium's connectivity test. It reaches Kubernetes through Omni with a
+# short-lived kubeconfig of service account nebus-ci from environment omni. See
+# docs/cluster.md#cluster-check.
 
 'on':
   workflow_dispatch:
     inputs:
       test:
         description: >-
-          Tests to run, as regular expressions for cilium connectivity test --test,
+          Tests to run, as regular expressions for cilium connectivity test
+          --test,
           separated by commas; empty runs every test
         type: string
       restart-envoy:
-        description: Restart the Cilium Envoy pods on every node before the check
+        description: >-
+          Restart the Cilium Envoy pods on every node before the check
         type: boolean
       envoy-debug:
-        description: Log Envoy's connections at debug level during the connectivity test
+        description: >-
+          Log Envoy's connections at debug level during the connectivity test
         type: boolean
 
 concurrency:
@@ -33,8 +37,9 @@ jobs:
     name: Check
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
-    # The connectivity test alone needs over an hour on these nodes; the first run was
-    # cancelled at 60 minutes in test 109 of 138 (docs/cluster.md#verification).
+    # The connectivity test alone needs over an hour on these nodes; the first
+    # run was cancelled at 60 minutes in test 109 of 138
+    # (docs/cluster.md#verification).
     timeout-minutes: 150
     environment: omni
     permissions:
@@ -48,8 +53,9 @@ jobs:
         uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.12
-      # The kubeconfig holds a token valid for three hours, longer than the job may run; it
-      # stays in the runner's temporary directory and is never printed.
+      # The kubeconfig holds a token valid for three hours, longer than the job
+      # may run; it stays in the runner's temporary directory and is never
+      # printed.
       - name: Get a kubeconfig
         id: kubeconfig
         env:
@@ -57,17 +63,18 @@ jobs:
           OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
         run: |-
           echo "KUBECONFIG=${RUNNER_TEMP}/kubeconfig" >> "${GITHUB_ENV}"
-          omnictl kubeconfig "${RUNNER_TEMP}/kubeconfig" --cluster nebus --service-account \
+          omnictl kubeconfig "${RUNNER_TEMP}/kubeconfig" --cluster nebus \
+            --service-account \
             --user cluster-check --ttl 3h > /dev/null
       - name: Check dual-stack
         run: .github/scripts/check-dual-stack.sh >> "${GITHUB_STEP_SUMMARY}"
-      # While a node reboots without a cordon, as in the load test, the operator pod there
-      # is killed (reason Terminated), and its replacements may be scheduled back onto the
-      # NotReady node, which the operator tolerates; the shutting-down kubelet rejects
-      # each (reason NodeShutdown). cilium-cli 0.20.3 ignores pods rejected for some
-      # reasons, but not these, and counts each as an error; kube-controller-manager
-      # removes terminated pods only beyond Talos's threshold of 100
-      # (docs/cluster.md#cluster-check).
+      # While a node reboots without a cordon, as in the load test, the operator
+      # pod there is killed (reason Terminated), and its replacements may be
+      # scheduled back onto the NotReady node, which the operator tolerates; the
+      # shutting-down kubelet rejects each (reason NodeShutdown). cilium-cli
+      # 0.20.3 ignores pods rejected for some reasons, but not these, and counts
+      # each as an error; kube-controller-manager removes terminated pods only
+      # beyond Talos's threshold of 100 (docs/cluster.md#cluster-check).
       - name: Remove failed Cilium operator pods
         run: |-
           selector=(--namespace kube-system --selector io.cilium/app=operator
@@ -75,61 +82,70 @@ jobs:
           {
             printf '\n### Failed Cilium operator pods\n\n```text\n'
             kubectl get pods "${selector[@]}" \
-              --output custom-columns=NAME:.metadata.name,NODE:.spec.nodeName,REASON:.status.reason
+              --output \
+                custom-columns=NAME:.metadata.name,NODE:.spec.nodeName,REASON:.status.reason
             printf '```\n'
           } >> "${GITHUB_STEP_SUMMARY}"
           kubectl delete pods "${selector[@]}"
-      # Deleting the pods leaves the DaemonSet unchanged, so Omni's manifest sync has
-      # nothing to restore; the DaemonSet recreates them.
+      # Deleting the pods leaves the DaemonSet unchanged, so Omni's manifest
+      # sync has nothing to restore; the DaemonSet recreates them.
       - name: Restart Cilium Envoy
         if: ${{ inputs.restart-envoy }}
         run: |-
-          kubectl delete pods --namespace kube-system --selector k8s-app=cilium-envoy
-          kubectl rollout status daemonset/cilium-envoy --namespace kube-system \
+          kubectl delete pods --namespace kube-system --selector \
+            k8s-app=cilium-envoy
+          kubectl rollout status daemonset/cilium-envoy --namespace \
+            kube-system \
             --timeout 10m
       - name: Wait for Cilium
         run: cilium status --wait --wait-duration 10m
-      # Envoy runs at level info and logs TLS errors only at debug. Loggers `connection`
-      # (TLS errors of each connection) and `pool` (reasons of upstream disconnects)
-      # go to debug through each node's agent; a later step sets them back to info.
+      # Envoy runs at level info and logs TLS errors only at debug. Loggers
+      # `connection` (TLS errors of each connection) and `pool` (reasons of
+      # upstream disconnects) go to debug through each node's agent; a later
+      # step sets them back to info.
       - name: Raise Envoy's connection logging
         id: envoy-debug
         if: ${{ inputs.envoy-debug }}
         timeout-minutes: 5
         env:
           KUBECTL_REMOTE_COMMAND_WEBSOCKETS: 'false'
-        # cilium-dbg prints Envoy's reply without checking its status, so the reply
-        # must list both loggers at the new level.
+        # cilium-dbg prints Envoy's reply without checking its status, so the
+        # reply must list both loggers at the new level.
         run: |-
-          pods=$(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
+          pods=$(kubectl get pods --namespace kube-system --selector \
+            k8s-app=cilium \
             --output name)
           test -n "${pods}"
           for pod in ${pods}; do
             reply=$(kubectl exec --namespace kube-system "${pod}" -- \
-              cilium-dbg envoy admin logging set loggers connection=debug pool=debug)
+              cilium-dbg envoy admin logging set loggers connection=debug \
+                pool=debug)
             grep --quiet --line-regexp '  connection: debug' <<< "${reply}"
             grep --quiet --line-regexp '  pool: debug' <<< "${reply}"
           done
-      # Some test pods use the host network, which the default Pod Security level
-      # (baseline) rejects.
+      # Some test pods use the host network, which the default Pod Security
+      # level (baseline) rejects.
       - name: Run Cilium's connectivity test
         id: connectivity
         env:
           TEST: ${{ inputs.test }}
         run: |-
-          echo "CONNECTIVITY_START=$(date --utc +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_ENV}"
-          args=(--namespace-labels pod-security.kubernetes.io/enforce=privileged)
+          echo "CONNECTIVITY_START=$(date --utc +%Y-%m-%dT%H:%M:%SZ)" >> \
+            "${GITHUB_ENV}"
+          args=(--namespace-labels \
+            pod-security.kubernetes.io/enforce=privileged)
           if [[ -n "${TEST}" ]]; then
             args+=(--test "${TEST}")
           fi
           cilium connectivity test "${args[@]}"
-      # Envoy's TLS and upstream counters on each node since Envoy started (above zero
-      # only), and the warnings and errors of Envoy, the agents and the operator during the
-      # test. Envoy logs TLS handshake errors only at debug, below its level info. A
-      # rejected xDS update can carry a TLS secret, so the agent's copy of Envoy's reason
-      # (after "xdsDetail=" or "NACK received: ") is cut; Envoy's own message starts with
-      # the rejected update's first field and continues on lines the filter drops.
-      # kubectl exec uses SPDY, as in the load test.
+      # Envoy's TLS and upstream counters on each node since Envoy started
+      # (above zero only), and the warnings and errors of Envoy, the agents and
+      # the operator during the test. Envoy logs TLS handshake errors only at
+      # debug, below its level info. A rejected xDS update can carry a TLS
+      # secret, so the agent's copy of Envoy's reason (after "xdsDetail=" or
+      # "NACK received: ") is cut; Envoy's own message starts with the rejected
+      # update's first field and continues on lines the filter drops. kubectl
+      # exec uses SPDY, as in the load test.
       - name: Show Cilium's proxy diagnostics
         if: ${{ failure() && steps.connectivity.outcome == 'failure' }}
         timeout-minutes: 10
@@ -138,25 +154,30 @@ jobs:
         run: |-
           filter='ssl|tls_wrapper|upstream_cx_connect_(fail|timeout)|upstream_cx_none_healthy'
           filter+='|upstream_rq_5xx'
-          for pod in $(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
+          for pod in $(kubectl get pods --namespace kube-system --selector \
+            k8s-app=cilium \
             --output name); do
             echo "::group::Envoy counters through ${pod}"
-            kubectl exec --namespace kube-system "${pod}" -- cilium-dbg envoy admin metrics \
+            kubectl exec --namespace kube-system "${pod}" -- cilium-dbg envoy \
+              admin metrics \
               --filter "${filter}" \
               | grep --invert-match --extended-regexp '^#| 0$' || true
             echo "::endgroup::"
           done
-          # With input envoy-debug, also Envoy's TLS errors (ssl_socket.cc) and the
-          # non-empty reasons of upstream disconnects (conn_pool_base.cc).
+          # With input envoy-debug, also Envoy's TLS errors (ssl_socket.cc) and
+          # the non-empty reasons of upstream disconnects (conn_pool_base.cc).
           pattern='level=(warn|error)|\]\[(warning|error|critical)\]'
-          pattern+='|\]\[debug\]\[(connection|pool)\].*(TLS_error|failure reason: [^[:space:]])'
-          for selector in k8s-app=cilium-envoy k8s-app=cilium io.cilium/app=operator; do
+          pattern+='|\]\[debug\]\[(connection|pool)\]'
+          pattern+='.*(TLS_error|failure reason: [^[:space:]])'
+          for selector in k8s-app=cilium-envoy k8s-app=cilium \
+            io.cilium/app=operator; do
             echo "::group::Warnings and errors of ${selector}"
             kubectl logs --namespace kube-system --selector "${selector}" \
               --prefix --since-time "${CONNECTIVITY_START}" --tail -1 \
               | grep --ignore-case --extended-regexp \
                 "${pattern}" \
-              | sed --regexp-extended 's/(xdsDetail=|NACK received: ).*/\1(cut)/' || true
+              | sed --regexp-extended \
+                's/(xdsDetail=|NACK received: ).*/\1(cut)/' || true
             echo "::endgroup::"
           done
       - name: Restore Envoy's connection logging
@@ -164,16 +185,20 @@ jobs:
         timeout-minutes: 5
         env:
           KUBECTL_REMOTE_COMMAND_WEBSOCKETS: 'false'
-        # Every node is tried, and the step fails at the end if any was not restored.
+        # Every node is tried, and the step fails at the end if any was not
+        # restored.
         run: |-
           failed=0
-          pods=$(kubectl get pods --namespace kube-system --selector k8s-app=cilium \
+          pods=$(kubectl get pods --namespace kube-system --selector \
+            k8s-app=cilium \
             --output name)
           test -n "${pods}"
           for pod in ${pods}; do
             if ! reply=$(kubectl exec --namespace kube-system "${pod}" -- \
-              cilium-dbg envoy admin logging set loggers connection=info pool=info) ||
-              ! grep --quiet --line-regexp '  connection: info' <<< "${reply}" ||
+              cilium-dbg envoy admin logging set loggers connection=info \
+                pool=info) ||
+              ! grep --quiet --line-regexp '  connection: info' <<< "${reply}" \
+                ||
               ! grep --quiet --line-regexp '  pool: info' <<< "${reply}"; then
               echo "::error::Envoy's logging was not restored through ${pod}"
               failed=1

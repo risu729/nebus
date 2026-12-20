@@ -1,9 +1,9 @@
 name: OCI
 
-# Apply on main only. The CI workflow requires a read-only preview on relevant PRs.
-# OpenTofu encrypts state in nebus-tfstate. Logs show only resource addresses
-# and actions, never attribute values: this repository and its logs are public.
-# See docs/infrastructure.md.
+# Apply on main only. The CI workflow requires a read-only preview on relevant
+# PRs. OpenTofu encrypts state in nebus-tfstate. Logs show only resource
+# addresses and actions, never attribute values: this repository and its logs
+# are public. See docs/infrastructure.md.
 
 'on':
   push:
@@ -52,7 +52,8 @@ jobs:
     if: >-
       ${{ github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && github.event.sender.id == 79110363 &&
+      (github.event_name == 'workflow_dispatch' && github.event.sender.id ==
+      79110363 &&
       github.run_attempt == 1 && inputs.expected_sha == github.sha)) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60

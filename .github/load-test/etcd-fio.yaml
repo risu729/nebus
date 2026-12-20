@@ -1,5 +1,6 @@
 # etcd's recommended fio run, once on each node before the scenarios
-# (docs/cluster.md#load-test, https://etcd.io/docs/v3.6/faq/). Prints fio's JSON report.
+# (docs/cluster.md#load-test, https://etcd.io/docs/v3.6/faq/). Prints fio's JSON
+# report.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -14,13 +15,16 @@ spec:
   restartPolicy: Never
   containers:
     - name: fio
-      image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+      image: >-
+        alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
       command:
         - sh
         - -c
         - >-
-            apk add --no-cache --quiet fio > /dev/null 2>&1 && exec fio --name=etcd
-            --directory=/data --rw=write --ioengine=sync --fdatasync=1 --size=22m --bs=2300
+            apk add --no-cache --quiet fio > /dev/null 2>&1 && exec fio
+            --name=etcd
+            --directory=/data --rw=write --ioengine=sync --fdatasync=1
+            --size=22m --bs=2300
             --output-format=json
       volumeMounts:
         - name: data
@@ -43,13 +47,16 @@ spec:
   restartPolicy: Never
   containers:
     - name: fio
-      image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+      image: >-
+        alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
       command:
         - sh
         - -c
         - >-
-            apk add --no-cache --quiet fio > /dev/null 2>&1 && exec fio --name=etcd
-            --directory=/data --rw=write --ioengine=sync --fdatasync=1 --size=22m --bs=2300
+            apk add --no-cache --quiet fio > /dev/null 2>&1 && exec fio
+            --name=etcd
+            --directory=/data --rw=write --ioengine=sync --fdatasync=1
+            --size=22m --bs=2300
             --output-format=json
       volumeMounts:
         - name: data
@@ -72,13 +79,16 @@ spec:
   restartPolicy: Never
   containers:
     - name: fio
-      image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+      image: >-
+        alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
       command:
         - sh
         - -c
         - >-
-            apk add --no-cache --quiet fio > /dev/null 2>&1 && exec fio --name=etcd
-            --directory=/data --rw=write --ioengine=sync --fdatasync=1 --size=22m --bs=2300
+            apk add --no-cache --quiet fio > /dev/null 2>&1 && exec fio
+            --name=etcd
+            --directory=/data --rw=write --ioengine=sync --fdatasync=1
+            --size=22m --bs=2300
             --output-format=json
       volumeMounts:
         - name: data
