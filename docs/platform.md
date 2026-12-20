@@ -7,6 +7,23 @@ assumption of one public Git repository, three Arm64 control planes and an
 outbound tunnel. The [cluster tests](cluster.md#verification) measured the
 empty cluster. Application sizing and authentication are still to be tested.
 
+## Scope
+
+On 2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST), the owner prioritized
+[ARC](arc.md) and planned to host Vaultwarden and Infisical later.
+Prepare offline proposals for private Gateway routing, node-local storage
+and PostgreSQL recovery. Vaultwarden needs a separate attachment restore.
+Infisical also needs a durable queue and a compatibility check. Neither
+application is part of this rollout. Provisioning disks, backup buckets or
+application routes needs a separate decision.
+
+At 20:24 UTC (2026-12-21 05:24 JST), the owner deferred creation of the
+[Osaka exit](https://github.com/risu729/nebus/issues/158). Keep the proposed
+[virtual network](https://github.com/risu729/infra/pull/565) and its
+connector inactive. This exit serves selected clients' outbound traffic.
+The [application tunnel](https://github.com/risu729/nebus/issues/196)
+for inbound HTTP is independent. ARC needs neither tunnel.
+
 ## What a rebuild needs
 
 [Omni installs Cilium](cluster.md#cilium) before Flux needs networking.

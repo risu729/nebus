@@ -38,7 +38,7 @@ or the namespace of a controller that holds their credentials.
 | `arc-runners` | Require Restricted. Runner pods must have no API token or mounted GitHub App key. |
 | `nebus-exit` | Require Restricted. Give the connector its own tunnel credential and no API token. |
 
-The last three rows are requirements for the individual deployments. Each
+The ARC namespaces are live. The exit namespace remains a proposal. Each
 application owns its namespace and policies. Set CPU, memory and ephemeral
 storage requests and limits for every container, and cap their totals and pod
 count with a ResourceQuota. Allow room for upgrades and controllers. Disable
@@ -128,3 +128,10 @@ peer DNS checks, CoreDNS, allowed and denied traffic over both IP families,
 namespace cleanup and cluster checks passed. Compare with the
 [baseline](#baseline) above. This covers Cilium-managed pods. It cannot
 establish protection for host-network processes.
+
+[The post-installation check](https://github.com/risu729/nebus/actions/runs/50686219186)
+repeated the tests with the controller present. At 22:12 UTC (2026-12-21
+07:12 JST), [ARC preflight](arc.md#preflight-on-2026-12-20) verified
+runner-image probes under the job policy on all three nodes. It used
+the default account with token mounting disabled. Verify the chart's
+dedicated account again after activating the scale set.

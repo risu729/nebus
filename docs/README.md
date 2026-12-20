@@ -40,8 +40,9 @@ deployed and verified.
   The [bootstrap checks](https://github.com/risu729/nebus/issues/193) passed.
   The [Omni audit](bootstrap.md#bootstrap-audit) records the shared token's
   revocation and the checks on both sides of it.
-- **Actions runners.** The [controller and runner policies](arc.md) reconcile
-  separately from the scale set. The
+- **Actions runners.** The [controller and runner policies](arc.md) are live.
+  [Three probes](arc.md#preflight-on-2026-12-20) ran concurrently on
+  different nodes. The scale set is inactive. The
   [Arm64 pilot](https://github.com/risu729/nebus/issues/194) needs a dedicated
   GitHub App for infra before registration. Keep
   [workflow migration](https://github.com/risu729/nebus/issues/195) disabled
@@ -53,13 +54,13 @@ deployed and verified.
   [database restore](https://github.com/risu729/nebus/issues/199) are tracked
   alongside the
   [recovery rehearsal](https://github.com/risu729/nebus/issues/200) before
-  [Vaultwarden](https://github.com/risu729/nebus/issues/155). The
+  [Vaultwarden](https://github.com/risu729/nebus/issues/155) and
+  [Infisical](https://github.com/risu729/nebus/issues/156).
+  [Preparation](platform.md#scope) is offline. The
   [virtual network exit](https://github.com/risu729/nebus/issues/158) has a
   [separate network draft](https://github.com/risu729/infra/pull/565).
-- **Other candidates.** See
-  [Infisical](https://github.com/risu729/nebus/issues/156) and
-  [Immich](https://github.com/risu729/nebus/issues/157) for the constraints and
-  open questions.
+- **Other candidates.** [Immich](https://github.com/risu729/nebus/issues/157)
+  still needs a feasibility study.
 
 ## Decisions
 
