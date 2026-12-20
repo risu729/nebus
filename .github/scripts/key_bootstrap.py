@@ -1,5 +1,6 @@
 """Orchestrate a single-use age bootstrap. Only ciphertext leaves the pod."""
 
+import base64
 import hashlib
 import json
 import os
@@ -74,7 +75,31 @@ def kube(*args, **kwargs):
     return run("kubectl", "-n", NS, *args, **kwargs)
 
 
-def job(name):
+def sources(name, archive, recipient):
+    # Only public, pinned bytes go through the API. Keep both the decoded
+    # ConfigMaps and their encoded requests well below the API size limits.
+    size = 384 * 1024
+    parts = [
+        {"transfer.pub": recipient, "run.sh": (HERE / "age-in-pod.sh").read_bytes()}
+    ]
+    for i, off in enumerate(range(0, len(archive), size)):
+        parts.append({f"age.part-{i:03d}": archive[off : off + size]})
+    return {f"{name}-input-{i}": part for i, part in enumerate(parts)}
+
+
+def configmaps(inputs, name, uid):
+    owner = {"apiVersion": "batch/v1", "kind": "Job", "name": name, "uid": uid}
+    for obj, part in inputs.items():
+        yield {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "immutable": True,
+            "metadata": {"name": obj, "ownerReferences": [owner]},
+            "binaryData": {k: base64.b64encode(v).decode() for k, v in part.items()},
+        }
+
+
+def job(name, inputs):
     container = {
         "name": "bootstrap",
         "image": IMAGE,
@@ -88,7 +113,10 @@ def job(name):
             "requests": {"cpu": "50m", "memory": "64Mi", "ephemeral-storage": "16Mi"},
             "limits": {"cpu": "500m", "memory": "128Mi", "ephemeral-storage": "128Mi"},
         },
-        "volumeMounts": [{"name": "work", "mountPath": "/work"}],
+        "volumeMounts": [
+            {"name": "work", "mountPath": "/work"},
+            {"name": "inputs", "mountPath": "/inputs", "readOnly": True},
+        ],
     }
     pod = {
         "nodeSelector": {"kubernetes.io/arch": "arm64"},
@@ -102,7 +130,14 @@ def job(name):
             "seccompProfile": {"type": "RuntimeDefault"},
         },
         "volumes": [
-            {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "64Mi"}}
+            {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "64Mi"}},
+            {
+                "name": "inputs",
+                "projected": {
+                    "sources": [{"configMap": {"name": key}} for key in inputs],
+                    "defaultMode": 0o444,
+                },
+            },
         ],
         "containers": [container],
     }
@@ -170,15 +205,12 @@ def permissions(name, uid):
 def execute(pod, phase, *args):
     return kube(
         "exec",
-        "-i",
         pod,
         "--",
         "sh",
-        "-s",
-        "--",
+        "/inputs/run.sh",
         phase,
         *args,
-        data=(HERE / "age-in-pod.sh").read_bytes(),
         pod_script=True,
     )
 
@@ -241,16 +273,20 @@ def prepare(name, tmp):
         "--from-literal=bootstrap.pending=pending",
         allow_exists=True,
     )
+    inputs = sources(name, archive, recipient)
     uid = kube(
         "create",
         "-f",
         "-",
         "-o",
         "jsonpath={.metadata.uid}",
-        data=json.dumps(job(name)).encode(),
+        data=json.dumps(job(name, inputs)).encode(),
     ).decode()
     require(re.fullmatch("[a-f0-9-]{36}", uid), "Unexpected Job UID.")
     (tmp / "bootstrap-job").write_text(uid)
+    print("Projecting immutable public inputs.", flush=True)
+    for manifest in configmaps(inputs, name, uid):
+        kube("create", "-f", "-", data=json.dumps(manifest).encode())
     for manifest in permissions(name, uid):
         kube("create", "-f", "-", data=json.dumps(manifest).encode())
     selector = f"batch.kubernetes.io/controller-uid={uid}"
@@ -273,22 +309,18 @@ def prepare(name, tmp):
     )
     print("Waiting for the bootstrap pod.", flush=True)
     kube("wait", "--for=condition=Ready", "--timeout=70s", "pod/" + pod)
-    print("Streaming the verified age release into memory.", flush=True)
-    kube("exec", "-i", pod, "--", "sh", "-c", "cat > /work/age.tar.gz", data=archive)
-    # Keep the long public recipient out of the exec request URL.
-    kube(
-        "exec", "-i", pod, "--", "sh", "-c", "cat > /work/transfer.pub", data=recipient
-    )
-    # Fail before the credential mount is used if the proxy truncated stdin.
-    received = kube("exec", pod, "--", "sha256sum", "/work/age.tar.gz")
+    print("Checking the mounted script before execution.", flush=True)
+    received = kube("exec", pod, "--", "sha256sum", "/inputs/run.sh")
     require(
-        received.split()[0] == ARCHIVE_HASH.encode(),
-        "Incomplete age archive in memory.",
+        received.split()[0] == digest((HERE / "age-in-pod.sh").read_bytes()).encode(),
+        "Unexpected bootstrap script in the pod.",
     )
     print(
         "Checking the placeholder and API access before generating a key.", flush=True
     )
     checksum = execute(pod, "prepare", ARCHIVE_HASH, RECIPIENT_HASH).decode().split()[0]
+    require(re.fullmatch("[0-9a-f]{64}", checksum), "Invalid encrypted checksum.")
+    print("Retrieving and verifying the encrypted backup.", flush=True)
     backup = kube("exec", pod, "--", "cat", "/work/backup.age")
     verify_backup(backup, checksum)
     (tmp / "nebus-flux.age").write_bytes(backup)
