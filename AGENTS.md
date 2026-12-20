@@ -10,9 +10,12 @@ Follow the relevant development guidance there and the project rules below.
 
 ## Language and references
 
-- Write everything in this repository in English: configuration comments,
-  documentation, commit messages, PR and issue text, and review comments. Agents
-  talk with the owner in Japanese outside the repository (chat and threads).
+- Follow the
+  [handbook language policy](https://github.com/risu729/handbook/blob/main/development/language.md).
+  Write everything in this repository in English, including configuration
+  comments, documentation, commit messages, PR and issue text, and review
+  comments. Agents talk with the owner in Japanese outside the repository (chat
+  and threads).
 - Rules, docs and issues say "an agent" and never name the agent product that
   does a piece of work, because the tools in use change.
 - Show the concrete thing (a resource address, an API field, a file or a code
@@ -29,8 +32,8 @@ Follow the relevant development guidance there and the project rules below.
   [documentation index](docs/README.md) for the current state. Track remaining
   work in the relevant issue and link to the implementation and verification
   when reporting progress.
-- When bringing research here, translate project-specific findings into English.
-  Keep the date, environment, versions, sources, method, results and limitations
+- Record project-specific findings here. Keep the date, environment,
+  versions, sources, method, results and limitations
   needed to interpret them. Bring relevant tests and scripts with them. Leave
   private details out. Verify coverage and update references before removing
   any source material. Keep shared comparisons with their other users.

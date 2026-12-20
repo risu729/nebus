@@ -29,14 +29,26 @@ supersede the HCP Terraform design in that issue.
   [load test](cluster.md#control-planes) narrowly failed. All three nodes remain
   control planes and each application container needs CPU and memory requests
   and limits. Four [TLS interception tests](cluster.md#cilium) failed. The age
-  key was generated during bootstrap. Flux and its SOPS decryption Secret are
-  still pending. Check the Omni join token's revocation before closing this
-  phase.
-- **Ingress and storage.** The application tunnel, Gateway, persistent
-  storage and restore test are prerequisites for
-  [Vaultwarden](https://github.com/risu729/nebus/issues/155).
-  The [virtual network exit](https://github.com/risu729/nebus/issues/158)
-  is planned as a separate tunnel.
+  key was generated during bootstrap. Track
+  [Flux](https://github.com/risu729/nebus/issues/190),
+  [SOPS](https://github.com/risu729/nebus/issues/191),
+  [workload isolation](https://github.com/risu729/nebus/issues/192) and
+  [bootstrap checks](https://github.com/risu729/nebus/issues/193) separately.
+- **Actions runners.** The
+  [Arm64 pilot](https://github.com/risu729/nebus/issues/194) can proceed after
+  the shared platform is ready. The
+  [workflow rollout](https://github.com/risu729/nebus/issues/195) depends on the
+  pilot. Neither needs inbound access.
+- **Ingress and storage.** The
+  [application tunnel](https://github.com/risu729/nebus/issues/196),
+  [Gateway](https://github.com/risu729/nebus/issues/197),
+  [persistent storage](https://github.com/risu729/nebus/issues/198) and
+  [database restore](https://github.com/risu729/nebus/issues/199) are tracked
+  alongside the
+  [recovery rehearsal](https://github.com/risu729/nebus/issues/200) before
+  [Vaultwarden](https://github.com/risu729/nebus/issues/155). The
+  [virtual network exit](https://github.com/risu729/nebus/issues/158) is planned
+  as a separate tunnel.
 - **Other candidates.** See
   [Infisical](https://github.com/risu729/nebus/issues/156) and
   [Immich](https://github.com/risu729/nebus/issues/157) for the constraints and
