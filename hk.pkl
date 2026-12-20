@@ -1,6 +1,8 @@
-amends "https://raw.githubusercontent.com/risu729/hk-config/v9.1.0/presets.pkl"
+amends
+  "https://raw.githubusercontent.com/risu729/hk-config/f3761d0450148c540024598054cd46f05fc42736/presets.pkl"
 
-import "https://raw.githubusercontent.com/risu729/hk-config/v9.1.0/helpers.pkl"
+import
+  "https://raw.githubusercontent.com/risu729/hk-config/f3761d0450148c540024598054cd46f05fc42736/helpers.pkl"
 
 // sops writes hosts/*/secrets.yaml: ciphertext on long lines that ryl and
 // betterleaks would read as text. Edit it only with `sops` (docs/tamia.md).
@@ -28,17 +30,8 @@ steps = (
     }),
   )
 ) {
-  // The shared catalog has no OpenTofu group; use hk's builtins from the preset's release.
+  ["rumdl"] = helpers.markdown(helpers.prose, List())
   ["tofu-format"] = helpers.builtins().tofu
-  ["tofu-validate"] = (helpers.builtins().tofu_validate) {
-    env {
-      // The builtin initializes missing providers; never rewrite their lockfile.
-      ["TF_CLI_ARGS_init"] = "-lockfile=readonly"
-    }
-  }
-  ["tflint"] = (helpers.builtins().tf_lint) {
-    env {
-      ["TFLINT_CONFIG_FILE"] = "{{ root }}/.tflint.hcl"
-    }
-  }
+  ["tofu-validate"] = helpers.lintSteps()["tofu-validate"]
+  ["tflint"] = helpers.lintSteps()["tofu-lint"]
 }

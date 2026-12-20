@@ -59,7 +59,7 @@ repository has no other agent instruction file.
 - Use mise tasks and the shared hk checks ([development](docs/development.md)). Run
   `mise run fix`, then `mise run check` before pushing. Run linters and formatters
   through hk rather than invoking them directly, because step-scoped settings such as
-  `TFLINT_CONFIG_FILE` and `TF_CLI_ARGS_init` live in `hk.pkl`. State in the PR body
+  TFLint flags and `TF_CLI_ARGS_init` come from the shared steps. State in the PR body
   which commands ran and their result, and say what was not run.
 - Outside CI, `mise install` also installs the pre-commit hook: the
   `[hooks] postinstall` in `mise.toml` runs `hk install --mise`. Commit through
