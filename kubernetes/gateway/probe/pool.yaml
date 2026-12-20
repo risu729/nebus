@@ -1,0 +1,13 @@
+# LB IPAM supplies status for the controller. Expose only ClusterIP below.
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: gateway-probe
+spec:
+  blocks:
+    - cidr: 10.255.255.254/32
+    - cidr: fd00:db8:30::1/128
+  serviceSelector:
+    matchLabels:
+      io.kubernetes.service.namespace: gateway-probe
+      io.kubernetes.service.name: cilium-gateway-probe

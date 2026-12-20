@@ -57,6 +57,7 @@ picks:
 | `arc`, `arc-tests`, `arc-stats` | [ARC rendering and activation](arc.md#activate-the-pilot), [Flux and Omni input tests](../.github/scripts/check-inactive.test.js), synthetic App key handling and [preflight metrics](arc.md#reading-preflight-measurements) |
 | `sops-yaml` | Check generated [SOPS documents](#secrets) without formatting ciphertext |
 | `betterleaks` | Secret scanning |
+| `gateway-probe` | [Gateway](../kubernetes/gateway/README.md) listener, policy and Service checks on offline Kustomize output |
 | `sops`, `sops-tests` | [SOPS envelope checks](#secrets) and synthetic regression tests |
 | `renovate` | Shared preset policy and strict configuration validation |
 

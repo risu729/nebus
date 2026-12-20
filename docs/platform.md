@@ -55,6 +55,8 @@ The December 9–10 review distinguished access to an HTTP endpoint from
 permissions inside the application. Recheck plan support, client versions
 and claims before enabling any route. The
 [Gateway issue](https://github.com/risu729/nebus/issues/197) tracks integration.
+The [offline probe](../kubernetes/gateway/README.md) stages a private
+listener and checks for both hops. It has no active route or connector.
 
 | Surface | Finding and acceptance test |
 | --- | --- |

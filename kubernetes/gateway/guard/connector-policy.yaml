@@ -1,0 +1,20 @@
+# The ingress identity is shared by ALL Cilium Gateways. Review other
+# listeners and additive allow policies before applying this guard.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: gateway-probe-connector
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: reserved:ingress
+        operator: Exists
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: cloudflared
+            io.cilium.k8s.policy.serviceaccount: cloudflared
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP

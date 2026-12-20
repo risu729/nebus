@@ -102,6 +102,17 @@ steps = (picked) {
     check =
       "bun test ./.github/scripts/encrypt-arc.test.js ./.github/scripts/check-inactive.test.js"
   }
+  ["gateway-probe"] = new Step {
+    glob =
+      List(
+        "kubernetes/**",
+        "omni/**/*.{yaml,yml}",
+        "omni/cilium/Chart.lock",
+        ".github/scripts/check-inactive.js",
+        ".github/scripts/check-gateway.js",
+      )
+    check = "bun .github/scripts/check-gateway.js"
+  }
   ["sops"] = new Step {
     glob =
       List(

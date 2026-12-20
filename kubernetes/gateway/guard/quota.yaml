@@ -1,0 +1,15 @@
+# One backend and one rolling replacement.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: probe
+  namespace: gateway-probe
+spec:
+  hard:
+    pods: '2'
+    requests.cpu: 10m
+    requests.memory: 16Mi
+    requests.ephemeral-storage: 8Mi
+    limits.cpu: 100m
+    limits.memory: 64Mi
+    limits.ephemeral-storage: 32Mi

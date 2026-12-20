@@ -1,0 +1,6 @@
+# Overlay for offline Helm rendering only. Omni owns Cilium.
+cilium:
+  gatewayAPI:
+    enabled: true
+    secretsNamespace:
+      sync: false
