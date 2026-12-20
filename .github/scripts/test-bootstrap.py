@@ -24,6 +24,7 @@ class PodTests(unittest.TestCase):
             .replace("cd /work", "cd .")
             .replace("/var/run/secrets/kubernetes.io/serviceaccount", ".")
         )
+        (self.work / "transfer.pub").write_bytes(b"fixture")
         (self.work / "token").write_text("fixture-token")
         self.executable("curl", 'echo "$@" >>requests; echo "$STATUS"')
         self.executable(
@@ -48,7 +49,7 @@ class PodTests(unittest.TestCase):
 
     def phase(self, phase, checksum, status="200", success=True):
         result = subprocess.run(
-            ["sh", "-s", "--", phase, checksum, "fixture"],
+            ["sh", "-s", "--", phase, checksum, bootstrap.digest(b"fixture")],
             cwd=self.work,
             input=self.script,
             capture_output=True,
@@ -64,6 +65,12 @@ class PodTests(unittest.TestCase):
         for marker in ("fixture-identity", "fixture-token"):
             self.assertNotIn(marker, result.stdout + result.stderr)
         return result.stdout
+
+    def test_transfer_mismatch_before_generation(self):
+        (self.work / "transfer.pub").write_bytes(b"other")
+        self.phase("prepare", self.checksum, success=False)
+        self.assertFalse((self.work / "nebus-flux.agekey").exists())
+        self.assertFalse((self.work / "requests").exists())
 
     def test_conflict_before_generation(self):
         self.phase("prepare", self.checksum, status="422", success=False)
@@ -109,6 +116,19 @@ class PodTests(unittest.TestCase):
 
 
 class RunnerTests(unittest.TestCase):
+    def test_safe_stage(self):
+        unknown = "Bootstrap exec failed without a pod stage."
+        for error in [
+            b"bootstrap:other:1",
+            b"bootstrap:token:12345",
+            b"bootstrap:token:1 hidden",
+        ]:
+            self.assertEqual(bootstrap.safe_stage(error), unknown)
+        self.assertEqual(
+            bootstrap.safe_stage(b"hidden\nbootstrap:marker:1\nhidden"),
+            "Pod stage marker failed (exit 1).",
+        )
+
     @patch.object(bootstrap, "kube")
     def test_egress(self, kube):
         selector = {
