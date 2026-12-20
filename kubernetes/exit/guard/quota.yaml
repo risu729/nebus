@@ -1,0 +1,15 @@
+# One connector plus one temporary connectivity probe.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: exit
+  namespace: nebus-exit
+spec:
+  hard:
+    pods: '2'
+    requests.cpu: 125m
+    requests.memory: 192Mi
+    requests.ephemeral-storage: 32Mi
+    limits.cpu: 750m
+    limits.memory: 384Mi
+    limits.ephemeral-storage: 128Mi

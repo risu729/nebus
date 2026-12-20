@@ -11,6 +11,7 @@
 | [Flux delivery](flux.md) | Ownership, bootstrap, reconciliation and recovery through Omni |
 | [Pod isolation](isolation.md) | Metadata deny, namespace policy and dual-stack checks |
 | [Arm64 runners](arc.md) | Isolation, capacity, App setup, verification and rollback |
+| [Osaka internet exit](exit.md) | Inactive dual-stack connector, isolation, activation and rollback |
 | [tamia](tamia.md) | The home server on NixOS: what runs, deployment, secrets and the install |
 | [ADRs](adr/) | Accepted design decisions |
 

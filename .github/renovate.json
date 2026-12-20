@@ -44,7 +44,8 @@
         ".github/isolation/**",
         ".github/workflows/flux.yml",
         ".github/workflows/isolation-check.yml",
-        ".github/workflows/arc-check.yml"
+        ".github/workflows/arc-check.yml",
+        ".github/workflows/exit-check.yml"
       ],
       "automerge": false
     },

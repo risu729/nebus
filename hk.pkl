@@ -116,6 +116,16 @@ steps = (picked) {
     glob = List(".sops.yaml", ".github/scripts/check-sops*.js", "mise.toml")
     check = "bun test ./.github/scripts/check-sops.test.js"
   }
+  ["exit"] = new Step {
+    glob =
+      List(
+        "kubernetes/**",
+        "omni/**/*.{yaml,yml}",
+        ".github/scripts/check-inactive.js",
+        ".github/scripts/check-exit.js",
+      )
+    check = "bun .github/scripts/check-exit.js"
+  }
   ["rumdl"] = helpers.markdown(helpers.prose, List())
   ["tofu-format"] = helpers.builtins().tofu
   ["tofu-validate"] = helpers.lintSteps()["tofu-validate"]

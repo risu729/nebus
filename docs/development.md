@@ -58,6 +58,7 @@ picks:
 | `sops-yaml` | Check generated [SOPS documents](#secrets) without formatting ciphertext |
 | `betterleaks` | Secret scanning |
 | `sops`, `sops-tests` | [SOPS envelope checks](#secrets) and synthetic regression tests |
+| `exit` | [Offline exit checks](exit.md#verification) for routing constraints and Flux activation |
 | `renovate` | Shared preset policy and strict configuration validation |
 
 The shared catalog has no OpenTofu group, so `hk.pkl` adds hk's own builtins

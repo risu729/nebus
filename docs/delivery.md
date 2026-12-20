@@ -36,6 +36,9 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`),
   and on changes to the check on `main`. It uses the preview identity.
 - [`omni.yml`](../.github/workflows/omni.yml) syncs the cluster template to Omni
   after a merge ([cluster](cluster.md#delivery)).
+- [Exit check](../.github/workflows/exit-check.yml) checks the
+  [connector and pod policy](exit.md#verification) on manual dispatch from
+  `main` after activation.
 - [Cluster check](../.github/workflows/cluster-check.yml) reads
   [readiness and enrollment](cluster.md#cluster-check) on manual dispatch
   and on changes to the check on `main`.
