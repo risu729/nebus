@@ -76,6 +76,11 @@ check_flux() {
 	# Do not retrieve Secret data to check for temporary setup privileges.
 	"${kube[@]}" get jobs,pods,serviceaccounts,roles,rolebindings,ciliumnetworkpolicies,configmaps -o json |
 		jq -e 'all(.items[]; .metadata.name | startswith("age-bootstrap-") | not)' >/dev/null
+	"${kube[@]}" get networkpolicy/allow-egress -o json | jq -e '
+      .spec.podSelector |
+      ((.matchLabels // {}) | has("nebus.risu729.io/bootstrap") | not) and
+      all(.matchExpressions[]?; .key != "nebus.risu729.io/bootstrap")
+    ' >/dev/null
 	echo 'No provisioning Job, Pod, API grant, policy or public input remains.'
 	if [[ $1 == bootstrap ]]; then
 		echo 'Restore the dedicated identity and dispatch check to verify decryption.'

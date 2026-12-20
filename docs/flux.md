@@ -35,8 +35,7 @@ Track applied revisions and live checks in the
   namespace's default service account. Specify the reconciler explicitly on each
   trusted resource. No image automation, notification endpoint, ingress or web
   UI runs here. The controllers can reach each other. Disable cross-namespace
-  metrics access. Reserve the bootstrap label for a separately isolated
-  provisioning Pod.
+  metrics access.
 - The
   [operator build](https://github.com/controlplaneio-fluxcd/flux-operator/blob/v0.65.0/internal/controller/fluxinstance_controller.go)
   uses the distribution embedded in the digest-pinned image. Review its
