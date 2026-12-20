@@ -4,4 +4,4 @@ metadata:
   name: bootstrap-probe
   namespace: flux-system
 data:
-  stage: initial
+  stage: updated

@@ -1,0 +1,69 @@
+name: Bootstrap the nebus age identity
+
+'on':
+  workflow_dispatch: {}
+
+concurrency:
+  group: bootstrap-age
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  provision:
+    name: provision
+    if: >-
+      ${{ github.repository_id == '1164901321' && github.actor_id == '79110363'
+      && github.ref == 'refs/heads/main' && github.run_attempt == 1 }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    environment: omni
+    permissions:
+      contents: read
+    env:
+      KUBECTL_REMOTE_COMMAND_WEBSOCKETS: 'false'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          version: 2026.12.12
+      - name: Check the bootstrap guards offline
+        run: python3 -B .github/scripts/test-bootstrap.py
+      - name: Prepare the encrypted backup in a temporary pod
+        env:
+          OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |-
+          umask 077
+          export KUBECONFIG="${RUNNER_TEMP}/bootstrap-config"
+          omnictl kubeconfig "${KUBECONFIG}" --cluster nebus \
+            --service-account --user age-bootstrap --ttl 12m >/dev/null
+          unset OMNI_SERVICE_ACCOUNT_KEY
+          python3 .github/scripts/key_bootstrap.py prepare
+      - name: Save only the encrypted backup
+        id: backup
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nebus-flux-backup
+          path: ${{ runner.temp }}/nebus-flux.age
+          if-no-files-found: error
+          retention-days: 1
+      - name: Install the matching identity after upload
+        env:
+          ARTIFACT_ID: ${{ steps.backup.outputs.artifact-id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |-
+          export KUBECONFIG="${RUNNER_TEMP}/bootstrap-config"
+          python3 .github/scripts/key_bootstrap.py install
+      - name: Remove temporary resources
+        if: ${{ always() }}
+        run: |-
+          export KUBECONFIG="${RUNNER_TEMP}/bootstrap-config"
+          trap 'rm -f "${KUBECONFIG}" "${RUNNER_TEMP}/nebus-flux.age"' EXIT
+          python3 .github/scripts/key_bootstrap.py cleanup

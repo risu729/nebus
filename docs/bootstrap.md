@@ -453,16 +453,20 @@ It still opens [historical tamia files](tamia.md#secrets). Never install it in
 Flux or use it for new encryption. The existing tamia file needs no immediate
 change. See the [next edit](https://github.com/risu729/nebus/issues/213).
 
-For [Flux setup](https://github.com/risu729/nebus/issues/191), the owner will:
+The owner authorized an agent to provision and return a fresh cluster key on
+2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST). For
+[Flux decryption](https://github.com/risu729/nebus/issues/191):
 
-1. Generate a fresh identity with `age-keygen -o nebus-flux.agekey`. Back
-   it up under a distinct name. Verify recovery with the cluster and any
+1. Follow the [single-use handoff](age-bootstrap.md) through Omni. Generate
+   the key in memory on nebus. Only an encrypted backup leaves that Pod.
+   Install only `nebus-flux.agekey` in `flux-system/sops-age`. Never pass a
+   private identity through Git, Actions or a PR.
+2. Recover the backup in a private directory outside the checkout. Keep
+   it under a distinct name. Verify recovery with the cluster and any
    password manager hosted on it unavailable.
-2. Add its public recipient alone in the `kubernetes/` creation rule. Check
+3. Add its public recipient alone in the `kubernetes/` creation rule. Check
    post-quantum support with the pinned SOPS and Flux versions before
    encrypting real data.
-3. Provision only `nebus-flux.agekey` in `flux-system/sops-age` through Omni.
-   Never pass a private identity through Git, Actions or a PR.
 4. Use synthetic files to check each backup and confirm that neither
    environment can decrypt the other's new files. Remove temporary keys
    after verification. Rotate affected secrets as well after an exposure.
