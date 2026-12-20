@@ -71,9 +71,12 @@ the accepted risk; the fallback above replaces it without reinstalling.
   packaged 2026.12.0 on any branch eight days after its release; Renovate moves
   the image to each release.
 - Secrets (Wi-Fi network block, tunnel token, the login password hash) are in
-  `hosts/tamia/secrets.yaml`, encrypted with sops to the owner's age key and to
-  tamia's own age key, both post-quantum hybrid (`age1pq1…`), and decrypted on
-  tamia by sops-nix. The file is public, so no classical recipient is added:
+  `hosts/tamia/secrets.yaml`, originally encrypted to the owner and tamia. On
+  2026-12-20 19:08 UTC (2026-12-21 04:08 JST) the owner chose
+  [one identity per environment](../bootstrap.md#10-age-key-pair). Only tamia's
+  post-quantum recipient (`age1pq1…`) remains for new encryption. The
+  [existing ciphertext](../tamia.md#secrets) stays until the next edit. sops-nix
+  decrypts on tamia. The file is public, so no classical recipient is added:
   sops-nix's default of deriving tamia's keys from its Ed25519 and RSA SSH host
   keys is turned off (owner, 2026-12-10 14:01 UTC (23:01 JST)).
 - `cloudflared` keeps the existing tunnel and token, so the infra resources and

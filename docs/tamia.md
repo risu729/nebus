@@ -282,8 +282,38 @@ Renovate ([development](development.md#updating-dependencies)):
 
 ## Secrets
 
-`hosts/tamia/secrets.yaml` is encrypted with sops to the owner's and tamia's age
-recipients. Edit it only with `sops` and never commit it decrypted.
+Use only tamia's own age identity to edit and recover
+`hosts/tamia/secrets.yaml`. The current file also accepts the old owner key.
+It already works with tamia alone. The [creation rule](../.sops.yaml) now
+names just tamia. The hk and Nix checks accept both recipients only for the
+exact original ciphertext, identified by SHA-256.
+
+At the [next edit](https://github.com/risu729/nebus/issues/213), set
+`SOPS_AGE_KEY_FILE` to a private copy of tamia's identity outside the checkout.
+Before entering new values, run these commands from the repository root:
+
+```sh
+sops updatekeys hosts/tamia/secrets.yaml
+sops rotate -i hosts/tamia/secrets.yaml
+sops edit hosts/tamia/secrets.yaml
+```
+
+Confirm the recipient change removes only the old owner. The first command
+rewraps the same data key. Git history still provides it to holders of the old
+identity. The second command replaces the data key before the edit. Verify
+decryption with tamia, remove the legacy exceptions in the
+[hk check](../.github/scripts/check-sops.js) and
+[flake](../hosts/tamia/flake.nix) and commit only the final encrypted file and
+check changes. Old revisions remain readable with the old key. Rotate exposed
+credentials separately.
+
+On 2026-12-20 19:15 UTC (2026-12-21 04:15 JST) an agent tested this
+transition on Linux with SOPS 3.13.3, age 1.4.0 and three disposable
+post-quantum identities. Both original identities opened the synthetic
+host file. After `updatekeys` and `rotate`, only the host identity opened
+it. Only the cluster identity opened a separate encrypted Kubernetes
+Secret. Both files passed the structural check. This exercise did not
+use real secrets, sops-nix or Flux.
 
 | Key | Content |
 | --- | --- |
@@ -335,24 +365,21 @@ directory on the Linux filesystem.
    nix shell nixpkgs#age -c age-keygen -pq -o "$tamia_dir"/var/lib/sops-nix/key.txt
    ```
 
-   Save the whole file in a Bitwarden secure note, as the owner's
-   `nebus age key (SOPS)` is. tamia's is the note `tamia age key (SOPS)`; to
-   reinstall, put its content back at that path instead of making a new
-   identity. If the shell or temporary directory is gone on installation day,
-   recreate the directory tree and restore the saved key with mode 600 before
-   continuing.
+   Save the whole file in the Bitwarden secure note `tamia age key (SOPS)`. On
+   reinstall, restore it to the same path with mode 600. Do not generate a
+   replacement if the backup works.
 
-2. Add its recipient (`age-keygen -y` of the file) to `.sops.yaml` after the
-   owner's, separated by a comma.
+2. For a fresh installation, add only tamia's public recipient
+   (`age-keygen -y` of the file) to its creation rule. For a reinstall
+   with the saved key and unchanged secrets, skip to the installation.
 
-3. Encrypt the three values to the recipients of `.sops.yaml`, the owner typing
-   them: either `nix shell nixpkgs#sops -c sops edit hosts/tamia/secrets.yaml`
-   after `sops updatekeys` (both need the owner's identity from Bitwarden in
-   `SOPS_AGE_KEY_FILE`), or
+3. For a new file, encrypt the three values from a private file on tmpfs outside
+   the checkout using
    `sops encrypt --filename-override hosts/tamia/secrets.yaml --output hosts/tamia/secrets.yaml`
-   of a plaintext kept in `/dev/shm` and shredded afterwards. The flake's
-   `secrets` check (CI) fails if a value is not encrypted or the file's
-   recipients differ from `.sops.yaml`.
+   with the input path as its final argument. Delete the temporary input. For an
+   existing file, follow [Secrets](#secrets). If the identity and its backup are
+   lost, rebuild the Wi-Fi block, set a new login password hash and obtain a
+   replacement tunnel token with approval.
 
 4. Open a PR with `.sops.yaml` and `secrets.yaml`, and merge it once CI passes.
 
