@@ -99,7 +99,10 @@ owner, 2026-12-11 03:47 UTC (12:47 JST)). Who reviews a Renovate PR follows the
 by what the updated dependency does here, the Repos project takes updates that provide
 or enforce a shared development workflow and the rollout of shared configuration, and
 the infra project's daily review takes the rest (owner, 2026-12-20 05:11 UTC (14:11
-JST)). Either merges under the rules above. Otherwise an agent merges another bot's PR
+JST)). Either merges under the rules above. The pushes to Renovate's `hosts/` branches
+stay allowed as an exception to keeping Renovate in control of its own branch, because
+Renovate cannot update `flake.lock` for a tag bump or a Nix hash (owner, 2026-12-20
+06:23 UTC (15:23 JST)). Otherwise an agent merges another bot's PR
 only when the owner asks, and never pushes to, closes or reopens a PR it did not open,
 except to close a PR that its own merged PR superseded, with a comment linking it.
 
