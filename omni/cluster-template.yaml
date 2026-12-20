@@ -3,7 +3,6 @@
 kind: Cluster
 name: nebus
 kubernetes:
-  # renovate: datasource=github-releases depName=kubernetes/kubernetes
   version: v1.37.4
   manifests:
     # Omni applies it once the API server answers and keeps it in step (`full`
@@ -12,7 +11,6 @@ kubernetes:
       file: cilium/cilium.yaml
       mode: full
 talos:
-  # renovate: datasource=github-releases depName=siderolabs/talos
   version: v1.14.8
 patches:
   # Cilium replaces Flannel and kube-proxy (Talos 1.14 multi-document form).

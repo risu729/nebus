@@ -76,11 +76,13 @@
       "registryUrlTemplate": "https://pkg.cloudflareclient.com?suite=noble&components=main&binaryArch=amd64"
     },
     {
-      "description": "Talos and Kubernetes versions in the Omni cluster template, each after a renovate comment.",
-      "customType": "regex",
+      "description": "Read patch candidates from the Cluster document of the Omni template.",
+      "customType": "jsonata",
       "managerFilePatterns": ["/^omni/cluster-template\\.yaml$/"],
+      "fileFormat": "yaml",
+      "datasourceTemplate": "github-releases",
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*version: (?<currentValue>\\S+)"
+        "$[kind = \"Cluster\"].[{\"depName\": \"kubernetes/kubernetes\", \"currentValue\": kubernetes.version}, {\"depName\": \"siderolabs/talos\", \"currentValue\": talos.version}]"
       ]
     }
   ]

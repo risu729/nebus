@@ -331,6 +331,43 @@ url = "https://dl.k8s.io/v1.37.4/bin/linux/amd64/kubectl"
 checksum = "sha256:8d1fa50cc2f7d4bce004a0fd91c3e4d25cb4f8af4ba72c0ca2f6087c594b4e70"
 url = "https://dl.k8s.io/v1.37.4/bin/darwin/arm64/kubectl"
 
+[[tools.node]]
+version = "26.15.1"
+backend = "core:node"
+specifiers = ["26.15.1"]
+
+[tools.node."platforms.linux-arm64"]
+checksum = "sha256:445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5"
+url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.gz"
+
+[tools.node."platforms.linux-arm64-musl"]
+checksum = "sha256:27d40f7d5b93efedd7af56fc00ee1e4646ff0a33f6593d627c1c3b1ea6bfd28f"
+url = "https://unofficial-builds.nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-arm64-musl.tar.gz"
+
+[tools.node."platforms.linux-x64"]
+checksum = "sha256:1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd"
+url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.gz"
+
+[tools.node."platforms.linux-x64-musl"]
+checksum = "sha256:efee4f064dca7445b102877948808658147747db940a8fa0b786c64c543e37a4"
+url = "https://unofficial-builds.nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-x64-musl.tar.gz"
+
+[tools.node."platforms.macos-arm64"]
+checksum = "sha256:61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515"
+url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz"
+
+[[tools."npm:renovate"]]
+version = "45.43.8"
+aube = { path = ".mise/locks/npm-renovate/45.43.8~aa673d8d", digest = "sha256:c8e76d209be3db4f7af4edd76ad65ec34258484d0572a18cabda0b47749ab974" }
+backend = "npm:renovate"
+specifiers = ["45.43.8"]
+
+[tools."npm:renovate".options]
+trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
+
+[tools."npm:renovate".provenance]
+repository = "github.com/renovatebot/renovate"
+
 [[tools.omnictl]]
 version = "1.15.1"
 backend = "aqua:siderolabs/omni/omnictl"
