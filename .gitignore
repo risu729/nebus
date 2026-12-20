@@ -23,7 +23,8 @@ talosconfig*
 omniconfig*
 mise.local.toml
 hk.local.pkl
-work/
+# Protect identities left by older installation instructions.
+/work/tamia/var/lib/sops-nix/key.txt
 # nix build output links
 result
 result-*
