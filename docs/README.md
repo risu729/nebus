@@ -4,14 +4,55 @@
 | --- | --- |
 | [Development](development.md) | Tools, local checks and dependency updates |
 | [Delivery](delivery.md) | GitHub Actions, repository settings and merging |
-| [Bootstrap](bootstrap.md) | Phase 1: the one-time Omni, OCI, state bucket, GitHub and age setup (pending) |
-| [Infrastructure](infrastructure.md) | The `oci/` OpenTofu root: network and image bucket (not applied) |
-| [Cluster](cluster.md) | Phase 3: the Omni cluster template, Cilium and the load test (not synced) |
+| [Bootstrap](bootstrap.md) | One-time Omni, OCI, state bucket, GitHub and age setup |
+| [Infrastructure](infrastructure.md) | OpenTofu for the network, Talos image and nodes |
+| [Cluster](cluster.md) | Omni cluster template, Cilium, connectivity and load tests |
 | [tamia](tamia.md) | The home server on NixOS: what runs, deployment, secrets and the install |
 | [ADRs](adr/) | Accepted design decisions |
 
 Documents describe implemented behavior or explicitly label pending setup. Keep
 changes to the configuration and its owning document together.
+
+## Cluster progress
+
+[Issue 11](https://github.com/risu729/nebus/issues/11) outlines the
+phases. For current behavior, use the records below. For example,
+[GitHub Actions, OpenTofu and R2](bootstrap.md#move-off-hcp-terraform-2026-12-10)
+supersede the HCP Terraform design in that issue.
+
+- **Phases 1 and 2.** [Bootstrap](bootstrap.md#record) is complete.
+  [OCI verification](infrastructure.md#verification) covers provisioning and
+  booting the three nodes. The [network record](infrastructure.md#network)
+  covers IPv6.
+- **Phase 3 is partly complete.** The
+  [cluster is synced](cluster.md#verification). The
+  [load test](cluster.md#control-planes) narrowly failed. All three nodes remain
+  control planes and each application container needs CPU and memory requests
+  and limits. Four [TLS interception tests](cluster.md#cilium) failed. The age
+  key was generated during bootstrap. Track
+  [Flux](https://github.com/risu729/nebus/issues/190),
+  [SOPS](https://github.com/risu729/nebus/issues/191),
+  [workload isolation](https://github.com/risu729/nebus/issues/192) and
+  [bootstrap checks](https://github.com/risu729/nebus/issues/193) separately.
+- **Actions runners.** The
+  [Arm64 pilot](https://github.com/risu729/nebus/issues/194) can proceed after
+  the shared platform is ready. The
+  [workflow rollout](https://github.com/risu729/nebus/issues/195) depends on the
+  pilot. Neither needs inbound access.
+- **Ingress and storage.** The
+  [application tunnel](https://github.com/risu729/nebus/issues/196),
+  [Gateway](https://github.com/risu729/nebus/issues/197),
+  [persistent storage](https://github.com/risu729/nebus/issues/198) and
+  [database restore](https://github.com/risu729/nebus/issues/199) are tracked
+  alongside the
+  [recovery rehearsal](https://github.com/risu729/nebus/issues/200) before
+  [Vaultwarden](https://github.com/risu729/nebus/issues/155). The
+  [virtual network exit](https://github.com/risu729/nebus/issues/158) is planned
+  as a separate tunnel.
+- **Other candidates.** See
+  [Infisical](https://github.com/risu729/nebus/issues/156) and
+  [Immich](https://github.com/risu729/nebus/issues/157) for the constraints and
+  open questions.
 
 ## Decisions
 
@@ -21,7 +62,3 @@ Accepted decisions are ADRs under [`adr/`](adr/):
   Omni, infrastructure in Terraform, `cloudflared` as an in-cluster Deployment.
 - [ADR 0002](adr/0002-tamia-on-nixos.md): the home server tamia on NixOS,
   deployed by comin from `hosts/tamia/`.
-
-The rest of the cluster design is proposed in
-[issue 11](https://github.com/risu729/nebus/issues/11) and lands here once the
-owner approves it.
