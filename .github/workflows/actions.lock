@@ -3,6 +3,9 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
+    '.github/workflows/arc-check.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'jdx/mise-action@v5.6.2'
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
         - 'cachix/install-nix-action@v32.1.1'

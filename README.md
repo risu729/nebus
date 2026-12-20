@@ -4,7 +4,9 @@ Personal Kubernetes cluster on Oracle Cloud Infrastructure (OCI).
 
 OpenTofu provisions [the OCI resources](oci/). Omni manages three Talos control
 planes with dual-stack Cilium from the
-[cluster template](omni/cluster-template.yaml). See
+[cluster template](omni/cluster-template.yaml).
+[Flux](docs/flux.md) reconciles [the cluster root](kubernetes/clusters/nebus/)
+from main. See
 [cluster progress](docs/README.md#cluster-progress) for verification and open
 work.
 

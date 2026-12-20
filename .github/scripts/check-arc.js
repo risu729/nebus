@@ -1,0 +1,184 @@
+// Render the two exact chart artifacts locally. No live cluster access.
+import { strict as assert } from "node:assert";
+import { existsSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
+import { posix } from "node:path";
+import { parse, render } from "./arc-chart.js";
+
+function checkPod(spec, name) {
+  assert(spec.securityContext.runAsNonRoot);
+  assert.equal(spec.securityContext.seccompProfile.type, "RuntimeDefault");
+  assert(!(spec.hostNetwork || spec.hostIPC || spec.hostPID));
+  assert.equal(spec.containers.length, 1);
+  const container = spec.containers[0];
+  assert.equal(container.name, name);
+  assert.equal(container.securityContext.allowPrivilegeEscalation, false);
+  assert(!container.securityContext.privileged);
+  assert.deepEqual(container.securityContext.capabilities.drop, ["ALL"]);
+  for (const resource of ["cpu", "memory", "ephemeral-storage"]) {
+    assert(container.resources.requests[resource]);
+    assert(container.resources.limits[resource]);
+  }
+  return container;
+}
+
+const controller = render("kubernetes/arc/controller.yaml");
+const manager = controller.workload.spec.template.spec;
+const image = checkPod(manager, "manager");
+assert(image.args.includes("--watch-single-namespace=arc-runners"));
+assert.equal(
+  image.image.split("@")[0],
+  "ghcr.io/actions/gha-runner-scale-set-controller:" + controller.version,
+);
+assert.match(image.image, /@sha256:[a-f0-9]{64}$/);
+assert(
+  image.env.some((v) => v.name === "CONTROLLER_MANAGER_CONTAINER_IMAGE" && v.value === image.image),
+);
+const runners = render("kubernetes/arc/runners/set.yaml");
+assert.equal(controller.version, runners.version);
+const set = runners.workload;
+assert.equal(set.metadata.name, "nebus-infra");
+assert.equal(set.spec.githubConfigUrl, "https://github.com/risu729/infra");
+assert.equal(set.spec.githubConfigSecret, "arc-github-app");
+assert.equal(set.spec.minRunners ?? 0, 0);
+const quota = parse("kubernetes/arc/jobs-quota.yaml");
+assert.equal(runners.release.spec.serviceAccountName, "arc-installer");
+assert.equal(runners.release.spec.storageNamespace, "arc-runners");
+assert(set.spec.maxRunners === 0 || set.spec.maxRunners === Number(quota.spec.hard.pods));
+checkPod(set.spec.listenerTemplate.spec, "listener");
+const pod = set.spec.template.spec;
+const runner = checkPod(pod, "runner");
+assert.equal(pod.automountServiceAccountToken, false);
+assert.equal(pod.securityContext.runAsUser, 1001);
+assert.equal(pod.nodeSelector["kubernetes.io/arch"], "arm64");
+assert.equal(pod.restartPolicy, "Never");
+assert(
+  pod.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution.some(
+    (term) =>
+      term.topologyKey === "kubernetes.io/hostname" &&
+      term.labelSelector.matchLabels["actions-ephemeral-runner"] === "True",
+  ),
+);
+assert(!(pod.initContainers || pod.volumes || runner.volumeMounts || runner.envFrom || runner.env));
+assert.match(runner.image, /^ghcr\.io\/actions\/actions-runner:\d+\.\d+\.\d+@sha256:[a-f0-9]{64}$/);
+assert.deepEqual(runner.command, ["/home/runner/run.sh"]);
+for (const obj of [...controller.objects, ...runners.objects]) {
+  assert(!obj.kind.startsWith("Cluster"));
+  if (obj.kind === "RoleBinding") {
+    assert.deepEqual(obj.subjects, [
+      { kind: "ServiceAccount", name: manager.serviceAccountName, namespace: "arc-systems" },
+    ]);
+  }
+}
+assert(
+  runners.objects.some(
+    (o) => o.kind === "ServiceAccount" && o.metadata.name === pod.serviceAccountName,
+  ),
+);
+// Kubernetes rejects a Role that grants more than its installer holds.
+const installer = parse("kubernetes/arc/runners/installer-role.yaml");
+for (const role of runners.objects.filter((o) => o.kind === "Role")) {
+  assert.equal(role.metadata.namespace, installer.metadata.namespace);
+  for (const { apiGroups, resources, verbs } of role.rules) {
+    for (const group of apiGroups) {
+      for (const resource of resources) {
+        assert(
+          installer.rules.some(
+            (r) =>
+              r.apiGroups.includes(group) &&
+              r.resources.includes(resource) &&
+              verbs.every((v) => r.verbs.includes(v)),
+          ),
+        );
+      }
+    }
+  }
+}
+// Check what Kustomize actually includes, including relative path aliases.
+function build(path) {
+  const result = Bun.spawnSync(["kubectl", "kustomize", path], { stderr: "pipe" });
+  assert(result.success, "Cannot build " + path);
+  return [Bun.YAML.parse(result.stdout.toString())].flat().filter(Boolean);
+}
+const root = build("kubernetes/clusters/nebus");
+const runnerPath = "kubernetes/arc/runners";
+const installerObjects = build(runnerPath);
+// Kustomize patches must not change either chart or the checked Pod template.
+function unchanged(rendered, expected, allowAbsent = false) {
+  const resources = rendered.filter(
+    (d) => d.kind === expected.kind && d.metadata.name === expected.metadata.name,
+  );
+  if (allowAbsent && !rendered.some((d) => d.kind === expected.kind)) return;
+  assert.equal(resources.length, 1);
+  const [actual] = resources;
+  assert(
+    actual.metadata.namespace === expected.metadata.namespace &&
+      isDeepStrictEqual(actual.spec, expected.spec),
+    "Rendered ARC settings differ from the checked input",
+  );
+}
+const deployed = build("kubernetes/arc");
+assert.equal(deployed.filter((d) => d.kind === "HelmRelease").length, 1);
+assert(installerObjects.filter((d) => d.kind === "HelmRelease").length <= 1);
+unchanged(deployed, controller.release);
+unchanged(deployed, parse("kubernetes/arc/source.yaml"));
+// During drain the scale-set HelmRelease is removed before its dependencies.
+unchanged(installerObjects, runners.release, true);
+unchanged(installerObjects, parse(runnerPath + "/source.yaml"));
+const appFile = runnerPath + "/github-app.sops.yaml";
+// Keep the installer, its RBAC and the App key out of every other tree.
+const scope = (d) =>
+  [d.apiVersion.split("/")[0], d.kind, d.metadata.namespace, d.metadata.name].join("/");
+const privateObjects = new Set(installerObjects.map(scope));
+const guard = (items) => {
+  for (const d of items) {
+    assert(!privateObjects.has(scope(d)), "Unexpected ARC installer object in a parent");
+    if (d.kind === "HelmRelease") {
+      assert(
+        d.spec.targetNamespace !== "arc-runners" &&
+          d.spec.chartRef?.name !== "nebus-infra" &&
+          d.spec.releaseName !== "nebus-infra",
+      );
+    }
+    if (d.kind === "Secret") assert(d.metadata.name !== set.spec.githubConfigSecret);
+  }
+};
+guard(root);
+const children = root.filter((d) => d.kind === "Kustomization");
+const pathOf = (d) => posix.normalize(d.spec.path).replace(/\/$/, "");
+const controllers = children.filter((d) => pathOf(d) === "kubernetes/arc");
+assert.equal(controllers.length, 1);
+assert.equal(controllers[0].metadata.name, "arc");
+assert.deepEqual(controllers[0].spec.dependsOn, [{ name: "isolation" }]);
+unchanged(root, parse("kubernetes/clusters/nebus/arc.yaml"));
+for (const child of children) {
+  const path = pathOf(child);
+  assert(path.startsWith("kubernetes/"));
+  if (path !== runnerPath) guard(build(path));
+}
+const active = root.some((d) => d.kind === "Kustomization" && d.metadata.name === "arc-runners");
+const links = children.filter((d) => pathOf(d) === runnerPath);
+assert.equal(links.length, active ? 1 : 0);
+assert.equal(
+  active,
+  existsSync(appFile),
+  "Activate the runner set and its encrypted App Secret together",
+);
+assert.equal(installerObjects.filter((d) => d.kind === "Secret").length, active ? 1 : 0);
+if (active) {
+  unchanged(root, parse("kubernetes/clusters/nebus/arc-runners.yaml"));
+  const k = links[0];
+  assert.equal(k.metadata.name, "arc-runners");
+  assert.deepEqual(k.spec.dependsOn, [{ name: "arc" }]);
+  assert.deepEqual(k.spec.decryption, { provider: "sops", secretRef: { name: "sops-age" } });
+  const secret = installerObjects.find((d) => d.kind === "Secret");
+  assert.equal(secret.metadata.name, set.spec.githubConfigSecret);
+  assert.equal(secret.metadata.namespace, set.metadata.namespace);
+  assert.deepEqual(Object.keys(secret.data).sort(), [
+    "github_app_id",
+    "github_app_installation_id",
+    "github_app_private_key",
+  ]);
+  assert(!secret.stringData);
+  assert(secret.sops?.age?.length === 1);
+}

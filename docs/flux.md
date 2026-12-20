@@ -130,6 +130,9 @@ revisions.
 at 21:53 UTC (2026-12-21 06:53 JST) confirmed pruning of the ConfigMap and the
 exact payload and Flux ownership of a synthetic Secret decrypted with the
 cluster-only age identity. The disposable Secret and its Kustomization were then
-removed from Git. Verify pruning with the next `check` dispatch. Workloads that
-need SOPS must reference
+removed from Git. The
+[follow-up check](https://github.com/risu729/nebus/actions/runs/50685369971)
+verified that Flux pruned the Secret and its Kustomization. It also checked for
+leftover bootstrap permissions and public inputs. Workloads that need SOPS must
+reference
 [the restored identity](bootstrap.md#restoring-the-cluster-identity).

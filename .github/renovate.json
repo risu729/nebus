@@ -43,7 +43,8 @@
         "checks/flux.yaml",
         ".github/isolation/**",
         ".github/workflows/flux.yml",
-        ".github/workflows/isolation-check.yml"
+        ".github/workflows/isolation-check.yml",
+        ".github/workflows/arc-check.yml"
       ],
       "automerge": false
     },
@@ -57,6 +58,20 @@
       ],
       "groupName": "Flux Operator",
       "automerge": false
+    },
+    {
+      "description": "Align both ARC charts and their controller and listener image. The runner image has its own lifecycle.",
+      "matchPackageNames": [
+        "ghcr.io/actions/actions-runner-controller-charts/**",
+        "ghcr.io/actions/gha-runner-scale-set-controller"
+      ],
+      "groupName": "Actions Runner Controller"
+    },
+    {
+      "description": "The Flux manager already handles the runner image embedded in this HelmRelease.",
+      "matchManagers": ["kubernetes"],
+      "matchFileNames": ["kubernetes/arc/runners/set.yaml"],
+      "enabled": false
     }
   ],
   "lockFileMaintenance": {
