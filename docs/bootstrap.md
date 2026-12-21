@@ -479,10 +479,12 @@ The encrypted backup matched the SHA-256 calculated in the Pod. An agent
 recovered the age 1.4.0 identity outside the checkout and checked a
 synthetic SOPS Secret before and after Kustomize. The temporary transfer
 identity could not open that Secret. The owner confirmed independent storage
-on 2026-12-21 at 01:24 UTC (10:24 JST). Keep the
-[backup task](https://github.com/risu729/nebus/issues/191) open until the
-owner has verified a copy independent of the cluster and provisioning
-workspace.
+on 2026-12-21 at 01:24 UTC (10:24 JST). At 01:42 UTC (10:42 JST) the owner
+confirmed retrieving the independent copy from Bitwarden and matching its
+full public recipient to the `^kubernetes/` rule. This completed the
+[backup task](https://github.com/risu729/nebus/issues/191) without changing
+the live Secret. A full rebuild remains part of the
+[recovery rehearsal](https://github.com/risu729/nebus/issues/200).
 
 ### Restoring the cluster identity
 

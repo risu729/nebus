@@ -4,11 +4,13 @@ name: ARC check
   workflow_dispatch:
     inputs:
       phase:
-        description: Check before enabling the set or after the pilot drains
+        description: Check isolation or measure idle and active windows
         type: choice
         options:
           - preflight
           - postflight
+          - baseline
+          - observe
 
 concurrency:
   group: arc-check
@@ -42,7 +44,8 @@ jobs:
         uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.12
-      - name: Check controller and run a disposable job
+          cache: false
+      - name: Check ARC and the cluster
         env:
           OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
           OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
@@ -55,9 +58,26 @@ jobs:
           umask 077
           export KUBECONFIG="${RUNNER_TEMP}/kubeconfig"
           trap 'rm -f "${KUBECONFIG}"' EXIT
-          omnictl kubeconfig "${KUBECONFIG}" --cluster nebus \
-            --service-account --user arc-check --ttl 10m > /dev/null
+          if ! omnictl kubeconfig "${KUBECONFIG}" --cluster nebus \
+            --service-account --user arc-check --ttl 10m >/dev/null 2>&1; then
+            echo 'Unable to obtain the temporary cluster identity.' >&2
+            exit 1
+          fi
           unset OMNI_SERVICE_ACCOUNT_KEY
-          bash .github/scripts/check-cluster.sh
-          bun .github/scripts/probe-arc.js "${PHASE}"
-          bash .github/scripts/check-cluster.sh
+          check_cluster() {
+            if ! bash .github/scripts/check-cluster.sh 2>/dev/null; then
+              echo "Cluster check failed ${1} the ARC check." >&2
+              exit 1
+            fi
+          }
+          check_cluster before
+          case "${PHASE}" in
+            preflight | postflight)
+              bun .github/scripts/probe-arc.js "${PHASE}"
+              ;;
+            baseline | observe)
+              bun .github/scripts/arc-observe.js "${PHASE}"
+              ;;
+            *) exit 1 ;;
+          esac
+          check_cluster after

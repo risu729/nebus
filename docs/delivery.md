@@ -40,7 +40,8 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`),
   [readiness and enrollment](cluster.md#cluster-check) on manual dispatch
   and on changes to the check on `main`.
 - [ARC check](../.github/workflows/arc-check.yml) runs the
-  [placement and isolation checks](arc.md#activate-the-pilot) on manual
+  [placement and isolation checks](arc.md#activate-the-pilot) or a bounded
+  [resource observation](arc.md#measure-and-drain) on manual
   dispatch by the owner. It stays on a GitHub-hosted runner so recovery
   works even if the scale set is unavailable.
 - [Flux](../.github/workflows/flux.yml) can seed a fresh cluster, check
