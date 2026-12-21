@@ -256,8 +256,8 @@ matched the branch rules.
 
 The [merge](https://github.com/risu729/infra/commit/a098b35) at
 04:39:59 UTC (13:39:59 JST) kept the reviewed tree. Across four workflows,
-all ten `runs-on` entries request the ARC scale set. The Terraform
-verification job calls the reusable CI workflow. A comparison with
+all ten `runs-on` entries then requested the ARC scale set. The Terraform
+verification job called the reusable CI workflow. A comparison with
 the [previous main](https://github.com/risu729/infra/commit/136ffd8)
 confirmed unchanged triggers, concurrency, permissions, environments and
 job conditions. No bypass was used.
@@ -267,8 +267,43 @@ queued for 12 seconds and ran for 242 seconds on `nebus-infra`.
 The Arm64 guard, locked installation, offline tests and configuration
 checks passed. The job finished at 04:44:16 UTC (13:44:16 JST).
 
-Verify plans, applies and Gateway publication at the next authorized
-operation for each path. The
-[Gateway publishing App](https://github.com/risu729/infra/issues/90)
-is separate from the ARC App. The migration triggered no production
-operation to test the runners.
+## Production jobs
+
+The following jobs ran during authorized work after migration. Queue and
+run times cover the provider job alone, in seconds. Each selector used a
+separate runner. Both follow-up plans reported zero planned operations.
+
+| Job | Queued | Ran | Result |
+| --- | ---: | ---: | --- |
+| [Cloudflare apply](https://github.com/risu729/infra/actions/runs/50821948160/job/156846959305) | 11 | 1,044 | One create |
+| [Cloudflare plan](https://github.com/risu729/infra/actions/runs/50825611592/job/156859847564) | 47 | 1,016 | Three refresh differences |
+| [GitHub apply](https://github.com/risu729/infra/actions/runs/50831463181/job/156880887188) | 139 | 407 | Eleven updates |
+| [GitHub plan](https://github.com/risu729/infra/actions/runs/50833806515/job/156888690174) | 78 | 315 | No drift |
+
+The
+[observation](https://github.com/risu729/nebus/actions/runs/50822192498/job/156847345697)
+covered 14:28:14–14:34:44 UTC (23:28:14–23:34:44 JST), when part of the
+Cloudflare apply overlapped with verification jobs. All 39 samples covered all
+three nodes. Six runners appeared, at most three at once. The highest per-runner
+memory sample was 2,115 MiB rounded up. The highest WAL fsync p99 was 7.47 ms
+and the mutating API p99 was 43.31 ms, rounded up. No evictions, restarts, slow
+applies or leader changes occurred during that window. These measurements cover
+part of one production job. Keep one runner per node and repeat the measurement
+before increasing load.
+
+The
+[scheduled Gateway run](https://github.com/risu729/infra/actions/runs/50785082937)
+transferred the validated data between two runners. Proposal creation stopped
+before token creation because the publishing App client ID was unavailable.
+[Gateway App setup](https://github.com/risu729/infra/issues/90) is separate from
+the ARC App.
+
+At 15:34:45 UTC (2026-12-22 00:34:45 JST),
+[one more job](https://github.com/risu729/infra/pull/601) brought the
+[four workflows](https://github.com/risu729/infra/tree/4dd84de/.github/workflows)
+to eleven `runs-on` entries, all selecting `nebus-infra`. The
+[merge run](https://github.com/risu729/infra/actions/runs/50835508663)
+ran only selection. An
+[unrelated PR](https://github.com/risu729/infra/actions/runs/50835802144) used
+three distinct runners for selection, verification and policy. The Worker job
+skipped both events.

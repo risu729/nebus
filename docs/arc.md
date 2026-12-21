@@ -24,12 +24,23 @@ required checks and approval rules.
    the [second PR](https://github.com/risu729/infra/pull/566) moved the
    three provider jobs and both Gateway blocklist jobs.
 
-All ten `runs-on` entries across four workflows select `nebus-infra`.
-[Terraform verification](https://github.com/risu729/infra/blob/a098b35/.github/workflows/terraform.yml#L53-L57)
-calls the reusable CI workflow. A
+All four workflows select `nebus-infra`. When reviewing a change, count the
+`runs-on` entries in the
+[workflow files](https://github.com/risu729/infra/tree/main/.github/workflows)
+and follow reusable calls to the workflow that starts the runner.
+[Terraform verification](https://github.com/risu729/infra/blob/4dd84de/.github/workflows/terraform.yml#L54-L59)
+calls the reusable CI workflow. The
+[private Worker job](https://github.com/risu729/infra/blob/4dd84de/.github/workflows/terraform.yml#L119-L155)
+shares the Cloudflare production queue. It requires a dedicated request
+and the first attempt of an owner push to protected main. It skips PRs and
+manual plans.
+See [production measurements](arc-trials.md#production-jobs) for the
+updated count and actual queue times.
+
+A
 [pull request event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
-can pick up a new workflow from the merge result even when the PR changes
-no workflow files. [An unrelated PR](https://github.com/risu729/infra/pull/576)
+can pick up a new workflow from the merge result even when the PR changes no
+workflow files. [An unrelated PR](https://github.com/risu729/infra/pull/576)
 changed only `hk.pkl` and `tombi.toml` on
 [the checked revision](https://github.com/risu729/infra/commit/d819b44).
 [Both active checks](https://github.com/risu729/infra/actions/runs/50716847302)
@@ -60,7 +71,7 @@ revision and requested label when diagnosing a queue.
   data to the runner. A fresh pod prevents workspace reuse across jobs.
   Steps in one job can still affect later steps and read credentials
   available to that job. Review the code, dependencies, caches and artifacts
-  each Terraform and Gateway job trusts before it uses credentials.
+  each Terraform, Worker and Gateway job trusts before it uses credentials.
 - Any workflow in infra can request `nebus-infra`. Keep the repository
   private. Run only trusted code and accept PRs only from trusted branches
   in the same repository. A condition in a workflow a contributor can edit
