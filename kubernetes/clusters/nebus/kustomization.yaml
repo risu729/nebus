@@ -6,3 +6,4 @@ resources:
   - release.yaml
   - isolation.yaml
   - arc.yaml
+  - arc-runners.yaml

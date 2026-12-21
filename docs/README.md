@@ -34,17 +34,18 @@ deployed and verified.
   and limits. Four [TLS interception tests](cluster.md#cilium) failed.
   [Flux reconciliation and recovery](flux.md#verification-on-2026-12-20),
   [cluster decryption](bootstrap.md#restoring-the-cluster-identity) and the
-  [metadata deny](isolation.md#after-enforcement) passed their live checks.
-  [SOPS recovery](https://github.com/risu729/nebus/issues/191) still needs
-  confirmation of the independent owner backup.
-  The [bootstrap checks](https://github.com/risu729/nebus/issues/193) passed.
-  The [Omni audit](bootstrap.md#bootstrap-audit) records the shared token's
+  [metadata deny](isolation.md#after-enforcement) passed their live checks. The
+  owner saved the
+  [SOPS recovery copy](https://github.com/risu729/nebus/issues/191). Verify a
+  retrieved copy against the cluster recipient before registration. The
+  [bootstrap checks](https://github.com/risu729/nebus/issues/193) passed. The
+  [Omni audit](bootstrap.md#bootstrap-audit) records the shared token's
   revocation and the checks on both sides of it.
 - **Actions runners.** The [controller and runner policies](arc.md) are live.
   [Three probes](arc.md#preflight-on-2026-12-20) ran concurrently on different
-  nodes. The scale set is inactive. The
-  [Arm64 pilot](https://github.com/risu729/nebus/issues/194) needs a dedicated
-  GitHub App for infra before registration. The
+  nodes. The dedicated GitHub App is installed on infra only. The cluster
+  root requests the scale set. Track registration, jobs and cleanup in the
+  [Arm64 pilot](https://github.com/risu729/nebus/issues/194). The
   [migration plan](arc.md#planned-workflow-migration) routes all infra jobs to
   ARC in one PR. Hold jobs with infrastructure credentials until the pilot
   passes. Public nebus workflows stay on GitHub-hosted runners for recovery.
