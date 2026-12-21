@@ -94,11 +94,12 @@ to a few MiB per runner. The cache restore used a small synthetic marker.
 [Recheck latency](arc.md#measure-and-drain) with real storage traffic before
 increasing concurrency.
 
-The initial memory estimate was about 8 GB across 24 GB, excluding CI peaks.
 The [runner set](arc.md#capacity) reserves 3 GiB per active job and caps
-each at 4 GiB. Three jobs can reserve another 9 GiB across the cluster.
-Check scheduling on the remaining two nodes during a drain. Only two
-runners can be placed while a node is unavailable. Aggregate free
+each at 4 GiB. Three jobs can reserve 9 GiB across the cluster. Only two
+runners can be placed while a node is unavailable.
+
+The initial memory estimate was about 8 GB across 24 GB, excluding CI peaks.
+Check scheduling on the remaining two nodes during a drain. Aggregate free
 memory cannot move a node-local volume to another node.
 
 - [Vaultwarden](https://github.com/risu729/nebus/issues/155) needs separate
