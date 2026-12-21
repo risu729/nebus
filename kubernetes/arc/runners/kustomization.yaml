@@ -5,4 +5,5 @@ resources:
   - installer-role.yaml
   - installer-binding.yaml
   - source.yaml
+  - github-app.sops.yaml
   - set.yaml

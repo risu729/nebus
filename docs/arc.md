@@ -3,16 +3,25 @@
 [The pilot](https://github.com/risu729/nebus/issues/194) uses
 [Actions Runner Controller (ARC)](https://docs.github.com/en/actions/concepts/runners/actions-runner-controller)
 for [infra](https://github.com/risu729/infra) only. The controller and network
-policies are live. The scale set is inactive. App setup, registration and
-the first GitHub jobs on ARC remain pending. The
+policies are live. The
+[cluster root](../kubernetes/clusters/nebus/kustomization.yaml) now includes the
+[scale set reconciliation](../kubernetes/clusters/nebus/arc-runners.yaml).
+Verify registration and the first GitHub jobs in the pilot issue. The
 [preflight](#preflight-on-2026-12-20) tested unregistered pods.
+
+At 01:33 UTC (10:33 JST) on 2026-12-21 the owner confirmed installing the
+private App with the [permissions below](#activate-the-pilot) on infra alone.
+Only the SOPS-encrypted Secret was handed off. The
+[resource list](../kubernetes/arc/runners/kustomization.yaml) includes it
+before the HelmRelease. Flux decrypts it with the cluster identity.
+A valid SOPS envelope alone does not prove that GitHub accepts the key.
 
 ## Planned workflow migration
 
 On 2026-12-21 at 01:13 UTC (10:13 JST), the owner chose to move all infra jobs
 to ARC. At the next GitHub-hosted allowance reset, review queue times,
-reliability and usage with the owner before deciding
-which jobs to return to hosted runners. Neither a reset nor an ARC outage
+reliability and usage with the owner before deciding which jobs to return to
+hosted runners. Neither a reset nor an ARC outage
 switches jobs automatically. Keep the public nebus workflows on GitHub-hosted
 runners for [independent recovery](flux.md#recover-without-arc).
 
