@@ -91,10 +91,17 @@ steps = (picked) {
     glob =
       List(
         ".github/scripts/arc-*.js",
+        ".github/isolation/probe.yaml",
         ".github/scripts/probe-arc.js",
         ".github/workflows/arc-check.yml",
       )
     check = "bun test ./.github/scripts/arc-*.test.js"
+  }
+  ["arc-metrics"] = new Step {
+    // CI provides Python 3 for the offline cluster tests.
+    profiles = List("ci")
+    glob = List(".github/scripts/arc-metrics.py", ".github/scripts/test_arc_metrics.py")
+    check = "python3 -I -B .github/scripts/test_arc_metrics.py"
   }
   ["arc-tests"] = new Step {
     glob =

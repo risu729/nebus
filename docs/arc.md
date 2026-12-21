@@ -350,27 +350,44 @@ the remaining jobs.
 
 Dispatch [ARC check](../.github/workflows/arc-check.yml) from protected
 `main` with `phase=baseline` for about 40 seconds without a runner. Use
-`phase=observe` for about 390 seconds while the pilot runs. Start the
+`phase=observe` for up to 390 seconds while the pilot runs.
+The check stops sampling at most 435 seconds into the job to reserve
+time for final measurements and cleanup. Start the
 [observer](../.github/scripts/arc-observe.js) before starting the load.
 Check that the printed sample times (Unix milliseconds) cover the jobs
 being compared. Use separate windows for the writer and readers if necessary.
 A passing observation alone does not establish which jobs ran.
 
-- The hosted job uses the existing short-lived admin kubeconfig. These
-  phases do not launch probes, add permissions or change cluster resources.
-  No observer credentials go to the runners.
-- At each boundary, verify the Flux revision and listener. Check the
+- The hosted job uses its existing short-lived administrator kubeconfig.
+  No observer credential goes to ARC. At each boundary verify the Flux
+  revision and listener. Check the
   [static API server pods](https://github.com/siderolabs/talos/blob/v1.14.8/internal/app/machined/pkg/controllers/k8s/internal/k8stemplates/apiserver.go)
   against their
   [Node owners](https://github.com/kubernetes/kubernetes/blob/v1.37.4/pkg/kubelet/pod/mirror_client.go).
-  Use temporary IPv4 loopback forwards to port 2381 on their host network to
-  read only etcd metrics. Query the Kubernetes `/metrics` endpoint in batches of
-  three, up to three batches. Allow 22 seconds per API request and start batches
-  only within the first 24 seconds. Retain successful responses when a peer
-  fails. Stop after a completely failed batch. Allow 18 seconds for each local
-  etcd HTTP request. Omni may reuse a backend. Require three distinct process
-  starts in both snapshots of each service and compare the same processes across
-  snapshots.
+  Use temporary IPv4 loopback forwards to port 2381 on their host network
+  to read only etcd metrics. Allow 18 seconds per HTTP read.
+- For each window, create a separate
+  [Restricted client](../.github/scripts/arc-client.js) in a new
+  `arc-metrics-<run ID>` namespace. Its account has only the additional
+  [non-resource permission](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-examples)
+  to get `/metrics`. The read-only projection contains a 600-second pod-bound
+  token and cluster CA. No controller or runner account receives this
+  binding. The client has no host access, no inbound listener and can
+  reach only the API servers on TCP 6443. Its active deadline is 540 seconds.
+- Check that the IPv4 EndpointSlices of `default/kubernetes` match the
+  three Ready nodes on the controller subnet. Run the
+  [metrics client](../.github/scripts/arc-metrics.py) through Kubernetes
+  exec with those exact addresses. Verify each node certificate against the
+  cluster CA and its IP. Only the selected histogram series and process
+  start times cross the exec stream. Keep them in memory. Require three
+  distinct process starts for each service at both boundaries and compare
+  the same members. Keep the same observer overhead in the idle sample.
+- Verify the namespace, its ClusterRoleBinding and its ClusterRole are gone
+  after the window. Both cluster-scoped objects have the created namespace
+  as owner. If interrupted, use the protected admin context to check
+  all three objects by the run-specific name. Verify their UIDs and ownership
+  before removing leftovers. Do not reuse an existing namespace or proceed
+  with unresolved grants.
 - The [histogram check](../.github/scripts/arc-histograms.js) subtracts
   cumulative buckets before aggregating mutating API requests. It rejects
   missing series, resets and empty intervals. Require no slow applies. The
@@ -389,9 +406,14 @@ The [first baseline](https://github.com/risu729/nebus/actions/runs/50713226047)
 failed before sampling at 02:18 UTC (11:18 JST) on 2026-12-21. All three
 nodes were Ready. Neither service had usable initial coverage. One API
 error could discard an entire batch. The original figures cannot distinguish
-a transport failure from a parsing failure. At each boundary compare the
-counts for opened forwards, received responses, required metric families
-and distinct parsed members. Reject incomplete coverage even after retries.
+a transport failure from a parsing failure. After the
+[coverage fix](https://github.com/risu729/nebus/pull/242), both
+[the next baseline](https://github.com/risu729/nebus/actions/runs/50714330028)
+and [a repeat](https://github.com/risu729/nebus/actions/runs/50714573445)
+reached all three etcd members. Nine API responses parsed in each window,
+but represented only two and one API processes respectively. This is why
+the observer samples each API endpoint individually. Neither retry counts
+as a baseline.
 
 Record idle, single-job and `nebus-burst` runs in the pilot issue. Include
 queue-to-start time, peak CPU, memory and ephemeral storage, cold extraction

@@ -2,8 +2,11 @@
 // output, identifiers, metrics text, labels, URLs or caught errors.
 import { strict as assert } from "node:assert";
 import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { get } from "node:http";
 import { promisify } from "node:util";
+import { gunzipSync } from "node:zlib";
+import { apiAddresses, namespaceFor, resources } from "./arc-client.js";
 import { parseApi, parseEtcd, summarize } from "./arc-histograms.js";
 import { usageTracker } from "./arc-usage.js";
 
@@ -13,10 +16,10 @@ const ready = (object) =>
   !object.metadata.deletionTimestamp &&
   object.status.conditions.some((c) => c.type === "Ready" && c.status === "True");
 
-async function query(args, seconds = 10) {
-  const result = await run("kubectl", ["get", ...args, "--request-timeout=" + seconds + "s"], {
+async function query(args) {
+  const result = await run("kubectl", ["get", ...args, "--request-timeout=10s"], {
     maxBuffer: 32 * 1024 ** 2,
-    timeout: (seconds + 2) * 1000,
+    timeout: 12_000,
   });
   return result.stdout;
 }
@@ -65,10 +68,17 @@ export function mirrors(nodes, pods) {
 async function state() {
   const revision = process.env.GITHUB_SHA;
   assert.match(revision, /^[a-f0-9]{40}$/);
-  const [nodes, pods, system, ...releases] = await Promise.all([
+  const [nodes, pods, system, slices, ...releases] = await Promise.all([
     read("nodes"),
     read("pods", "-n", "kube-system", "-l", "component=kube-apiserver"),
     read("pods", "-n", "arc-systems"),
+    read(
+      "endpointslices.discovery.k8s.io",
+      "-n",
+      "default",
+      "-l",
+      "kubernetes.io/service-name=kubernetes",
+    ),
     ...["arc", "arc-runners"].map((name) =>
       read("kustomizations.kustomize.toolkit.fluxcd.io/" + name, "-n", "flux-system"),
     ),
@@ -84,7 +94,7 @@ async function state() {
   assert.equal(listeners.length, 1);
   assert(ready(listeners[0]));
   const servers = mirrors(nodes.items, pods.items);
-  return { nodes: nodes.items, servers };
+  return { nodes: nodes.items, servers, addresses: apiAddresses(nodes.items, slices.items) };
 }
 
 export function localPort(line) {
@@ -180,20 +190,110 @@ async function etcdMetrics({ pod }, counts) {
   }
 }
 
-export async function collectApi(fetchOne) {
-  // Omni can reuse connections. Do not count repeated responses from one
-  // server as separate members, even if the requests were concurrent.
-  const distinct = new Map();
-  const deadline = Date.now() + 24_000;
-  for (let attempt = 0; attempt < 3 && Date.now() < deadline; attempt++) {
-    const batch = await settled([fetchOne(), fetchOne(), fetchOne()]);
-    if (!batch.length) break;
-    for (const item of batch) {
-      if (!distinct.has(item.start)) distinct.set(item.start, item);
-    }
-    if (distinct.size >= 3) break;
-  }
-  return [...distinct.values()];
+// No shell, no credentials passed to exec, no publication of client output.
+// Use the standard Kubernetes exec channel for the three filtered histograms.
+function command(args, input, seconds = 12) {
+  const result = Bun.spawnSync(["kubectl", ...args], {
+    stdin: input === undefined ? "ignore" : Buffer.from(input),
+    stdout: "pipe",
+    stderr: "ignore",
+    env: { ...process.env, KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false" },
+    timeout: seconds * 1000,
+    maxBuffer: 8 * 1024 ** 2,
+  });
+  assert(result.success);
+  return result.stdout;
+}
+
+function create(resource) {
+  return command(
+    ["create", "-f", "-", "-o", "json", "--request-timeout=10s"],
+    JSON.stringify(resource),
+  );
+}
+
+export function decodeApi(output) {
+  const raw = gunzipSync(output, { maxOutputLength: 32 * 1024 ** 2 });
+  const texts = JSON.parse(raw.toString("utf8"));
+  assert(Array.isArray(texts) && texts.length === 3);
+  const result = texts.map(parseApi);
+  assert.equal(new Set(result.map((r) => r.start)).size, 3);
+  return result;
+}
+
+function apiSnapshot(name, addresses) {
+  // Input is exactly the validated IP array and the reviewed client. The
+  // projected identity stays inside the temporary Restricted pod.
+  const script = readFileSync(".github/scripts/arc-metrics.py", "utf8");
+  const source = "addresses = " + JSON.stringify(addresses) + "\n" + script;
+  const data = command(
+    ["-n", name, "exec", "-i", "client", "-c", "check", "--", "python", "-I", "-B", "-"],
+    source,
+    26,
+  );
+  return decodeApi(data);
+}
+
+export function cleanupClient({ metadata: { name, uid } }, execute = command) {
+  // Delete only the namespace this run created. Both cluster-scoped
+  // objects are owned by its UID and must disappear with the namespace.
+  assert(/^arc-metrics-[0-9]+$/.test(name) && uid);
+  execute(
+    ["delete", "--raw=/api/v1/namespaces/" + name, "-f", "-"],
+    JSON.stringify({ apiVersion: "v1", kind: "DeleteOptions", preconditions: { uid } }),
+  );
+  const targets = ["namespace/" + name, "clusterrolebinding/" + name, "clusterrole/" + name];
+  const deadline = Date.now() + 30_000;
+  do {
+    const left = execute([
+      "get",
+      ...targets,
+      "--ignore-not-found",
+      "-o",
+      "name",
+      "--request-timeout=5s",
+    ]);
+    if (!left.toString().trim()) return;
+    Bun.sleepSync(1000);
+  } while (Date.now() < deadline);
+  throw new Error("Client cleanup incomplete.");
+}
+
+export function installClient(namespace, submit = create, execute = command) {
+  const objects = resources(namespace);
+  const pod = objects.pop();
+  assert.equal(pod.kind, "Pod");
+  submit({ apiVersion: "v1", kind: "List", items: objects });
+  const name = namespace.metadata.name;
+  // Quota admission can reject a pod until the controller publishes status.
+  execute(
+    [
+      "wait",
+      "-n",
+      name,
+      "--for=jsonpath={.status.hard.pods}=1",
+      "resourcequota/metrics",
+      "--timeout=10s",
+    ],
+    undefined,
+    14,
+  );
+  const created = JSON.parse(submit(pod).toString());
+  assert(created.metadata.uid);
+  execute(
+    ["wait", "-n", name, "--for=condition=Ready", "pod/client", "--timeout=35s"],
+    undefined,
+    40,
+  );
+  return created.metadata.uid;
+}
+
+async function validateClient(name, uid) {
+  const pod = await read("pod/client", "-n", name);
+  assert(ready(pod) && pod.metadata.uid === uid);
+  assert.equal(pod.spec.serviceAccountName, "metrics");
+  assert.equal(pod.spec.containers.length, 1);
+  assert.equal(pod.status.containerStatuses[0].restartCount, 0);
 }
 
 async function settled(tasks) {
@@ -202,30 +302,8 @@ async function settled(tasks) {
     .map((result) => result.value);
 }
 
-export async function apiMetrics(counts, request) {
-  counts.attempted++;
-  let text;
-  try {
-    text = await request();
-  } catch (error) {
-    // Classify locally. Never return or log stderr, the request or an exception.
-    if (error?.killed || /deadline exceeded|timed out|timeout/i.test(error?.stderr))
-      counts.timeouts++;
-    if (/forbidden|unauthorized/i.test(error?.stderr)) counts.denied++;
-    if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") counts.oversize++;
-    throw new Error("API metrics unavailable.");
-  }
-  counts.received++;
-  if (/^process_start_time_seconds /m.test(text)) counts.startTimes++;
-  if (/^apiserver_request_duration_seconds_bucket\{/m.test(text)) counts.buckets++;
-  const parsed = parseApi(text);
-  counts.parsed++;
-  return parsed;
-}
-
-async function boundary(servers) {
-  // Count successes at each stage so one timeout cannot obscure other
-  // responses or be mistaken for an absent counter. Keep errors private.
+async function boundary(servers, name, addresses) {
+  const api = apiSnapshot(name, addresses);
   const member = {
     forwarded: 0,
     httpErrors: 0,
@@ -238,23 +316,8 @@ async function boundary(servers) {
     slowApplies: 0,
     wal: 0,
   };
-  const backend = {
-    attempted: 0,
-    received: 0,
-    timeouts: 0,
-    denied: 0,
-    oversize: 0,
-    startTimes: 0,
-    buckets: 0,
-    parsed: 0,
-  };
-  const [etcd, api] = await Promise.all([
-    settled(servers.map((server) => etcdMetrics(server, member))),
-    collectApi(() => apiMetrics(backend, () => query(["--raw=/metrics"], 22))),
-  ]);
-  console.log(
-    JSON.stringify({ etcdMembers: etcd.length, apiServers: api.length, member, backend }),
-  );
+  const etcd = await settled(servers.map((server) => etcdMetrics(server, member)));
+  console.log(JSON.stringify({ etcdMembers: etcd.length, apiServers: api.length, member }));
   assert.equal(etcd.length, 3);
   assert.equal(api.length, 3);
   return { etcd, api };
@@ -296,17 +359,59 @@ export function checkUsage(phase, report, unscheduled) {
   }
 }
 
+// Keep at least 165 seconds for the last poll, both snapshots, cleanup
+// and the outer cluster check. The job and the temporary identity last 10m.
+export function sampleDeadline(phase, jobSeconds, now) {
+  assert(/^[0-9]{10}$/.test(jobSeconds));
+  const jobStart = Number(jobSeconds) * 1000;
+  assert(now >= jobStart);
+  const latest = jobStart + 435_000;
+  assert(latest - now >= 40_000);
+  return Math.min(latest, now + (phase === "baseline" ? 40_000 : 390_000));
+}
+
 async function observe(phase) {
   let stage = "phase";
+  let namespace;
+  function cleanup() {
+    if (!namespace) return;
+    try {
+      cleanupClient(namespace);
+      console.log("Metrics namespace and cluster grants removed.");
+    } catch {
+      console.error(
+        "Metrics client cleanup incomplete. Check the run namespace and cluster grants.",
+      );
+      process.exitCode = 1;
+    }
+  }
+  function interrupt() {
+    cleanup();
+    process.exit(1);
+  }
+  process.once("SIGINT", interrupt);
+  process.once("SIGTERM", interrupt);
   try {
     assert(phase === "baseline" || phase === "observe");
     stage = "ARC reconciliation, listener and control plane identity";
-    const { nodes, servers } = await state();
-    stage = "initial member coverage";
-    const before = await boundary(servers);
+    const { nodes, servers, addresses } = await state();
+    stage = "remaining job budget";
+    const jobSeconds = process.env.ARC_JOB_START;
+    sampleDeadline(phase, jobSeconds, Date.now() + 180_000);
+    stage = "new isolated metrics namespace";
+    const requested = namespaceFor(process.env.GITHUB_RUN_ID);
+    namespace = JSON.parse(create(requested).toString());
+    const name = requested.metadata.name;
+    assert.equal(namespace.metadata.name, name);
+    stage = "restricted metrics client installation";
+    const uid = installClient(namespace);
+    await validateClient(name, uid);
+    stage = "initial API and etcd coverage";
+    const before = await boundary(servers, name, addresses);
     const tracker = usageTracker();
     const start = Date.now();
-    const deadline = start + (phase === "baseline" ? 40_000 : 390_000);
+    stage = "sampling budget";
+    const deadline = sampleDeadline(phase, jobSeconds, start);
     let unscheduled = false;
     stage = "resource samples";
     do {
@@ -314,14 +419,17 @@ async function observe(phase) {
       const pending = await sample(tracker, nodes);
       unscheduled ||= pending;
       if (Date.now() >= deadline) break;
-      await Bun.sleep(Math.max(0, next - Date.now()));
-    } while (Date.now() < deadline + 10_000);
+      await Bun.sleep(Math.max(0, Math.min(next, deadline) - Date.now()));
+    } while (Date.now() <= deadline);
     const report = tracker.report();
     console.log(JSON.stringify({ start, end: Date.now(), unscheduled, ...report }));
-    stage = "final member coverage";
-    const after = await boundary(servers);
     stage = "control plane continuity and ARC readiness";
-    assert.deepEqual((await state()).servers, servers);
+    const current = await state();
+    assert.deepEqual(current.servers, servers);
+    assert.deepEqual(current.addresses, addresses);
+    await validateClient(name, uid);
+    stage = "final API and etcd coverage";
+    const after = await boundary(servers, name, addresses);
     stage = "histogram deltas";
     const result = summarize(before, after);
     console.log(JSON.stringify(result));
@@ -335,6 +443,10 @@ async function observe(phase) {
   } catch {
     console.error("ARC observation failed at " + stage + ".");
     process.exitCode = 1;
+  } finally {
+    cleanup();
+    process.off("SIGTERM", interrupt);
+    process.off("SIGINT", interrupt);
   }
 }
 
