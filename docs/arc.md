@@ -79,7 +79,7 @@ jobs pending. Increasing the cap alone cannot run six jobs on three nodes.
 | --- | --- | --- | --- |
 | Controller | 100m / 500m | 128 MiB / 256 MiB | 64 MiB / 256 MiB |
 | Listener | 50m / 250m | 64 MiB / 128 MiB | 64 MiB / 256 MiB |
-| Runner | 250m / 750m | 1 GiB / 3 GiB | 4 GiB / 7 GiB |
+| Runner | 250m / 500m | 3 GiB / 4 GiB | 4 GiB / 7 GiB |
 
 The
 [isolation baseline](https://github.com/risu729/nebus/actions/runs/50675775690)
@@ -94,9 +94,49 @@ The [post-Flux check](https://github.com/risu729/nebus/actions/runs/50685368840)
 on 2026-12-20 at 21:58 UTC (2026-12-21 06:58 JST) left 1240m, 490m and 590m
 before installing ARC. Two 250m requests would not fit on the smallest remaining
 CPU budget. A single runner, controller and listener would request 400m if all
-three shared that node. At a 750m per-job CPU limit, the control planes can
-still experience contention. Check actual usage and control plane latency before
+three shared that node. Check actual usage and control plane latency before
 raising the cap.
+
+### Protecting the control planes
+
+On 2026-12-21 from 02:52:55 to 02:59:25 UTC (11:52:55 to 11:59:25 JST), a
+[mixed load](https://github.com/risu729/nebus/actions/runs/50717189345)
+overlapped a
+[serial pilot](https://github.com/risu729/infra/actions/runs/50717285331) with
+[one PR run](https://github.com/risu729/infra/actions/runs/50716847302)
+and [another](https://github.com/risu729/infra/actions/runs/50716860891). With
+the original 750m CPU limit and disk-backed workspace, the per-runner sample
+maxima were 750m CPU, 548 MiB working set and 1,852 MiB ephemeral storage. Five
+pods appeared, up to three Running at a time. The two pilot jobs passed. The
+observation ended 14 seconds before the second job finished.
+
+All three etcd members recorded a leader change. WAL fsync p99 reached
+235 ms on the slowest member. The three reported 79, 62 and 14 slow applies.
+Mutating API p99 reached 5.47 s. The subsequent
+[idle baseline](https://github.com/risu729/nebus/actions/runs/50718147755)
+at 03:02 UTC (12:02 JST) saw no runners. WAL p99 was at most 4.78 ms,
+API p99 was 24.8 ms and no slow applies or leader changes occurred.
+Both checks removed their metrics clients and grants. These windows cannot
+isolate the contribution of individual jobs, CPU or disk traffic.
+
+Limit the runner to half a core to leave room for system workloads on the
+one-core hosts. Move cold downloads and extraction off the disk shared with
+etcd. Each job gets one
+[memory-backed emptyDir](https://kubernetes.io/docs/concepts/storage/volumes/#emptydir)
+capped at 3 GiB across four separate directories. These cover the
+[runner workspace](https://github.com/actions/actions-runner-controller/blob/23159a8/charts/gha-runner-scale-set/values.yaml#L393),
+[mise installs](https://github.com/jdx/mise-action/blob/v5.6.2/src/index.ts#L1985-L1998),
+the user cache and temporary files. No data survives pod deletion.
+The [probe](../.github/scripts/arc-image.cjs) checks capacity, filesystem
+type and execution in all four directories as the runner user.
+
+Writes to tmpfs count against container memory. At the volume cap, 1 GiB
+remains under the runner memory limit for other allocations. Keep disk
+limits for logs and the rest of the writable layer. Compare node and runner
+memory alongside ephemeral storage in every new test. Require an idle
+postflight, a measured cold job and a passing burst before migrating the
+remaining jobs. Stop increasing load if the [criteria](#measure-and-drain)
+fail again.
 
 ### Reading preflight measurements
 
@@ -139,14 +179,14 @@ verified the reconciled revision, controller image and rollout, runner
 namespace, policy, quota and access reviews. Strict server-side admission
 accepted the scale set in a dry run. There was no installed set or listener.
 
-Three probes used the pinned runner 2.339.1 image and the resource settings
-above. Each ran as UID 1001 with no capabilities, privilege escalation,
-Docker socket or mounted API token. Node.js, Runner.Listener, Git, tar,
-jq and gzip started. GitHub and CoreDNS were reachable. Connections to
-metadata, node and service API ports and CoreDNS metrics timed out.
-The workflow observed all three Ready on separate nodes **52 seconds**
-after submitting the Job. It then collected two samples and removed the
-Job and all its pods. The cluster check passed again.
+Three probes used the pinned runner 2.339.1 image, the original 750m CPU limit
+and 1 GiB / 3 GiB memory request / limit. Each ran as UID 1001 with no
+capabilities, privilege escalation, Docker socket or mounted API token. Node.js,
+Runner.Listener, Git, tar, jq and gzip started. GitHub and CoreDNS were
+reachable. Connections to metadata, node and service API ports and CoreDNS
+metrics timed out. The workflow observed all three Ready on separate nodes
+**52 seconds** after submitting the Job. It then collected two samples and
+removed the Job and all its pods. The cluster check passed again.
 
 | Probe | Allocatable CPU | Start / Ready from creation | Node CPU, first / second | Probe working set, first / second | Free filesystem, second |
 | --- | --- | --- | --- | --- | --- |

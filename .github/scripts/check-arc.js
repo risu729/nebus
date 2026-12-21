@@ -60,7 +60,16 @@ assert(
       term.labelSelector.matchLabels["actions-ephemeral-runner"] === "True",
   ),
 );
-assert(!(pod.initContainers || pod.volumes || runner.volumeMounts || runner.envFrom || runner.env));
+assert(!(pod.initContainers || runner.envFrom || runner.env || runner.volumeDevices));
+assert.deepEqual(pod.volumes, [
+  { name: "scratch", emptyDir: { medium: "Memory", sizeLimit: "3Gi" } },
+]);
+assert.deepEqual(runner.volumeMounts, [
+  { name: "scratch", mountPath: "/home/runner/_work", subPath: "work" },
+  { name: "scratch", mountPath: "/home/runner/.local", subPath: "local" },
+  { name: "scratch", mountPath: "/home/runner/.cache", subPath: "cache" },
+  { name: "scratch", mountPath: "/tmp", subPath: "tmp" },
+]);
 assert.match(runner.image, /^ghcr\.io\/actions\/actions-runner:\d+\.\d+\.\d+@sha256:[a-f0-9]{64}$/);
 assert.deepEqual(runner.command, ["/home/runner/run.sh"]);
 for (const obj of [...controller.objects, ...runners.objects]) {
@@ -123,6 +132,7 @@ assert.equal(deployed.filter((d) => d.kind === "HelmRelease").length, 1);
 assert(installerObjects.filter((d) => d.kind === "HelmRelease").length <= 1);
 unchanged(deployed, controller.release);
 unchanged(deployed, parse("kubernetes/arc/source.yaml"));
+unchanged(deployed, quota);
 // During drain the scale-set HelmRelease is removed before its dependencies.
 unchanged(installerObjects, runners.release, true);
 const appFile = runnerPath + "/github-app.sops.yaml";
