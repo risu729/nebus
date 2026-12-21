@@ -196,19 +196,76 @@ function command(args, input, seconds = 12) {
   const result = Bun.spawnSync(["kubectl", ...args], {
     stdin: input === undefined ? "ignore" : Buffer.from(input),
     stdout: "pipe",
-    stderr: "ignore",
+    stderr: "pipe",
     env: { ...process.env, KUBECTL_REMOTE_COMMAND_WEBSOCKETS: "false" },
     timeout: seconds * 1000,
     maxBuffer: 8 * 1024 ** 2,
   });
-  assert(result.success);
+  if (!result.success) {
+    const message = result.stderr.toString();
+    const kind = /forbidden|unauthorized/i.test(message)
+      ? "authorization"
+      : /already exists/i.test(message)
+        ? "name conflict"
+        : /invalid|bad request|strict decoding/i.test(message)
+          ? "validation"
+          : /timeout|deadline exceeded|timed out/i.test(message) || result.signalCode
+            ? "timeout or interruption"
+            : "other";
+    console.error("Observer command failed (" + kind + ").");
+    throw new Error("Observer command failed.");
+  }
   return result.stdout;
 }
 
+// A fresh hosted runner has no cached OpenAPI documents. Send the fixed
+// manifests to their typed endpoints with strict API-server validation.
+export function creationPath(resource) {
+  const { kind, apiVersion, metadata } = resource;
+  const namespace = metadata.namespace;
+  const rbac = "rbac.authorization.k8s.io/v1";
+  const entries = new Map([
+    ["Namespace", ["v1", "namespaces", false]],
+    ["ServiceAccount", ["v1", "serviceaccounts", true]],
+    ["ClusterRole", [rbac, "clusterroles", false]],
+    ["ClusterRoleBinding", [rbac, "clusterrolebindings", false]],
+    ["ResourceQuota", ["v1", "resourcequotas", true]],
+    ["CiliumNetworkPolicy", ["cilium.io/v2", "ciliumnetworkpolicies", true]],
+    ["Pod", ["v1", "pods", true]],
+  ]);
+  const [version, plural, scoped] = entries.get(kind);
+  assert.equal(version, apiVersion);
+  assert.equal(scoped, namespace !== undefined);
+  assert(/^arc-metrics-[0-9]{1,51}$/.test(scoped ? namespace : metadata.name));
+  const base = version === "v1" ? "/api/v1" : "/apis/" + version;
+  const path = scoped ? base + "/namespaces/" + namespace : base;
+  return path + "/" + plural + "?fieldValidation=Strict";
+}
+
 function create(resource) {
-  return command(
-    ["create", "-f", "-", "-o", "json", "--request-timeout=10s"],
+  const output = command(
+    ["create", "--raw=" + creationPath(resource), "-f", "-", "--request-timeout=10s"],
     JSON.stringify(resource),
+  );
+  const created = JSON.parse(output.toString());
+  assert.equal(created.kind, resource.kind);
+  assert.equal(created.metadata.name, resource.metadata.name);
+  assert.equal(created.metadata.namespace, resource.metadata.namespace);
+  assert(created.metadata.uid);
+  return created;
+}
+
+export function checkNoLeftovers(execute = command) {
+  const result = execute(
+    ["get", "namespaces,clusterroles,clusterrolebindings", "-o", "name", "--request-timeout=10s"],
+    undefined,
+    22,
+  );
+  assert(
+    !result
+      .toString()
+      .split("\n")
+      .some((line) => /\/arc-metrics-[0-9]+$/.test(line.trim())),
   );
 }
 
@@ -259,12 +316,16 @@ export function cleanupClient({ metadata: { name, uid } }, execute = command) {
   throw new Error("Client cleanup incomplete.");
 }
 
-export function installClient(namespace, submit = create, execute = command) {
+export function installClient(namespace, submit = create, execute = command, report = () => {}) {
   const objects = resources(namespace);
   const pod = objects.pop();
   assert.equal(pod.kind, "Pod");
-  submit({ apiVersion: "v1", kind: "List", items: objects });
+  for (const object of objects) {
+    report("metrics " + object.kind + " creation");
+    submit(object);
+  }
   const name = namespace.metadata.name;
+  report("metrics quota readiness");
   // Quota admission can reject a pod until the controller publishes status.
   execute(
     [
@@ -278,8 +339,10 @@ export function installClient(namespace, submit = create, execute = command) {
     undefined,
     14,
   );
-  const created = JSON.parse(submit(pod).toString());
+  report("metrics pod creation");
+  const created = submit(pod);
   assert(created.metadata.uid);
+  report("metrics pod readiness");
   execute(
     ["wait", "-n", name, "--for=condition=Ready", "pod/client", "--timeout=35s"],
     undefined,
@@ -398,13 +461,19 @@ async function observe(phase) {
     stage = "remaining job budget";
     const jobSeconds = process.env.ARC_JOB_START;
     sampleDeadline(phase, jobSeconds, Date.now() + 180_000);
+    stage = "check for leftover metrics namespaces or grants";
+    checkNoLeftovers();
+    console.log("No prior metrics namespace or grants remain.");
     stage = "new isolated metrics namespace";
     const requested = namespaceFor(process.env.GITHUB_RUN_ID);
-    namespace = JSON.parse(create(requested).toString());
+    namespace = create(requested);
     const name = requested.metadata.name;
     assert.equal(namespace.metadata.name, name);
     stage = "restricted metrics client installation";
-    const uid = installClient(namespace);
+    const uid = installClient(namespace, create, command, (value) => {
+      stage = value;
+    });
+    stage = "admitted metrics pod";
     await validateClient(name, uid);
     stage = "initial API and etcd coverage";
     const before = await boundary(servers, name, addresses);

@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { gzipSync } from "node:zlib";
 import {
   checkUsage,
+  checkNoLeftovers,
+  creationPath,
   cleanupClient,
   decodeApi,
   installClient,
@@ -169,13 +171,28 @@ test("submit isolation and grants before the pod, then wait for readiness", () =
     createdNamespace(),
     (obj) => {
       submitted.push(obj);
-      return Buffer.from(JSON.stringify({ metadata: { uid: "client-id" } }));
+      return { metadata: { uid: "client-id" } };
     },
     (args) => execute.push(args),
   );
   expect(id).toBe("client-id");
-  expect(submitted.map((o) => o.kind)).toEqual(["List", "Pod"]);
-  expect(submitted[0].items.map((o) => o.kind)).toContain("CiliumNetworkPolicy");
+  const ns = "/namespaces/arc-metrics-7654/";
+  const rbac = "/apis/rbac.authorization.k8s.io/v1/";
+  expect([createdNamespace(), ...submitted].map(creationPath)).toEqual(
+    [
+      "/api/v1/namespaces",
+      "/api/v1" + ns + "serviceaccounts",
+      rbac + "clusterroles",
+      rbac + "clusterrolebindings",
+      "/api/v1" + ns + "resourcequotas",
+      "/apis/cilium.io/v2" + ns + "ciliumnetworkpolicies",
+      "/api/v1" + ns + "pods",
+    ].map((url) => url + "?fieldValidation=Strict"),
+  );
+  expect(() => creationPath({ ...submitted[0], apiVersion: "other" })).toThrow();
+  expect(() => creationPath({ ...submitted[0], kind: "Secret" })).toThrow();
+  expect(() => creationPath({ ...submitted[0], metadata: { namespace: "other" } })).toThrow();
+  expect(() => creationPath({ ...createdNamespace(), metadata: { name: "other" } })).toThrow();
   expect(execute[0]).toContain("resourcequota/metrics");
   expect(execute[1]).toContain("pod/client");
   let count = 0;
@@ -220,4 +237,20 @@ test("shorten the observation before cutting into cleanup time", () => {
   expect(() => sampleDeadline("observe", start, now + 396_000)).toThrow();
   expect(() => sampleDeadline("baseline", start, now - 1)).toThrow();
   expect(() => sampleDeadline("baseline", undefined, now)).toThrow();
+});
+
+test("refuse to start with a leftover namespace, role or binding", () => {
+  checkNoLeftovers(() => Buffer.from("namespace/arc-runners\nclusterrole/view\n"));
+  for (const type of [
+    "namespace",
+    "clusterrole.rbac.authorization.k8s.io",
+    "clusterrolebinding.rbac.authorization.k8s.io",
+  ]) {
+    expect(() => checkNoLeftovers(() => Buffer.from(type + "/arc-metrics-7654\n"))).toThrow();
+  }
+  expect(() =>
+    checkNoLeftovers(() => {
+      throw new Error();
+    }),
+  ).toThrow();
 });
