@@ -79,7 +79,7 @@ jobs pending. Increasing the cap alone cannot run six jobs on three nodes.
 | --- | --- | --- | --- |
 | Controller | 100m / 500m | 128 MiB / 256 MiB | 64 MiB / 256 MiB |
 | Listener | 50m / 250m | 64 MiB / 128 MiB | 64 MiB / 256 MiB |
-| Runner | 250m / 500m | 3 GiB / 4 GiB | 4 GiB / 7 GiB |
+| Runner | 250m / 400m | 3 GiB / 4 GiB | 4 GiB / 7 GiB |
 
 The
 [isolation baseline](https://github.com/risu729/nebus/actions/runs/50675775690)
@@ -119,8 +119,7 @@ API p99 was 24.8 ms and no slow applies or leader changes occurred.
 Both checks removed their metrics clients and grants. These windows cannot
 isolate the contribution of individual jobs, CPU or disk traffic.
 
-Limit the runner to half a core to leave room for system workloads on the
-one-core hosts. Move cold downloads and extraction off the disk shared with
+Move cold downloads and extraction off the disk shared with
 etcd. Each job gets one
 [memory-backed emptyDir](https://kubernetes.io/docs/concepts/storage/volumes/#emptydir)
 capped at 3 GiB across four separate directories. These cover the
@@ -137,6 +136,29 @@ memory alongside ephemeral storage in every new test. Require an idle
 postflight, a measured cold job and a passing burst before migrating the
 remaining jobs. Stop increasing load if the [criteria](#measure-and-drain)
 fail again.
+
+[The first adjustment](https://github.com/risu729/nebus/pull/245) capped each
+job at 500m CPU and added tmpfs.
+[Idle](https://github.com/risu729/nebus/actions/runs/50719541705) and
+[serial load](https://github.com/risu729/nebus/actions/runs/50719942600) passed.
+All four [pilot jobs](https://github.com/risu729/infra/actions/runs/50721314703)
+succeeded on fresh runners. The three readers overlapped from 03:32:15 to
+03:34:45 UTC (12:32:15 to 12:34:45 JST) on 2026-12-21.
+[Their full observation](https://github.com/risu729/nebus/actions/runs/50721554875)
+saw one slow apply on one etcd member. WAL fsync p99 peaked at 7.14 ms and
+mutating API p99 was 46.4 ms. There were no leader changes. The check
+failed on that single slow apply and removed the temporary grants.
+
+The
+[counter includes slow reads](https://github.com/etcd-io/etcd/blob/v3.7.4/server/etcdserver/txn/util.go#L55-L103)
+as well as writes. The
+[default warning threshold](https://github.com/etcd-io/etcd/blob/v3.7.4/server/embed/config.go#L65)
+is 100 ms. The counter does not identify the operation or the cause. Reduce the
+per-runner CPU cap to 400m to leave another 100m of headroom on each one-core
+host at saturation. Keep three slots, the 250m request, memory and placement
+unchanged. Expect longer CPU-bound checks. Repeat the idle and serial checks,
+then test a three-reader burst. If it passes, run a second burst to check
+repeatability. Stop and investigate if any control plane criterion fails.
 
 ### Reading preflight measurements
 
