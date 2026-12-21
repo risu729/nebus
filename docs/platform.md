@@ -88,12 +88,17 @@ The
 [OCI Balanced volume specification](https://docs.oracle.com/en-us/iaas/Content/Block/Concepts/blockvolumeperformance.htm)
 used in the review gives roughly 3,000 IOPS and 24 MB/s for 50 GB at 60 IOPS/GB
 and 480 KB/s/GB. These are estimates. CPU and memory limits do not isolate disk
-I/O. During the [runner pilot](https://github.com/risu729/nebus/issues/194),
-compare cold dependency extraction and a warm cache restore with the idle
-baseline. Check the same etcd and API metrics before increasing concurrency.
+I/O. In the [runner trials](arc-trials.md), moving cold downloads and
+extraction to memory reduced sampled ephemeral storage from about 1.8 GiB
+to a few MiB per runner. The cache restore used a small synthetic marker.
+[Recheck latency](arc.md#measure-and-drain) with real storage traffic before
+increasing concurrency.
 
 The initial memory estimate was about 8 GB across 24 GB, excluding CI peaks.
-Check scheduling on the remaining two nodes during a drain. Aggregate free
+The [runner set](arc.md#capacity) reserves 3 GiB per active job and caps
+each at 4 GiB. Three jobs can reserve another 9 GiB across the cluster.
+Check scheduling on the remaining two nodes during a drain. Only two
+runners can be placed while a node is unavailable. Aggregate free
 memory cannot move a node-local volume to another node.
 
 - [Vaultwarden](https://github.com/risu729/nebus/issues/155) needs separate

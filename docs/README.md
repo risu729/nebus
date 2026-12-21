@@ -11,6 +11,7 @@
 | [Flux delivery](flux.md) | Ownership, bootstrap, reconciliation and recovery through Omni |
 | [Pod isolation](isolation.md) | Metadata deny, namespace policy and dual-stack checks |
 | [Arm64 runners](arc.md) | Isolation, capacity, App setup, verification and rollback |
+| [Arm64 runner trials](arc-trials.md) | Job timings, cache and artifact transfer, cluster load and cleanup |
 | [tamia](tamia.md) | The home server on NixOS: what runs, deployment, secrets and the install |
 | [ADRs](adr/) | Accepted design decisions |
 
@@ -42,12 +43,13 @@ deployed and verified.
   [Omni audit](bootstrap.md#bootstrap-audit) records the shared token's
   revocation and the checks on both sides of it.
 - **Actions runners.** The [infra scale set](arc.md#activation-on-2026-12-21)
-  passed idle postflight and the first PR and main checks. The
-  [migration plan](arc.md#planned-workflow-migration) starts with read-only
-  checks and the [Arm64 pilot](https://github.com/risu729/nebus/issues/194).
-  Other PRs can continue. The three Terraform provider jobs and both Gateway
-  jobs stay on GitHub-hosted runners until the pilot passes. Public nebus
-  workflows stay on GitHub-hosted runners for recovery.
+  serves [all infra workflows](arc.md#workflow-migration) with up to three
+  disposable Arm64 pods.
+  [Load tests](arc-trials.md#memory-backed-workspace-at-400m) covered two bursts
+  and concurrent PRs. Check
+  [credentialed jobs](https://github.com/risu729/nebus/issues/195) during their
+  next authorized operations. Public nebus workflows stay on GitHub-hosted
+  runners for recovery.
 - **Ingress and storage.** The
   [application tunnel](https://github.com/risu729/nebus/issues/196),
   [Gateway](https://github.com/risu729/nebus/issues/197),
