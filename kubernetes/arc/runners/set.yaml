@@ -60,12 +60,30 @@ spec:
           runAsUser: 1001
           seccompProfile:
             type: RuntimeDefault
+        volumes:
+          - name: scratch
+            emptyDir:
+              medium: Memory
+              sizeLimit: 3Gi
         containers:
           - name: runner
             image: >-
               ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
             command:
               - /home/runner/run.sh
+            volumeMounts:
+              - name: scratch
+                mountPath: /home/runner/_work
+                subPath: work
+              - name: scratch
+                mountPath: /home/runner/.local
+                subPath: local
+              - name: scratch
+                mountPath: /home/runner/.cache
+                subPath: cache
+              - name: scratch
+                mountPath: /tmp
+                subPath: tmp
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:
@@ -74,9 +92,9 @@ spec:
             resources:
               requests:
                 cpu: 250m
-                memory: 1Gi
+                memory: 3Gi
                 ephemeral-storage: 4Gi
               limits:
-                cpu: 750m
-                memory: 3Gi
+                cpu: 500m
+                memory: 4Gi
                 ephemeral-storage: 7Gi

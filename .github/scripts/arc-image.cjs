@@ -2,7 +2,18 @@
 // All network tests make TCP connections only. Never request metadata.
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
-const { accessSync, constants, existsSync, readFileSync, writeFileSync } = require("node:fs");
+const {
+  accessSync,
+  chmodSync,
+  constants,
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  statfsSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} = require("node:fs");
 const { connect } = require("node:net");
 
 function testPort(host, port, allowed) {
@@ -38,6 +49,20 @@ async function check() {
   accessSync("/home/runner", constants.W_OK);
   for (const tool of ["/home/runner/bin/Runner.Listener", "git", "tar", "jq", "gzip"]) {
     execFileSync(tool, ["--version"], { stdio: "ignore", timeout: 15_000 });
+  }
+  failure = 14;
+  const scratch = ["/home/runner/_work", "/home/runner/.local", "/home/runner/.cache", "/tmp"];
+  const device = statSync(scratch[0]).dev;
+  for (const path of scratch) {
+    assert.equal(statSync(path).dev, device);
+    const fs = statfsSync(path);
+    assert.equal(fs.type, 0x01021994); // TMPFS_MAGIC
+    assert.equal(fs.blocks * fs.bsize, 3 * 1024 ** 3);
+    const binary = path + "/arc-probe";
+    copyFileSync("/usr/bin/true", binary, constants.COPYFILE_EXCL);
+    chmodSync(binary, 0o700);
+    execFileSync(binary, [], { stdio: "ignore", timeout: 5000 });
+    unlinkSync(binary);
   }
   const { dns, nodes, api, marker } = JSON.parse(process.argv[1]);
   failure = 11;

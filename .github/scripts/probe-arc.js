@@ -71,6 +71,8 @@ function checkTemplate(set) {
   assert.equal(pod.containers.length, 1);
   assert.equal(pod.containers[0].image, values.template.spec.containers[0].image);
   assert.deepEqual(pod.containers[0].resources, values.template.spec.containers[0].resources);
+  assert.deepEqual(pod.volumes, values.template.spec.volumes);
+  assert.deepEqual(pod.containers[0].volumeMounts, values.template.spec.containers[0].volumeMounts);
   return pod.serviceAccountName;
 }
 
@@ -147,6 +149,7 @@ function waitForPods(uid, count, preflight) {
             11: "CoreDNS or GitHub connectivity",
             12: "network isolation",
             13: "readiness marker",
+            14: "memory-backed scratch space",
           }[code] ?? "kubelet or container failure";
         throw new Error();
       }
