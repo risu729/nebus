@@ -457,11 +457,13 @@ The owner authorized an agent to provision and return a fresh cluster key on
 2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST). For
 [Flux decryption](https://github.com/risu729/nebus/issues/191):
 
-- The dedicated cluster identity is the only key in
-  `flux-system/sops-age`, under `nebus-flux.agekey`. Back it up outside
-  nebus under a distinct name. Do not confuse it with the historical
-  owner record. The [creation rules](../.sops.yaml) contain only public
-  recipients. See [the envelope checks](development.md#secrets).
+- The dedicated cluster identity is the only key in `flux-system/sops-age`,
+  under `nebus-flux.agekey`. Keep the entire file in a separate Bitwarden secure
+  note, for example `nebus Flux SOPS (cluster)`. Leave the historical owner
+  record intact. On a trusted workstation, run `age-keygen -y "$KEY_PATH"` on
+  the recovered file and compare its public recipient with the `^kubernetes/`
+  rule in [the SOPS configuration](../.sops.yaml). This check needs no cluster
+  access. See [the envelope checks](development.md#secrets).
 - Use the public recipient on a trusted workstation to create new
   ciphertext. Keep the identity outside all checkouts and Actions.
   Never copy a credential to a shell argument or put it in a PR.
@@ -476,7 +478,8 @@ on 2026-12-20 at 21:46 UTC (2026-12-21 06:46 JST) used the
 The encrypted backup matched the SHA-256 calculated in the Pod. An agent
 recovered the age 1.4.0 identity outside the checkout and checked a
 synthetic SOPS Secret before and after Kustomize. The temporary transfer
-identity could not open that Secret. Keep the
+identity could not open that Secret. The owner confirmed independent storage
+on 2026-12-21 at 01:24 UTC (10:24 JST). Keep the
 [backup task](https://github.com/risu729/nebus/issues/191) open until the
 owner has verified a copy independent of the cluster and provisioning
 workspace.
