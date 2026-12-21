@@ -41,12 +41,13 @@ deployed and verified.
   The [Omni audit](bootstrap.md#bootstrap-audit) records the shared token's
   revocation and the checks on both sides of it.
 - **Actions runners.** The [controller and runner policies](arc.md) are live.
-  [Three probes](arc.md#preflight-on-2026-12-20) ran concurrently on
-  different nodes. The scale set is inactive. The
+  [Three probes](arc.md#preflight-on-2026-12-20) ran concurrently on different
+  nodes. The scale set is inactive. The
   [Arm64 pilot](https://github.com/risu729/nebus/issues/194) needs a dedicated
-  GitHub App for infra before registration. Keep
-  [workflow migration](https://github.com/risu729/nebus/issues/195) disabled
-  until the pilot passes. No inbound route is required.
+  GitHub App for infra before registration. The
+  [migration plan](arc.md#planned-workflow-migration) routes all infra jobs to
+  ARC in one PR. Hold jobs with infrastructure credentials until the pilot
+  passes. Public nebus workflows stay on GitHub-hosted runners for recovery.
 - **Ingress and storage.** The
   [application tunnel](https://github.com/risu729/nebus/issues/196),
   [Gateway](https://github.com/risu729/nebus/issues/197),
