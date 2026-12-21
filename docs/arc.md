@@ -366,12 +366,16 @@ A passing observation alone does not establish which jobs ran.
   [Node owners](https://github.com/kubernetes/kubernetes/blob/v1.37.4/pkg/kubelet/pod/mirror_client.go).
   Use temporary IPv4 loopback forwards to port 2381 on their host network
   to read only etcd metrics. Allow 18 seconds per HTTP read.
-- For each window, create a separate
+- Check for leftover metrics namespaces, roles and bindings first. Stop
+  if any remain. For each window, create a separate
   [Restricted client](../.github/scripts/arc-client.js) in a new
   `arc-metrics-<run ID>` namespace. Its account has only the additional
   [non-resource permission](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-examples)
   to get `/metrics`. The read-only projection contains a 600-second pod-bound
-  token and cluster CA. No controller or runner account receives this
+  token and cluster CA. Use fixed Kubernetes create endpoints with
+  [strict server-side validation](https://kubernetes.io/docs/reference/using-api/api-concepts/#field-validation)
+  to avoid downloading OpenAPI documents on fresh hosted runners. No
+  controller or runner account receives this
   binding. The client has no host access, no inbound listener and can
   reach only the API servers on TCP 6443. Its active deadline is 540 seconds.
 - Check that the IPv4 EndpointSlices of `default/kubernetes` match the
@@ -414,6 +418,15 @@ reached all three etcd members. Nine API responses parsed in each window,
 but represented only two and one API processes respectively. This is why
 the observer samples each API endpoint individually. Neither retry counts
 as a baseline.
+
+After the [client change](https://github.com/risu729/nebus/pull/243), a
+[check during reconciliation](https://github.com/risu729/nebus/actions/runs/50716121701)
+stopped before setup. The
+[next run](https://github.com/risu729/nebus/actions/runs/50716248311) passed the
+initial control plane checks but stopped during namespace creation on 2026-12-21
+at 02:44 UTC (11:44 JST). The elapsed time matched the client process timeout.
+The original log did not isolate the failing request. Check each creation
+separately and verify the absence of earlier grants.
 
 Record idle, single-job and `nebus-burst` runs in the pilot issue. Include
 queue-to-start time, peak CPU, memory and ephemeral storage, cold extraction
