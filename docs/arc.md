@@ -1,34 +1,40 @@
 # Arm64 Actions runners for infra
 
-[The pilot](https://github.com/risu729/nebus/issues/194) uses
 [Actions Runner Controller (ARC)](https://docs.github.com/en/actions/concepts/runners/actions-runner-controller)
-for [infra](https://github.com/risu729/infra) only. The
-[scale set is active](#activation-on-2026-12-21) and GitHub has assigned the
-first jobs. Track job results, cleanup and load measurements in the pilot issue.
+serves [infra](https://github.com/risu729/infra) only. The
+[scale set](#activation-on-2026-12-21) runs up to three jobs in parallel.
+See the [pilot results](arc-trials.md) and the
+[remaining verification](https://github.com/risu729/nebus/issues/195).
 
-## Planned workflow migration
+## Workflow migration
 
 On 2026-12-21 at 01:13 UTC (10:13 JST), the owner chose to move all infra jobs
-to ARC. At the next GitHub-hosted allowance reset, review queue times,
-reliability and usage with the owner before deciding which jobs to return to
-hosted runners. Neither a reset nor an ARC outage
-switches jobs automatically. Keep the public nebus workflows on GitHub-hosted
-runners for [independent recovery](flux.md#recover-without-arc).
+to ARC. Review queue times, reliability and usage with the owner at the next
+GitHub-hosted allowance reset. A reset or an ARC outage leaves the routing
+unchanged. Keep public nebus workflows on GitHub-hosted runners for
+[independent recovery](flux.md#recover-without-arc).
 
 At 01:49 UTC (10:49 JST) the owner confirmed that other infra PRs must
-continue during testing. Split the
-[migration](https://github.com/risu729/nebus/issues/195) into two PRs.
-Keep existing permissions, environments, required checks and approval rules.
+continue during testing. The migration preserved permissions, environments,
+required checks and approval rules.
 
-1. The [read-only checks and pilot](https://github.com/risu729/infra/pull/591)
-   target `nebus-infra` for CI verification, root selection, Terraform plan
-   policy and both manual pilot jobs. Leave all three Terraform provider jobs
-   and both Gateway blocklist jobs on their existing GitHub-hosted runners
-   throughout the pilot.
-2. Move the [remaining five jobs](https://github.com/risu729/infra/pull/566)
-   to ARC only after the pilot, cleanup and [load checks](#measure-and-drain)
-   pass. Each migrated job selects the scale set directly without an opt-in
-   variable or hosted fallback.
+1. The [first PR](https://github.com/risu729/infra/pull/591) moved verification,
+   root selection, Terraform plan policy and both manual pilot jobs.
+2. After [two measured bursts](arc-trials.md#memory-backed-workspace-at-400m),
+   the [second PR](https://github.com/risu729/infra/pull/566) moved the
+   three provider jobs and both Gateway blocklist jobs.
+
+All ten `runs-on` entries across four workflows select `nebus-infra`.
+[Terraform verification](https://github.com/risu729/infra/blob/a098b35/.github/workflows/terraform.yml#L53-L57)
+calls the reusable CI workflow. A
+[pull request event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
+can pick up a new workflow from the merge result even when the PR changes
+no workflow files. [An unrelated PR](https://github.com/risu729/infra/pull/576)
+changed only `hk.pkl` and `tombi.toml` on
+[the checked revision](https://github.com/risu729/infra/commit/d819b44).
+[Both active checks](https://github.com/risu729/infra/actions/runs/50716847302)
+used ARC. Older runs can retain their original labels on retry. Check the
+revision and requested label when diagnosing a queue.
 
 ## Boundaries
 
@@ -70,7 +76,7 @@ Keep existing permissions, environments, required checks and approval rules.
 ## Capacity
 
 The owner requested multiple concurrent jobs and a measured rollout on
-2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST). Start with `maxRunners: 3` and
+2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST). Use `maxRunners: 3` and
 [zero idle runners](https://github.com/actions/actions-runner-controller/blob/23159a8/controllers/actions.github.com/resourcebuilder.go#L144-L151).
 Required pod anti-affinity allows one runner per host. A node drain can leave
 jobs pending. Increasing the cap alone cannot run six jobs on three nodes.
@@ -99,25 +105,17 @@ raising the cap.
 
 ### Protecting the control planes
 
-On 2026-12-21 from 02:52:55 to 02:59:25 UTC (11:52:55 to 11:59:25 JST), a
-[mixed load](https://github.com/risu729/nebus/actions/runs/50717189345)
-overlapped a
-[serial pilot](https://github.com/risu729/infra/actions/runs/50717285331) with
-[one PR run](https://github.com/risu729/infra/actions/runs/50716847302)
-and [another](https://github.com/risu729/infra/actions/runs/50716860891). With
-the original 750m CPU limit and disk-backed workspace, the per-runner sample
-maxima were 750m CPU, 548 MiB working set and 1,852 MiB ephemeral storage. Five
-pods appeared, up to three Running at a time. The two pilot jobs passed. The
-observation ended 14 seconds before the second job finished.
+A [mixed load](arc-trials.md#disk-backed-workspace-at-750m) coincided with an
+etcd leader change and 5.47 s mutating API p99. A
+[second trial](arc-trials.md#memory-backed-workspace-at-500m) still saw one slow
+apply. [Limit jobs to 400m CPU](https://github.com/risu729/nebus/pull/246) to
+leave more time for system services on the one-core hosts.
 
-All three etcd members recorded a leader change. WAL fsync p99 reached
-235 ms on the slowest member. The three reported 79, 62 and 14 slow applies.
-Mutating API p99 reached 5.47 s. The subsequent
-[idle baseline](https://github.com/risu729/nebus/actions/runs/50718147755)
-at 03:02 UTC (12:02 JST) saw no runners. WAL p99 was at most 4.78 ms,
-API p99 was 24.8 ms and no slow applies or leader changes occurred.
-Both checks removed their metrics clients and grants. These windows cannot
-isolate the contribution of individual jobs, CPU or disk traffic.
+[Idle, serial, two bursts and concurrent PRs](arc-trials.md#memory-backed-workspace-at-400m)
+passed at 400m. The three readers ran together for 245 and 195 seconds.
+The highest per-member WAL fsync p99 across the five windows was 7.73 ms
+and the highest mutating API p99 was 66.5 ms. Keep one job per host and
+reassess before adding storage workloads.
 
 Move cold downloads and extraction off the disk shared with
 etcd. Each job gets one
@@ -129,36 +127,11 @@ the user cache and temporary files. No data survives pod deletion.
 The [probe](../.github/scripts/arc-image.cjs) checks capacity, filesystem
 type and execution in all four directories as the runner user.
 
-Writes to tmpfs count against container memory. At the volume cap, 1 GiB
-remains under the runner memory limit for other allocations. Keep disk
-limits for logs and the rest of the writable layer. Compare node and runner
-memory alongside ephemeral storage in every new test. Require an idle
-postflight, a measured cold job and a passing burst before migrating the
-remaining jobs. Stop increasing load if the [criteria](#measure-and-drain)
-fail again.
-
-[The first adjustment](https://github.com/risu729/nebus/pull/245) capped each
-job at 500m CPU and added tmpfs.
-[Idle](https://github.com/risu729/nebus/actions/runs/50719541705) and
-[serial load](https://github.com/risu729/nebus/actions/runs/50719942600) passed.
-All four [pilot jobs](https://github.com/risu729/infra/actions/runs/50721314703)
-succeeded on fresh runners. The three readers overlapped from 03:32:15 to
-03:34:45 UTC (12:32:15 to 12:34:45 JST) on 2026-12-21.
-[Their full observation](https://github.com/risu729/nebus/actions/runs/50721554875)
-saw one slow apply on one etcd member. WAL fsync p99 peaked at 7.14 ms and
-mutating API p99 was 46.4 ms. There were no leader changes. The check
-failed on that single slow apply and removed the temporary grants.
-
-The
-[counter includes slow reads](https://github.com/etcd-io/etcd/blob/v3.7.4/server/etcdserver/txn/util.go#L55-L103)
-as well as writes. The
-[default warning threshold](https://github.com/etcd-io/etcd/blob/v3.7.4/server/embed/config.go#L65)
-is 100 ms. The counter does not identify the operation or the cause. Reduce the
-per-runner CPU cap to 400m to leave another 100m of headroom on each one-core
-host at saturation. Keep three slots, the 250m request, memory and placement
-unchanged. Expect longer CPU-bound checks. Repeat the idle and serial checks,
-then test a three-reader burst. If it passes, run a second burst to check
-repeatability. Stop and investigate if any control plane criterion fails.
+Writes to tmpfs count against container memory. At the volume cap, 1 GiB remains
+under the runner memory limit for other allocations. Keep disk limits for logs
+and the rest of the writable layer. Compare node and runner memory alongside
+ephemeral storage in every new test. Stop increasing load if the
+[control plane criteria](#measure-and-drain) fail.
 
 ### Reading preflight measurements
 
@@ -265,8 +238,12 @@ GitHub assigned the
 ARC. All three required active checks passed on different runners. The
 [read-only PR](https://github.com/risu729/infra/pull/591) merged and
 [main verification](https://github.com/risu729/infra/actions/runs/50711196688)
-passed. The manual pilot, cancellation and load tests require separate
-verification.
+passed. Selection, verification and policy queued for 9, 9 and 59 seconds,
+then ran for 26, 172 and 8 seconds. No infrastructure roots were selected.
+On main, the verification job queued for 8 seconds and ran for 164 seconds.
+
+The [manual trials](arc-trials.md) cover cancellation, cleanup, data transfers
+and load on all three control planes.
 
 ## Before registering the scale set
 
@@ -403,22 +380,26 @@ Steps 1–4 cover the first installation. For an active set, start at step 5.
 
 The [preflight samples](#reading-preflight-measurements) do not measure
 control plane histograms or runner resource use during a build. Confirm
-coverage on all three nodes before starting. Other PRs can run throughout.
+coverage on all three nodes at both boundaries. Other PRs can run throughout.
 Compare GitHub job start and completion times for each attempt with pod
 lifetimes. Record overlap with other jobs. Exclude pods serving other PRs
 when counting concurrent pilot jobs or checking for leftover pods.
-If attribution or coverage is uncertain, repeat the trial before migrating
-the remaining jobs.
+If attribution or coverage is uncertain, repeat the trial before accepting
+a capacity change. Check whether GitHub has created a job before diagnosing
+a queue. An empty job list can mean the dispatch is still pending. A second
+dispatch could run later as additional load.
 
-Dispatch [ARC check](../.github/workflows/arc-check.yml) from protected
-`main` with `phase=baseline` for about 40 seconds without a runner. Use
-`phase=observe` for up to 390 seconds while the pilot runs.
-The check stops sampling at most 435 seconds into the job to reserve
-time for final measurements and cleanup. Start the
-[observer](../.github/scripts/arc-observe.js) before starting the load.
-Check that the printed sample times (Unix milliseconds) cover the jobs
-being compared. Use separate windows for the writer and readers if necessary.
-A passing observation alone does not establish which jobs ran.
+Dispatch [ARC check](../.github/workflows/arc-check.yml) from protected `main`
+with `phase=baseline` for about 40 seconds without a runner. Use `phase=observe`
+for up to 390 seconds while the pilot runs. The check stops sampling at most 435
+seconds into the job to reserve time for final measurements and cleanup. Start
+the [observer](../.github/scripts/arc-observe.js) before the job or jobs being
+measured. For the serial test include a complete cold writer. For the burst, use
+the measured writer runtime and queue delay to start the observer while the
+writer is running, before the readers are assigned. Allow time for the hosted
+runner to start. Check that the printed sample times (Unix milliseconds) cover
+the jobs being compared. Use separate windows for the writer and readers if
+necessary. A passing observation alone does not establish which jobs ran.
 
 - The hosted job uses its existing short-lived administrator kubeconfig.
   No observer credential goes to ARC. At each boundary verify the Flux
