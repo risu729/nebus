@@ -46,9 +46,10 @@ deployed and verified.
   serves [all infra workflows](arc.md#workflow-migration) with up to three
   disposable Arm64 pods.
   [Load tests](arc-trials.md#memory-backed-workspace-at-400m) covered two bursts
-  and concurrent PRs. Check
-  [credentialed jobs](https://github.com/risu729/nebus/issues/195) during their
-  next authorized operations. Public nebus workflows stay on GitHub-hosted
+  and concurrent PRs. [Production jobs](arc-trials.md#production-jobs)
+  include verified GitHub and Cloudflare applies. Track the remaining
+  [credentialed jobs](https://github.com/risu729/nebus/issues/195) during
+  authorized operations. Public nebus workflows stay on GitHub-hosted
   runners for recovery.
 - **Ingress and storage.** The
   [application tunnel](https://github.com/risu729/nebus/issues/196),
