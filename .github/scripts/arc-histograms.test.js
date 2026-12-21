@@ -187,3 +187,18 @@ test("another resource cannot mask a vanished series or a reset", () => {
   end.api[1] = server(2, [98, 100, 100, 100], api("PATCH", empty, 9));
   expect(() => summarize(first, end)).toThrow(invalid);
 });
+
+test("all members missing the same threshold buckets cannot hide slow writes", () => {
+  for (const remove of [
+    (boundary) => boundary.api.forEach((m) => m.api.forEach((buckets) => buckets.delete(2))),
+    (boundary) => boundary.api.forEach((m) => m.api.forEach((buckets) => buckets.delete(1))),
+    (boundary) => boundary.etcd.forEach((m) => m.wal.delete(0.016)),
+    (boundary) => boundary.etcd.forEach((m) => m.wal.delete(0.008)),
+  ]) {
+    const first = snapshot();
+    const end = snapshot(fastWal, [0, 0, 0, 100]);
+    remove(first);
+    remove(end);
+    expect(() => summarize(first, end)).toThrow(invalid);
+  }
+});

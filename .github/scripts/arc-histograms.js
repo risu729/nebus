@@ -126,7 +126,10 @@ function checkSnapshot({ etcd, api }) {
     requireSample(members.length === 3 && new Set(members.map((m) => m.start)).size === 3);
   }
   requireSample(etcd.filter((member) => member.leader).length === 1);
-  for (const member of etcd) validate(member.wal, etcd[0].wal);
+  for (const member of etcd) {
+    validate(member.wal, etcd[0].wal);
+    requireSample(member.wal.has(0.008) && member.wal.has(0.016) && member.wal.has(walBound));
+  }
 }
 
 export function summarize(before, after) {
@@ -162,6 +165,9 @@ export function summarize(before, after) {
     }
     requireSample(writes > 0);
   }
+  // The overflow estimate falls back to the last finite bound. If the
+  // histogram ended at 1 s, even an all-overflow sample would appear to pass.
+  requireSample(total.has(1) && [...total.keys()].some((le) => Number.isFinite(le) && le > 1));
   const apiMs = p99Ms(validate(total));
   const pass =
     changes.every((count) => count === 0) &&

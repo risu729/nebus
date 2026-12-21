@@ -58,10 +58,19 @@ jobs:
           umask 077
           export KUBECONFIG="${RUNNER_TEMP}/kubeconfig"
           trap 'rm -f "${KUBECONFIG}"' EXIT
-          omnictl kubeconfig "${KUBECONFIG}" --cluster nebus \
-            --service-account --user arc-check --ttl 10m > /dev/null
+          if ! omnictl kubeconfig "${KUBECONFIG}" --cluster nebus \
+            --service-account --user arc-check --ttl 10m >/dev/null 2>&1; then
+            echo 'Unable to obtain the temporary cluster identity.' >&2
+            exit 1
+          fi
           unset OMNI_SERVICE_ACCOUNT_KEY
-          bash .github/scripts/check-cluster.sh
+          check_cluster() {
+            if ! bash .github/scripts/check-cluster.sh 2>/dev/null; then
+              echo "Cluster check failed ${1} the ARC check." >&2
+              exit 1
+            fi
+          }
+          check_cluster before
           case "${PHASE}" in
             preflight | postflight)
               bun .github/scripts/probe-arc.js "${PHASE}"
@@ -71,4 +80,4 @@ jobs:
               ;;
             *) exit 1 ;;
           esac
-          bash .github/scripts/check-cluster.sh
+          check_cluster after
