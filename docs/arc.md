@@ -365,9 +365,12 @@ A passing observation alone does not establish which jobs ran.
   [Node owners](https://github.com/kubernetes/kubernetes/blob/v1.37.4/pkg/kubelet/pod/mirror_client.go).
   Use temporary IPv4 loopback forwards to port 2381 on their host network to
   read only etcd metrics. Query the Kubernetes `/metrics` endpoint in batches of
-  three, up to three batches. Omni may reuse a backend. Require three distinct
-  process starts in both snapshots of each service and compare the same
-  processes across snapshots.
+  three, up to three batches. Allow 22 seconds per API request and start batches
+  only within the first 24 seconds. Retain successful responses when a peer
+  fails. Stop after a completely failed batch. Allow 18 seconds for each local
+  etcd HTTP request. Omni may reuse a backend. Require three distinct process
+  starts in both snapshots of each service and compare the same processes across
+  snapshots.
 - The [histogram check](../.github/scripts/arc-histograms.js) subtracts
   cumulative buckets before aggregating mutating API requests. It rejects
   missing series, resets and empty intervals. Require no slow applies. The
@@ -381,6 +384,14 @@ A passing observation alone does not establish which jobs ran.
   flags only. No pod names or raw metrics are printed. Samples can miss
   brief peaks and pods. Cross-check missing samples and scheduling delays
   with the job timeline. Repeat an incomplete or mixed baseline.
+
+The [first baseline](https://github.com/risu729/nebus/actions/runs/50713226047)
+failed before sampling at 02:18 UTC (11:18 JST) on 2026-12-21. All three
+nodes were Ready. Neither service had usable initial coverage. One API
+error could discard an entire batch. The original figures cannot distinguish
+a transport failure from a parsing failure. At each boundary compare the
+counts for opened forwards, received responses, required metric families
+and distinct parsed members. Reject incomplete coverage even after retries.
 
 Record idle, single-job and `nebus-burst` runs in the pilot issue. Include
 queue-to-start time, peak CPU, memory and ephemeral storage, cold extraction

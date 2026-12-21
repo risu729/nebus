@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { checkUsage, collectApi, localPort, mirrors } from "./arc-observe.js";
+import { apiMetrics, checkUsage, collectApi, localPort, mirrors } from "./arc-observe.js";
 
 const conditions = [{ type: "Ready", status: "True" }];
 const nodes = [1, 2, 3].map((n) => ({
@@ -131,4 +131,66 @@ test("a baseline must be idle and a measurement needs healthy runner samples", (
     { restarted: null },
   ])
     expect(() => checkUsage("observe", { ...active, ...change }, false)).toThrow();
+});
+
+test("retain valid API samples when a sibling request fails", async () => {
+  const results = [1, 2, 0, 1, 2, 3];
+  const batch = await collectApi(async () => {
+    const start = results.shift();
+    if (!start) throw new Error("unavailable");
+    return { start };
+  });
+  expect(batch).toEqual([{ start: 1 }, { start: 2 }, { start: 3 }]);
+  expect(results).toHaveLength(0);
+  let calls = 0;
+  const empty = await collectApi(async () => {
+    calls++;
+    throw new Error("unavailable");
+  });
+  expect(empty).toHaveLength(0);
+  expect(calls).toBe(3);
+});
+
+test("count transport, parsing and coverage separately without raw errors", async () => {
+  const stats = {
+    attempted: 0,
+    received: 0,
+    timeouts: 0,
+    denied: 0,
+    oversize: 0,
+    startTimes: 0,
+    buckets: 0,
+    parsed: 0,
+  };
+  for (const error of [
+    { stderr: "private timeout detail" },
+    { stderr: "Forbidden (private)" },
+    { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" },
+  ]) {
+    await expect(
+      apiMetrics(stats, async () => {
+        throw error;
+      }),
+    ).rejects.toThrow("API metrics unavailable.");
+  }
+  await expect(apiMetrics(stats, async () => "private")).rejects.toThrow(
+    "Incomplete or inconsistent",
+  );
+  const metrics = [
+    "process_start_time_seconds 1",
+    ...["1", "2", "+Inf"].map(
+      (le) => 'apiserver_request_duration_seconds_bucket{verb="POST",le="' + le + '"} 3',
+    ),
+  ].join("\n");
+  expect((await apiMetrics(stats, async () => metrics)).start).toBe(1);
+  expect(stats).toEqual({
+    attempted: 5,
+    received: 2,
+    timeouts: 1,
+    denied: 1,
+    oversize: 1,
+    startTimes: 1,
+    buckets: 1,
+    parsed: 1,
+  });
 });

@@ -13,10 +13,10 @@ const ready = (object) =>
   !object.metadata.deletionTimestamp &&
   object.status.conditions.some((c) => c.type === "Ready" && c.status === "True");
 
-async function query(args) {
-  const result = await run("kubectl", ["get", ...args, "--request-timeout=10s"], {
+async function query(args, seconds = 10) {
+  const result = await run("kubectl", ["get", ...args, "--request-timeout=" + seconds + "s"], {
     maxBuffer: 32 * 1024 ** 2,
-    timeout: 12_000,
+    timeout: (seconds + 2) * 1000,
   });
   return result.stdout;
 }
@@ -94,7 +94,8 @@ export function localPort(line) {
   return port;
 }
 
-function metrics(port) {
+function metrics(port, counts) {
+  const signal = AbortSignal.timeout(18_000);
   return new Promise((resolve, reject) => {
     const request = get(
       {
@@ -102,12 +103,13 @@ function metrics(port) {
         port,
         path: "/metrics",
         agent: false,
-        signal: AbortSignal.timeout(5000),
+        signal,
       },
       (res) => {
         let body = "";
         res.on("error", reject);
         if (res.statusCode !== 200) {
+          counts.httpErrors++;
           res.destroy();
           reject(new Error("Metrics unavailable."));
           return;
@@ -115,19 +117,25 @@ function metrics(port) {
         res.setEncoding("utf8");
         res.on("data", (chunk) => {
           body += chunk;
-          if (body.length > 8 * 1024 ** 2) res.destroy(new Error("Response too large."));
+          if (body.length > 8 * 1024 ** 2) {
+            counts.oversize++;
+            res.destroy(new Error("Response too large."));
+          }
         });
         res.on("end", () => resolve(body));
       },
     );
-    request.on("error", reject);
+    request.on("error", (error) => {
+      if (signal.aborted) counts.timeouts++;
+      reject(error);
+    });
   });
 }
 
 // Talos binds etcd's monitoring endpoint only on loopback. A short-lived
 // local forward to the validated host-network mirror needs no workload,
 // node configuration or RBAC changes. No arguments come from dispatch.
-async function etcdMetrics({ pod }) {
+async function etcdMetrics({ pod }, counts) {
   const child = Bun.spawn(
     [
       "kubectl",
@@ -143,7 +151,7 @@ async function etcdMetrics({ pod }) {
       env: { ...process.env, KUBECTL_PORT_FORWARD_WEBSOCKETS: "false" },
       stdout: "pipe",
       stderr: "ignore",
-      timeout: 16_000,
+      timeout: 30_000,
     },
   );
   try {
@@ -157,7 +165,15 @@ async function etcdMetrics({ pod }) {
       assert(line.length < 256);
     }
     const port = localPort(line.split("\n")[0]);
-    return parseEtcd(await metrics(port));
+    counts.forwarded++;
+    const text = await metrics(port, counts);
+    counts.received++;
+    if (/^process_start_time_seconds /m.test(text)) counts.startTimes++;
+    if (/^etcd_server_is_leader /m.test(text)) counts.leaders++;
+    if (/^etcd_server_leader_changes_seen_total /m.test(text)) counts.leaderChanges++;
+    if (/^etcd_server_slow_apply_total /m.test(text)) counts.slowApplies++;
+    if (/^etcd_disk_wal_fsync_duration_seconds_bucket\{/m.test(text)) counts.wal++;
+    return parseEtcd(text);
   } finally {
     child.kill();
     await child.exited;
@@ -168,8 +184,10 @@ export async function collectApi(fetchOne) {
   // Omni can reuse connections. Do not count repeated responses from one
   // server as separate members, even if the requests were concurrent.
   const distinct = new Map();
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const batch = await Promise.all([fetchOne(), fetchOne(), fetchOne()]);
+  const deadline = Date.now() + 24_000;
+  for (let attempt = 0; attempt < 3 && Date.now() < deadline; attempt++) {
+    const batch = await settled([fetchOne(), fetchOne(), fetchOne()]);
+    if (!batch.length) break;
     for (const item of batch) {
       if (!distinct.has(item.start)) distinct.set(item.start, item);
     }
@@ -184,12 +202,59 @@ async function settled(tasks) {
     .map((result) => result.value);
 }
 
+export async function apiMetrics(counts, request) {
+  counts.attempted++;
+  let text;
+  try {
+    text = await request();
+  } catch (error) {
+    // Classify locally. Never return or log stderr, the request or an exception.
+    if (error?.killed || /deadline exceeded|timed out|timeout/i.test(error?.stderr))
+      counts.timeouts++;
+    if (/forbidden|unauthorized/i.test(error?.stderr)) counts.denied++;
+    if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") counts.oversize++;
+    throw new Error("API metrics unavailable.");
+  }
+  counts.received++;
+  if (/^process_start_time_seconds /m.test(text)) counts.startTimes++;
+  if (/^apiserver_request_duration_seconds_bucket\{/m.test(text)) counts.buckets++;
+  const parsed = parseApi(text);
+  counts.parsed++;
+  return parsed;
+}
+
 async function boundary(servers) {
-  const [etcd, [api = []]] = await Promise.all([
-    settled(servers.map(etcdMetrics)),
-    settled([collectApi(async () => parseApi(await query(["--raw=/metrics"])))]),
+  // Count successes at each stage so one timeout cannot obscure other
+  // responses or be mistaken for an absent counter. Keep errors private.
+  const member = {
+    forwarded: 0,
+    httpErrors: 0,
+    timeouts: 0,
+    oversize: 0,
+    received: 0,
+    startTimes: 0,
+    leaders: 0,
+    leaderChanges: 0,
+    slowApplies: 0,
+    wal: 0,
+  };
+  const backend = {
+    attempted: 0,
+    received: 0,
+    timeouts: 0,
+    denied: 0,
+    oversize: 0,
+    startTimes: 0,
+    buckets: 0,
+    parsed: 0,
+  };
+  const [etcd, api] = await Promise.all([
+    settled(servers.map((server) => etcdMetrics(server, member))),
+    collectApi(() => apiMetrics(backend, () => query(["--raw=/metrics"], 22))),
   ]);
-  console.log(JSON.stringify({ etcdMembers: etcd.length, apiServers: api.length }));
+  console.log(
+    JSON.stringify({ etcdMembers: etcd.length, apiServers: api.length, member, backend }),
+  );
   assert.equal(etcd.length, 3);
   assert.equal(api.length, 3);
   return { etcd, api };
