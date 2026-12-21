@@ -34,6 +34,7 @@ or the namespace of a controller that holds their credentials.
 | `kube-system` | Talos exemption for cluster infrastructure. The Cilium agent, Envoy and operator require host networking. |
 | `flux-system` | Restricted. Trusted deployment controllers require API tokens and elevated permissions. |
 | `isolation-check-*` | Restricted. No API token or role. The [quota](../.github/isolation/quota.yaml) admits four small probes. |
+| `arc-metrics-*` | Restricted temporary [observer](arc.md#measure-and-drain) with one pod and a dedicated account for `GET /metrics`. |
 | `arc-systems` | Require Restricted for the controller and listener. Limit API access to the managed runner installation. |
 | `arc-runners` | Require Restricted. Runner pods must have no API token or mounted GitHub App key. |
 | `nebus-exit` | Require Restricted. Give the connector its own tunnel credential and no API token. |

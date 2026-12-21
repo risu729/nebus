@@ -1,5 +1,16 @@
 import { expect, test } from "bun:test";
-import { apiMetrics, checkUsage, collectApi, localPort, mirrors } from "./arc-observe.js";
+import { gzipSync } from "node:zlib";
+import {
+  checkUsage,
+  cleanupClient,
+  decodeApi,
+  installClient,
+  sampleDeadline,
+  localPort,
+  mirrors,
+} from "./arc-observe.js";
+
+import { namespaceFor } from "./arc-client.js";
 
 const conditions = [{ type: "Ready", status: "True" }];
 const nodes = [1, 2, 3].map((n) => ({
@@ -85,21 +96,6 @@ test("accept only kubectl's exact ephemeral loopback port for etcd metrics", () 
     expect(() => localPort(other)).toThrow();
 });
 
-test("duplicate API backends never inflate coverage or cause unbounded requests", async () => {
-  let calls = 0;
-  const results = await collectApi(async () => ({ start: ++calls > 3 ? calls % 3 : 0 }));
-  expect(results).toHaveLength(3);
-  expect(calls).toBe(6);
-  calls = 0;
-  expect(
-    await collectApi(async () => {
-      calls++;
-      return { start: 1 };
-    }),
-  ).toHaveLength(1);
-  expect(calls).toBe(9);
-});
-
 test("a baseline must be idle and a measurement needs healthy runner samples", () => {
   const base = {
     samples: 4,
@@ -133,64 +129,95 @@ test("a baseline must be idle and a measurement needs healthy runner samples", (
     expect(() => checkUsage("observe", { ...active, ...change }, false)).toThrow();
 });
 
-test("retain valid API samples when a sibling request fails", async () => {
-  const results = [1, 2, 0, 1, 2, 3];
-  const batch = await collectApi(async () => {
-    const start = results.shift();
-    if (!start) throw new Error("unavailable");
-    return { start };
-  });
-  expect(batch).toEqual([{ start: 1 }, { start: 2 }, { start: 3 }]);
-  expect(results).toHaveLength(0);
-  let calls = 0;
-  const empty = await collectApi(async () => {
-    calls++;
-    throw new Error("unavailable");
-  });
-  expect(empty).toHaveLength(0);
-  expect(calls).toBe(3);
+test("decode exactly three complete API histograms with distinct starts", () => {
+  function packet(starts) {
+    return gzipSync(
+      JSON.stringify(
+        starts.map((start) =>
+          [
+            "process_start_time_seconds " + start,
+            ...["1", "2", "+Inf"].map(
+              (le) => 'apiserver_request_duration_seconds_bucket{verb="POST",le="' + le + '"} 3',
+            ),
+          ].join("\n"),
+        ),
+      ),
+    );
+  }
+  expect(decodeApi(packet([1, 2, 3])).map((r) => r.start)).toEqual([1, 2, 3]);
+  for (const bad of [
+    packet([1, 1, 3]),
+    packet([1, 2]),
+    packet([1, 2, 3, 4]),
+    packet([0, 1, 2]),
+    packet([1, 2, 3]).subarray(0, 12),
+    gzipSync("private"),
+  ])
+    expect(() => decodeApi(bad)).toThrow();
 });
 
-test("count transport, parsing and coverage separately without raw errors", async () => {
-  const stats = {
-    attempted: 0,
-    received: 0,
-    timeouts: 0,
-    denied: 0,
-    oversize: 0,
-    startTimes: 0,
-    buckets: 0,
-    parsed: 0,
-  };
-  for (const error of [
-    { stderr: "private timeout detail" },
-    { stderr: "Forbidden (private)" },
-    { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" },
-  ]) {
-    await expect(
-      apiMetrics(stats, async () => {
-        throw error;
-      }),
-    ).rejects.toThrow("API metrics unavailable.");
-  }
-  await expect(apiMetrics(stats, async () => "private")).rejects.toThrow(
-    "Incomplete or inconsistent",
+function createdNamespace() {
+  const ns = namespaceFor("7654");
+  ns.metadata.uid = "uid-1";
+  return ns;
+}
+
+test("submit isolation and grants before the pod, then wait for readiness", () => {
+  const submitted = [];
+  const execute = [];
+  const id = installClient(
+    createdNamespace(),
+    (obj) => {
+      submitted.push(obj);
+      return Buffer.from(JSON.stringify({ metadata: { uid: "client-id" } }));
+    },
+    (args) => execute.push(args),
   );
-  const metrics = [
-    "process_start_time_seconds 1",
-    ...["1", "2", "+Inf"].map(
-      (le) => 'apiserver_request_duration_seconds_bucket{verb="POST",le="' + le + '"} 3',
-    ),
-  ].join("\n");
-  expect((await apiMetrics(stats, async () => metrics)).start).toBe(1);
-  expect(stats).toEqual({
-    attempted: 5,
-    received: 2,
-    timeouts: 1,
-    denied: 1,
-    oversize: 1,
-    startTimes: 1,
-    buckets: 1,
-    parsed: 1,
-  });
+  expect(id).toBe("client-id");
+  expect(submitted.map((o) => o.kind)).toEqual(["List", "Pod"]);
+  expect(submitted[0].items.map((o) => o.kind)).toContain("CiliumNetworkPolicy");
+  expect(execute[0]).toContain("resourcequota/metrics");
+  expect(execute[1]).toContain("pod/client");
+  let count = 0;
+  expect(() =>
+    installClient(createdNamespace(), () => {
+      count++;
+      throw new Error();
+    }),
+  ).toThrow();
+  expect(count).toBe(1);
+});
+
+test("delete only the namespace created here by UID and check all grants are gone", () => {
+  const calls = [];
+  const record = (args, input) => {
+    calls.push([args, input]);
+    return Buffer.alloc(0);
+  };
+  cleanupClient(createdNamespace(), record);
+  expect(calls).toHaveLength(2);
+  expect(calls[0][0]).toContain("--raw=/api/v1/namespaces/arc-metrics-7654");
+  expect(JSON.parse(calls[0][1]).preconditions).toEqual({ uid: "uid-1" });
+  expect(calls[1][0]).toContain("clusterrolebinding/arc-metrics-7654");
+  expect(calls[1][0]).toContain("clusterrole/arc-metrics-7654");
+  expect(calls[1][0]).toContain("namespace/arc-metrics-7654");
+  expect(() => cleanupClient(namespaceFor("12345"), record)).toThrow();
+  expect(() => cleanupClient({ metadata: { name: "other", uid: "uid-1" } }, record)).toThrow();
+  expect(calls).toHaveLength(2);
+  expect(() =>
+    cleanupClient(createdNamespace(), () => {
+      throw new Error();
+    }),
+  ).toThrow();
+});
+
+test("shorten the observation before cutting into cleanup time", () => {
+  const start = "1700000000";
+  const now = Number(start) * 1000;
+  expect(sampleDeadline("baseline", start, now)).toBe(now + 40_000);
+  expect(sampleDeadline("observe", start, now)).toBe(now + 390_000);
+  expect(sampleDeadline("observe", start, now + 110_000)).toBe(now + 435_000);
+  expect(() => sampleDeadline("observe", start, now + 396_000)).toThrow();
+  expect(() => sampleDeadline("baseline", start, now - 1)).toThrow();
+  expect(() => sampleDeadline("baseline", undefined, now)).toThrow();
 });

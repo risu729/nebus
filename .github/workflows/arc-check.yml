@@ -36,6 +36,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Reserve time for metrics cleanup
+        if: ${{ inputs.phase == 'baseline' || inputs.phase == 'observe' }}
+        run: |-
+          started=$(date +%s)
+          echo "ARC_JOB_START=${started}" >> "${GITHUB_ENV}"
       - name: Check out source
         uses: actions/checkout@v7.0.1
         with:
