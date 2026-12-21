@@ -95,6 +95,6 @@ spec:
                 memory: 3Gi
                 ephemeral-storage: 4Gi
               limits:
-                cpu: 500m
+                cpu: 400m
                 memory: 4Gi
                 ephemeral-storage: 7Gi
