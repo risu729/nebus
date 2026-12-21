@@ -88,8 +88,13 @@ steps = (picked) {
     check = "bun .github/scripts/check-arc.js"
   }
   ["arc-stats"] = new Step {
-    glob = List(".github/scripts/arc-stats*.js", ".github/scripts/probe-arc.js")
-    check = "bun test ./.github/scripts/arc-stats.test.js"
+    glob =
+      List(
+        ".github/scripts/arc-*.js",
+        ".github/scripts/probe-arc.js",
+        ".github/workflows/arc-check.yml",
+      )
+    check = "bun test ./.github/scripts/arc-*.test.js"
   }
   ["arc-tests"] = new Step {
     glob =

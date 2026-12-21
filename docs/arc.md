@@ -2,19 +2,9 @@
 
 [The pilot](https://github.com/risu729/nebus/issues/194) uses
 [Actions Runner Controller (ARC)](https://docs.github.com/en/actions/concepts/runners/actions-runner-controller)
-for [infra](https://github.com/risu729/infra) only. The controller and network
-policies are live. The
-[cluster root](../kubernetes/clusters/nebus/kustomization.yaml) now includes the
-[scale set reconciliation](../kubernetes/clusters/nebus/arc-runners.yaml).
-Verify registration and the first GitHub jobs in the pilot issue. The
-[preflight](#preflight-on-2026-12-20) tested unregistered pods.
-
-At 01:33 UTC (10:33 JST) on 2026-12-21 the owner confirmed installing the
-private App with the [permissions below](#activate-the-pilot) on infra alone.
-Only the SOPS-encrypted Secret was handed off. The
-[resource list](../kubernetes/arc/runners/kustomization.yaml) includes it
-before the HelmRelease. Flux decrypts it with the cluster identity.
-A valid SOPS envelope alone does not prove that GitHub accepts the key.
+for [infra](https://github.com/risu729/infra) only. The
+[scale set is active](#activation-on-2026-12-21) and GitHub has assigned the
+first jobs. Track job results, cleanup and load measurements in the pilot issue.
 
 ## Planned workflow migration
 
@@ -25,18 +15,20 @@ hosted runners. Neither a reset nor an ARC outage
 switches jobs automatically. Keep the public nebus workflows on GitHub-hosted
 runners for [independent recovery](flux.md#recover-without-arc).
 
-The [migration](https://github.com/risu729/nebus/issues/195) uses
-[one infra PR](https://github.com/risu729/infra/pull/566). Route all eight
-regular jobs and both manual pilot jobs directly to `nebus-infra` without
-an opt-in variable or hosted fallback. Keep existing
-permissions, environments, required checks and approval rules throughout.
+At 01:49 UTC (10:49 JST) the owner confirmed that other infra PRs must
+continue during testing. Split the
+[migration](https://github.com/risu729/nebus/issues/195) into two PRs.
+Keep existing permissions, environments, required checks and approval rules.
 
-The merge puts Terraform and Gateway jobs on ARC immediately. Reserve a
-window clear of the Monday Gateway update at 03:23 UTC (12:23 JST).
-Arrange [load measurement](#measure-and-drain) in advance. Coordinate a pause
-on other infra PR updates, merges, retries and dispatches from registration
-through the [pilot](#activate-the-pilot). Operators must enforce this pause.
-A failed pilot does not prevent jobs with infrastructure access from starting.
+1. The [read-only checks and pilot](https://github.com/risu729/infra/pull/591)
+   target `nebus-infra` for CI verification, root selection, Terraform plan
+   policy and both manual pilot jobs. Leave all three Terraform provider jobs
+   and both Gateway blocklist jobs on their existing GitHub-hosted runners
+   throughout the pilot.
+2. Move the [remaining five jobs](https://github.com/risu729/infra/pull/566)
+   to ARC only after the pilot, cleanup and [load checks](#measure-and-drain)
+   pass. Each migrated job selects the scale set directly without an opt-in
+   variable or hosted fallback.
 
 ## Boundaries
 
@@ -181,11 +173,44 @@ in 1 second and reached Ready in 7–8 seconds from creation. The second sample
 showed 10.8–11.0 MiB working set per probe. Cleanup and cluster checks passed.
 Neither run measured GitHub queueing, runner registration or build time.
 
+## Activation on 2026-12-21
+
+At 01:33 UTC (10:33 JST) the owner confirmed installing the private App with
+the [permissions below](#activate-the-pilot) on infra alone. Only the
+SOPS-encrypted Secret was handed off. The
+[resource list](../kubernetes/arc/runners/kustomization.yaml) includes it
+before the HelmRelease. Flux decrypts it with the cluster identity.
+
+At 01:42 UTC (10:42 JST) the owner verified the
+[independent cluster backup](bootstrap.md#10-age-key-pair), confirmed fork PR
+workflows were disabled and found no other runner matching `nebus-infra`.
+Before activation the queue was empty. The
+[final preflight](https://github.com/risu729/nebus/actions/runs/50709386891)
+observed three unregistered probes Ready 12.5 seconds after Job submission.
+
+The [activation PR](https://github.com/risu729/nebus/pull/239) merged at
+01:47 UTC (10:47 JST), adding the
+[scale set reconciliation](../kubernetes/clusters/nebus/arc-runners.yaml) to
+the [cluster root](../kubernetes/clusters/nebus/kustomization.yaml).
+[Flux](https://github.com/risu729/nebus/actions/runs/50710303338),
+[isolation](https://github.com/risu729/nebus/actions/runs/50709842256)
+and [idle postflight](https://github.com/risu729/nebus/actions/runs/50710201687)
+passed. The listener was Ready. The runner account could neither read Secrets
+nor create pods. The probe pod was removed.
+
+GitHub assigned the
+[first infra jobs](https://github.com/risu729/infra/actions/runs/50710680132) to
+ARC. All three required active checks passed on different runners. The
+[read-only PR](https://github.com/risu729/infra/pull/591) merged and
+[main verification](https://github.com/risu729/infra/actions/runs/50711196688)
+passed. The manual pilot, cancellation and load tests require separate
+verification.
+
 ## Before registering the scale set
 
 Confirm the independent [cluster identity backup](bootstrap.md#10-age-key-pair).
-Check the following in GitHub before activating the set. The available API
-access could not establish the effective fork policy.
+Check the following in GitHub before activating a new set. Confirm the
+effective fork policy in the UI if the API cannot return it.
 
 - In
   [infra Actions settings](https://github.com/risu729/infra/settings/actions),
@@ -196,14 +221,16 @@ access could not establish the effective fork policy.
   [runner settings](https://github.com/risu729/infra/settings/actions/runners),
   check for a competing runner or scale set matching `nebus-infra`. Inspect
   [workflow runs](https://github.com/risu729/infra/actions) for queued or
-  in-progress work. An older job targeting this label could start as soon as the
-  listener connects.
+  in-progress jobs targeting the same label. An older job could start as
+  soon as the listener connects.
 
 Stop if any check is uncertain, untrusted code can run, another runner can
-claim the label or jobs are still pending. Do not change access or bypass
-protections to proceed.
+claim the label or jobs targeting the label are pending. Do not change
+access or bypass protections to proceed.
 
 ## Activate the pilot
+
+Steps 1–4 cover the first installation. For an active set, start at step 5.
 
 1. Confirm Flux and isolation are healthy and `arc` is Ready. Run
    [ARC check](../.github/workflows/arc-check.yml) from protected `main` with
@@ -256,8 +283,7 @@ protections to proceed.
    mise exec -- bun .github/scripts/check-sops.js kubernetes/arc/runners/github-app.sops.yaml
    ```
 
-4. Complete the [registration checks](#before-registering-the-scale-set)
-   during the [migration window](#planned-workflow-migration).
+4. Complete the [registration checks](#before-registering-the-scale-set).
    In a separate nebus PR, add the
    encrypted `github-app.sops.yaml` to the
    [runner resources](../kubernetes/arc/runners/kustomization.yaml) and add
@@ -283,9 +309,8 @@ protections to proceed.
    three-minute deadline and a one-minute cleanup TTL in case the hosted
    workflow itself is cancelled.
 
-6. As the owner, push the reviewed final commit to the owner-authored
-   [infra PR](https://github.com/risu729/infra/pull/566) after registration to
-   trigger a fresh `pull_request` event with action `synchronize`. Keep the
+6. Use an owner-authored [pilot PR](https://github.com/risu729/infra/pull/591)
+   and have the owner submit its final revision after registration. Keep the
    entire PR clear of Terraform root changes. Verify configuration,
    `Select changed roots` and the Terraform plan policy all ran successfully
    on ARC for that head. A different sender may skip selection without
@@ -298,23 +323,64 @@ protections to proceed.
    `nebus-burst`. Confirm checkout,
    cold tool installation, read-only checks and synthetic cache and artifact
    round trips on distinct pods. Cancel another dispatch while running. Wait for
-   cleanup and repeat postflight after both success and cancellation. Start a
-   fresh dispatch after cancellation. If a cancelled run leaves a pod behind,
+   cleanup and repeat postflight when idle after both success and cancellation.
+   Start a fresh dispatch after cancellation. If a cancelled run leaves
+   its pod behind,
    drain the set and check the runner and listener conditions privately. Restore
    controller reconciliation before trying again.
 
-8. Resume other infra work only after the serial run, burst, cancellation,
-   cleanup and [load checks](#measure-and-drain) pass. If the next scheduled
-   run could overtake an incomplete pilot, [drain the set](#measure-and-drain).
-   Verify plans, applies and Gateway updates during authorized operations.
-   Never trigger a production write just to test a runner.
+8. After the serial run, burst, cancellation, cleanup and
+   [load checks](#measure-and-drain) pass, repeat the PR and `main` checks for
+   the
+   [provider and Gateway migration](https://github.com/risu729/infra/pull/566).
+   Allow time for the Monday Gateway update at 03:23 UTC (12:23 JST). Verify
+   plans, applies and Gateway updates during authorized operations. Never
+   trigger a production write just to test a runner.
 
 ## Measure and drain
 
 The [preflight samples](#reading-preflight-measurements) do not measure
 control plane histograms or runner resource use during a build. Confirm
-coverage on all three nodes before starting. If evidence is missing, keep
-normal work on hold.
+coverage on all three nodes before starting. Other PRs can run throughout.
+Compare GitHub job start and completion times for each attempt with pod
+lifetimes. Record overlap with other jobs. Exclude pods serving other PRs
+when counting concurrent pilot jobs or checking for leftover pods.
+If attribution or coverage is uncertain, repeat the trial before migrating
+the remaining jobs.
+
+Dispatch [ARC check](../.github/workflows/arc-check.yml) from protected
+`main` with `phase=baseline` for about 40 seconds without a runner. Use
+`phase=observe` for about 390 seconds while the pilot runs. Start the
+[observer](../.github/scripts/arc-observe.js) before starting the load.
+Check that the printed sample times (Unix milliseconds) cover the jobs
+being compared. Use separate windows for the writer and readers if necessary.
+A passing observation alone does not establish which jobs ran.
+
+- The hosted job uses the existing short-lived admin kubeconfig. These
+  phases do not launch probes, add permissions or change cluster resources.
+  No observer credentials go to the runners.
+- At each boundary, verify the Flux revision and listener. Check the
+  [static API server pods](https://github.com/siderolabs/talos/blob/v1.14.8/internal/app/machined/pkg/controllers/k8s/internal/k8stemplates/apiserver.go)
+  against their
+  [Node owners](https://github.com/kubernetes/kubernetes/blob/v1.37.4/pkg/kubelet/pod/mirror_client.go).
+  Use temporary IPv4 loopback forwards to port 2381 on their host network to
+  read only etcd metrics. Query the Kubernetes `/metrics` endpoint in batches of
+  three, up to three batches. Omni may reuse a backend. Require three distinct
+  process starts in both snapshots of each service and compare the same
+  processes across snapshots.
+- The [histogram check](../.github/scripts/arc-histograms.js) subtracts
+  cumulative buckets before aggregating mutating API requests. It rejects
+  missing series, resets and empty intervals. Require no slow applies. The
+  [WAL buckets](https://github.com/etcd-io/etcd/blob/v3.7.4/server/storage/wal/metrics.go)
+  straddle the
+  [one-second warning threshold](https://github.com/etcd-io/etcd/blob/v3.7.4/server/storage/wal/wal.go).
+  Conservatively flag any observation above 512 ms.
+- Every ten seconds, [sample](../.github/scripts/arc-usage.js) the three
+  kubelet summaries and match runner pods by UID. Report sampled maxima
+  per node and per runner, minima for available space, counts and health
+  flags only. No pod names or raw metrics are printed. Samples can miss
+  brief peaks and pods. Cross-check missing samples and scheduling delays
+  with the job timeline. Repeat an incomplete or mixed baseline.
 
 Record idle, single-job and `nebus-burst` runs in the pilot issue. Include
 queue-to-start time, peak CPU, memory and ephemeral storage, cold extraction
@@ -325,7 +391,7 @@ leader changes, slow writes, restarts or evictions. Stop at a regression.
 Collect a baseline before the burst. Reassess the quotas and placement before
 adding storage workloads or increasing concurrency.
 
-If ARC fails, expect infra checks to queue. Use the
+If ARC fails, expect checks targeting `nebus-infra` to queue. Use the
 [hosted nebus checks](delivery.md) and
 [Omni recovery](flux.md#recover-without-arc) to restore the set independently of
 infra. Recheck pending jobs and retry failed checks on the current head. To

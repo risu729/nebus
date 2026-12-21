@@ -4,11 +4,13 @@ name: ARC check
   workflow_dispatch:
     inputs:
       phase:
-        description: Check before enabling the set or after the pilot drains
+        description: Check isolation or measure idle and active windows
         type: choice
         options:
           - preflight
           - postflight
+          - baseline
+          - observe
 
 concurrency:
   group: arc-check
@@ -42,7 +44,8 @@ jobs:
         uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.12
-      - name: Check controller and run a disposable job
+          cache: false
+      - name: Check ARC and the cluster
         env:
           OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
           OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
@@ -59,5 +62,13 @@ jobs:
             --service-account --user arc-check --ttl 10m > /dev/null
           unset OMNI_SERVICE_ACCOUNT_KEY
           bash .github/scripts/check-cluster.sh
-          bun .github/scripts/probe-arc.js "${PHASE}"
+          case "${PHASE}" in
+            preflight | postflight)
+              bun .github/scripts/probe-arc.js "${PHASE}"
+              ;;
+            baseline | observe)
+              bun .github/scripts/arc-observe.js "${PHASE}"
+              ;;
+            *) exit 1 ;;
+          esac
           bash .github/scripts/check-cluster.sh
