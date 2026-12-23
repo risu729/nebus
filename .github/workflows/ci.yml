@@ -56,7 +56,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.12
+          version: 2026.12.15
       - name: Test OCI plan policy
         run: bash .github/scripts/oci-test.sh
       - name: Test readiness and enrollment offline
@@ -109,7 +109,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.12
+          version: 2026.12.15
       - name: Plan with read-only credentials
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
