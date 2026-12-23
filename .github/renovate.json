@@ -49,6 +49,13 @@
       "automerge": false
     },
     {
+      "description": "The mise version in workflows only changes the tool manager that installs the locked tools, so it automerges in the Omni, Flux, isolation and ARC workflows too (owner, 2026-12-23 21:36 UTC (2026-12-24 06:36 JST)). Matches the preset's rule for with.version.",
+      "matchManagers": ["github-actions"],
+      "matchDatasources": ["github-release-attachments"],
+      "matchPackageNames": ["jdx/mise"],
+      "automerge": true
+    },
+    {
       "description": "Keep the operator, its chart, the CLI and the validation manifests aligned.",
       "matchPackageNames": [
         "controlplaneio-fluxcd/flux-operator",

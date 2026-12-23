@@ -154,7 +154,8 @@ interception.
   includes `omni:check`. Nothing on a PR reaches Omni.
 - Main: [`omni.yml`](../.github/workflows/omni.yml) runs after a merge that
   touches `omni/` or the workflow, and on manual dispatch. Tool updates in the
-  mise files do not sync: they change no cluster state, and
+  mise files do not sync, and a mise version update in the workflow syncs the
+  unchanged template: they change no cluster state, and
   `Check configuration and documentation` validates the template with the new
   `omnictl` and Helm on their PRs. In environment `omni` (`main` only, no
   required reviewer;
