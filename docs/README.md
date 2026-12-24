@@ -8,6 +8,7 @@
 | [Infrastructure](infrastructure.md) | OpenTofu for the network, Talos image and nodes |
 | [Cluster](cluster.md) | Omni cluster template, Cilium, connectivity and load tests |
 | [Workload design and evidence](platform.md) | Recovery, authentication boundaries and capacity assumptions |
+| [Application tunnel](tunnel.md) | How HTTP traffic from the internet reaches applications, and the connector's token |
 | [Vaultwarden research](vaultwarden.md) | Findings and open points before a design is chosen |
 | [Flux delivery](flux.md) | Ownership, bootstrap, reconciliation and recovery through Omni |
 | [Pod isolation](isolation.md) | Metadata deny, namespace policy and dual-stack checks |
@@ -55,7 +56,6 @@ deployed and verified.
   runners for recovery.
 - **Ingress and storage.** The
   [application tunnel](https://github.com/risu729/nebus/issues/196),
-  [Gateway](https://github.com/risu729/nebus/issues/197),
   [persistent storage](https://github.com/risu729/nebus/issues/198) and
   [database restore](https://github.com/risu729/nebus/issues/199) are tracked
   alongside the

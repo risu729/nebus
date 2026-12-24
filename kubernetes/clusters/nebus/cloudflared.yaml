@@ -1,0 +1,21 @@
+# Include this in the cluster root only alongside the encrypted token.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cloudflared
+  namespace: flux-system
+spec:
+  interval: 10m
+  serviceAccountName: kustomize-controller
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./kubernetes/cloudflared
+  dependsOn:
+    - name: isolation
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  prune: true
+  wait: true

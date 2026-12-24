@@ -131,7 +131,7 @@ Where to start:
   - HTTP traffic enters through a Cilium Gateway (Gateway API) behind
     `cloudflared`, and HTTPRoutes in this repository route it.
     CiliumNetworkPolicies let only `cloudflared` reach the Gateway and only the
-    Gateway reach the applications.
+    Gateway reach the applications. (Changed on 2026-12-24; see below.)
   - Talos workload isolation stays on. Omni generates it for clusters created on
     Talos 1.14 (`SecurityProfileConfig` with `workloadIsolation: true`, the
     Talos machinery default), so the template does not set it and phase 3 checks
@@ -209,6 +209,18 @@ Where to start:
   failed was the WAL fsync p99 (10.3 ms against 10 ms in scenario 3) and etcd's
   warnings in scenarios 4 and 5. Recreating the cluster with `nebus-1` as the
   only control plane would give that up for the loss of etcd's redundancy.
+- 2026-12-24 14:39 UTC (23:39 JST): there is no Cilium Gateway. `cloudflared`
+  sends each hostname directly to the application's Service, and the rules are
+  part of the tunnel's configuration in
+  [infra](https://github.com/risu729/infra). CiliumNetworkPolicies let only
+  `cloudflared` reach a published application, and let `cloudflared` reach only
+  published applications. The tunnel already routes by hostname and path. A
+  Gateway would add a component to every request, restart Cilium on all nodes
+  and depend on an operator with an
+  [open startup problem](https://github.com/cilium/cilium/issues/48083). In
+  exchange, publishing an application needs a change in infra as well as here.
+  Reconsider it if that becomes a burden, or if requests must be split between
+  versions of an application ([application tunnel](../tunnel.md)).
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that

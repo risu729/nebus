@@ -53,9 +53,9 @@ Source links below use the 1.38.0 commit.
 
 `IP_HEADER_TRUSTED_PROXIES` defaults to
 [`local`](https://github.com/dani-garcia/vaultwarden/blob/d9c15a57f626348db121e48341e2a4c6b56b5547/src/config.rs#L738-L743),
-which accepts the header from any private address. Every pod qualifies. Name the
-Gateway's addresses in addition to the
-[network policy](platform.md#where-to-authenticate).
+which accepts the header from any private address. Every pod qualifies. The
+connector's pod addresses change, so rely on the
+[network policy](tunnel.md#publish-an-application) to admit only the connector.
 
 Native clients cannot complete an interactive Access login. Protect the general
 route with the application's own controls. A passkey used to sign in is bound to
