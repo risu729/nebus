@@ -9,8 +9,10 @@ bash .github/scripts/check-cluster.sh
 connectors() { kubectl -n cloudflared "$@"; }
 redact() {
 	sed -E '
+		/Updated to new configuration/d
 		s/[0-9]{1,3}(\.[0-9]{1,3}){3}/<ip>/g
 		s/[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,}/<ip>/g
+		s/[0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4})*::[0-9a-fA-F]*/<ip>/g
 		s/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/<uuid>/g
 		s/cloudflared-[0-9a-z]+(-[0-9a-z]{5})?/<pod>/g
 		s/[A-Za-z0-9+\/=_-]{40,}/<long>/g
@@ -30,7 +32,7 @@ diagnose() {
 		"\(.lastTimestamp // .eventTime) x\(.count // 1) \(.type) \(.reason): \(.message)"' | redact
 	for pod in $(connectors get pods -o json | jq -r '.items[].metadata.name'); do
 		for options in --previous=false --previous; do
-			if log=$(kubectl -n cloudflared logs "${pod}" --limit-bytes=6000 "${options}" 2>&1); then
+			if log=$(kubectl -n cloudflared logs "${pod}" --limit-bytes=12000 "${options}" 2>&1); then
 				echo "Start of a connector log (${options}):"
 				redact <<<"${log}"
 			fi
