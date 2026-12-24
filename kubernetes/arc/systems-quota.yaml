@@ -1,4 +1,4 @@
-# Room for controller and listener overlap during an update.
+# Room for the controller and both listeners to overlap during an update.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -6,10 +6,10 @@ metadata:
   namespace: arc-systems
 spec:
   hard:
-    pods: '4'
-    requests.cpu: 400m
-    limits.cpu: '2'
-    requests.memory: 512Mi
-    limits.memory: 1Gi
-    requests.ephemeral-storage: 256Mi
-    limits.ephemeral-storage: 1Gi
+    pods: '6'
+    requests.cpu: 500m
+    limits.cpu: 2500m
+    requests.memory: 640Mi
+    limits.memory: 1280Mi
+    requests.ephemeral-storage: 384Mi
+    limits.ephemeral-storage: 1536Mi

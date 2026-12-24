@@ -35,44 +35,86 @@ assert.match(image.image, /@sha256:[a-f0-9]{64}$/);
 assert(
   image.env.some((v) => v.name === "CONTROLLER_MANAGER_CONTAINER_IMAGE" && v.value === image.image),
 );
-const runners = render("kubernetes/arc/runners/set.yaml");
-assert.equal(controller.version, runners.version);
-const set = runners.workload;
-assert.equal(set.metadata.name, "nebus-infra");
-assert.equal(set.spec.githubConfigUrl, "https://github.com/risu729/infra");
-assert.equal(set.spec.githubConfigSecret, "arc-github-app");
-assert.equal(set.spec.minRunners ?? 0, 0);
 const quota = parse("kubernetes/arc/jobs-quota.yaml");
-assert.equal(runners.release.spec.serviceAccountName, "arc-installer");
-assert.equal(runners.release.spec.storageNamespace, "arc-runners");
-assert(set.spec.maxRunners === 0 || set.spec.maxRunners === Number(quota.spec.hard.pods));
-checkPod(set.spec.listenerTemplate.spec, "listener");
-const pod = set.spec.template.spec;
-const runner = checkPod(pod, "runner");
-assert.equal(pod.automountServiceAccountToken, false);
-assert.equal(pod.securityContext.runAsUser, 1001);
-assert.equal(pod.nodeSelector["kubernetes.io/arch"], "arm64");
-assert.equal(pod.restartPolicy, "Never");
-assert(
-  pod.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution.some(
-    (term) =>
-      term.topologyKey === "kubernetes.io/hostname" &&
-      term.labelSelector.matchLabels["actions-ephemeral-runner"] === "True",
-  ),
+const sets = [
+  { file: "set.yaml", name: "nebus-infra" },
+  { file: "terraform-set.yaml", name: "nebus-infra-terraform" },
+].map(({ file, name }) => {
+  const runners = render("kubernetes/arc/runners/" + file);
+  assert.equal(controller.version, runners.version);
+  const set = runners.workload;
+  assert.equal(set.metadata.name, name);
+  assert.equal(set.spec.githubConfigUrl, "https://github.com/risu729/infra");
+  assert.equal(set.spec.githubConfigSecret, "arc-github-app");
+  assert.equal(set.spec.minRunners ?? 0, 0);
+  assert.equal(runners.release.spec.serviceAccountName, "arc-installer");
+  assert.equal(runners.release.spec.storageNamespace, "arc-runners");
+  checkPod(set.spec.listenerTemplate.spec, "listener");
+  const pod = set.spec.template.spec;
+  const runner = checkPod(pod, "runner");
+  assert.equal(pod.automountServiceAccountToken, false);
+  assert.equal(pod.securityContext.runAsUser, 1001);
+  assert.equal(pod.nodeSelector["kubernetes.io/arch"], "arm64");
+  assert.equal(pod.restartPolicy, "Never");
+  assert(
+    pod.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution.some(
+      (term) =>
+        term.topologyKey === "kubernetes.io/hostname" &&
+        term.labelSelector.matchLabels["actions-ephemeral-runner"] === "True",
+    ),
+  );
+  assert(!(pod.initContainers || runner.envFrom || runner.env || runner.volumeDevices));
+  assert.deepEqual(pod.volumes, [
+    { name: "scratch", emptyDir: { medium: "Memory", sizeLimit: "3Gi" } },
+  ]);
+  assert.deepEqual(runner.volumeMounts, [
+    { name: "scratch", mountPath: "/home/runner/_work", subPath: "work" },
+    { name: "scratch", mountPath: "/home/runner/.local", subPath: "local" },
+    { name: "scratch", mountPath: "/home/runner/.cache", subPath: "cache" },
+    { name: "scratch", mountPath: "/tmp", subPath: "tmp" },
+  ]);
+  assert.match(
+    runner.image,
+    /^ghcr\.io\/actions\/actions-runner:\d+\.\d+\.\d+@sha256:[a-f0-9]{64}$/,
+  );
+  assert.deepEqual(runner.command, ["/home/runner/run.sh"]);
+  assert(
+    runners.objects.some(
+      (o) => o.kind === "ServiceAccount" && o.metadata.name === pod.serviceAccountName,
+    ),
+  );
+  return { ...runners, name, set, pod, runner };
+});
+const [general, terraform] = sets;
+// The general set never uses the host of the Terraform set.
+const terraformHost = terraform.pod.nodeSelector["kubernetes.io/hostname"];
+assert.equal(terraformHost, "nebus-1");
+assert.deepEqual(
+  general.pod.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution
+    .nodeSelectorTerms,
+  [
+    {
+      matchExpressions: [
+        { key: "kubernetes.io/hostname", operator: "NotIn", values: [terraformHost] },
+      ],
+    },
+  ],
 );
-assert(!(pod.initContainers || runner.envFrom || runner.env || runner.volumeDevices));
-assert.deepEqual(pod.volumes, [
-  { name: "scratch", emptyDir: { medium: "Memory", sizeLimit: "3Gi" } },
-]);
-assert.deepEqual(runner.volumeMounts, [
-  { name: "scratch", mountPath: "/home/runner/_work", subPath: "work" },
-  { name: "scratch", mountPath: "/home/runner/.local", subPath: "local" },
-  { name: "scratch", mountPath: "/home/runner/.cache", subPath: "cache" },
-  { name: "scratch", mountPath: "/tmp", subPath: "tmp" },
-]);
-assert.match(runner.image, /^ghcr\.io\/actions\/actions-runner:\d+\.\d+\.\d+@sha256:[a-f0-9]{64}$/);
-assert.deepEqual(runner.command, ["/home/runner/run.sh"]);
-for (const obj of [...controller.objects, ...runners.objects]) {
+assert.equal(general.runner.image, terraform.runner.image);
+// The quota must admit every runner, and no more unless a set is drained at zero.
+const drained = sets.some(({ set }) => set.spec.maxRunners === 0);
+const cores = (value) =>
+  String(value).endsWith("m") ? parseInt(value, 10) : Math.round(Number(value) * 1000);
+for (const [key, used] of [
+  ["pods", () => 1000],
+  ["requests.cpu", ({ runner }) => cores(runner.resources.requests.cpu)],
+  ["limits.cpu", ({ runner }) => cores(runner.resources.limits.cpu)],
+]) {
+  const total = sets.reduce((sum, s) => sum + s.set.spec.maxRunners * used(s), 0);
+  const hard = cores(quota.spec.hard[key]);
+  assert(drained ? total <= hard : total === hard, "Runner quota does not match: " + key);
+}
+for (const obj of [...controller.objects, ...sets.flatMap((s) => s.objects)]) {
   assert(!obj.kind.startsWith("Cluster"));
   if (obj.kind === "RoleBinding") {
     assert.deepEqual(obj.subjects, [
@@ -80,14 +122,9 @@ for (const obj of [...controller.objects, ...runners.objects]) {
     ]);
   }
 }
-assert(
-  runners.objects.some(
-    (o) => o.kind === "ServiceAccount" && o.metadata.name === pod.serviceAccountName,
-  ),
-);
 // Kubernetes rejects a Role that grants more than its installer holds.
 const installer = parse("kubernetes/arc/runners/installer-role.yaml");
-for (const role of runners.objects.filter((o) => o.kind === "Role")) {
+for (const role of sets.flatMap((s) => s.objects).filter((o) => o.kind === "Role")) {
   assert.equal(role.metadata.namespace, installer.metadata.namespace);
   for (const { apiGroups, resources, verbs } of role.rules) {
     for (const group of apiGroups) {
@@ -118,7 +155,7 @@ function unchanged(rendered, expected, allowAbsent = false) {
   const resources = rendered.filter(
     (d) => d.kind === expected.kind && d.metadata.name === expected.metadata.name,
   );
-  if (allowAbsent && !rendered.some((d) => d.kind === expected.kind)) return;
+  if (allowAbsent && !resources.length) return;
   assert.equal(resources.length, 1);
   const [actual] = resources;
   assert(
@@ -129,12 +166,17 @@ function unchanged(rendered, expected, allowAbsent = false) {
 }
 const deployed = build("kubernetes/arc");
 assert.equal(deployed.filter((d) => d.kind === "HelmRelease").length, 1);
-assert(installerObjects.filter((d) => d.kind === "HelmRelease").length <= 1);
+assert(installerObjects.filter((d) => d.kind === "HelmRelease").length <= sets.length);
 unchanged(deployed, controller.release);
 unchanged(deployed, parse("kubernetes/arc/source.yaml"));
 unchanged(deployed, quota);
-// During drain the scale-set HelmRelease is removed before its dependencies.
-unchanged(installerObjects, runners.release, true);
+// During drain a scale-set HelmRelease is removed before its dependencies.
+for (const { release } of sets) unchanged(installerObjects, release, true);
+assert(
+  installerObjects
+    .filter((d) => d.kind === "HelmRelease")
+    .every((d) => sets.some(({ release }) => release.metadata.name === d.metadata.name)),
+);
 const appFile = runnerPath + "/github-app.sops.yaml";
 const children = root.filter((d) => d.kind === "Kustomization");
 const pathOf = (d) => posix.normalize(d.spec.path).replace(/\/$/, "");
@@ -175,8 +217,8 @@ if (active) {
   assert.deepEqual(k.spec.dependsOn, [{ name: "arc" }]);
   assert.deepEqual(k.spec.decryption, { provider: "sops", secretRef: { name: "sops-age" } });
   const secret = installerObjects.find((d) => d.kind === "Secret");
-  assert.equal(secret.metadata.name, set.spec.githubConfigSecret);
-  assert.equal(secret.metadata.namespace, set.metadata.namespace);
+  assert.equal(secret.metadata.name, general.set.spec.githubConfigSecret);
+  assert.equal(secret.metadata.namespace, general.set.metadata.namespace);
   assert.deepEqual(Object.keys(secret.data).sort(), [
     "github_app_id",
     "github_app_installation_id",
@@ -196,12 +238,13 @@ assertInactive(
       assert.ok(
         item.spec.targetNamespace !== "arc-runners" &&
           item.spec.chartRef?.name !== "nebus-infra" &&
-          item.spec.releaseName !== "nebus-infra",
+          !sets.some(({ name }) => item.spec.releaseName === name),
         message,
       );
     }
     assert.ok(item.kind !== "AutoscalingRunnerSet", message);
-    if (item.kind === "Secret") assert.notEqual(item.metadata?.name, set.spec.githubConfigSecret);
+    if (item.kind === "Secret")
+      assert.notEqual(item.metadata?.name, general.set.spec.githubConfigSecret);
   },
   links[0],
 );

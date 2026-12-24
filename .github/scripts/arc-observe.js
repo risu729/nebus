@@ -12,6 +12,7 @@ import { usageTracker } from "./arc-usage.js";
 
 const run = promisify(execFile);
 const names = ["nebus-1", "nebus-2", "nebus-3"];
+const terraformHost = "nebus-1";
 const ready = (object) =>
   !object.metadata.deletionTimestamp &&
   object.status.conditions.some((c) => c.type === "Ready" && c.status === "True");
@@ -91,8 +92,8 @@ async function state() {
   const listeners = system.items.filter((p) =>
     p.spec.containers.some((c) => c.name === "listener"),
   );
-  assert.equal(listeners.length, 1);
-  assert(ready(listeners[0]));
+  assert.equal(listeners.length, 2);
+  assert(listeners.every(ready));
   const servers = mirrors(nodes.items, pods.items);
   return { nodes: nodes.items, servers, addresses: apiAddresses(nodes.items, slices.items) };
 }
@@ -400,24 +401,28 @@ async function sample(tracker, nodes) {
   return unscheduled(list.items);
 }
 
-// Extra runners wait while every host already has one.
+// Extra runners wait while every host of their set already has one.
 export function unscheduled(pods) {
-  const hosts = new Set(
+  const busy = new Set(
     pods
       .filter((pod) => !["Succeeded", "Failed"].includes(pod.status?.phase))
       .map((pod) => pod.spec?.nodeName)
       .filter(Boolean),
   );
-  return (
-    hosts.size < names.length &&
-    pods.some((pod) =>
+  return pods.some(
+    (pod) =>
       pod.status?.conditions?.some(
         (condition) =>
           condition.type === "PodScheduled" &&
           condition.status === "False" &&
           condition.reason === "Unschedulable",
+      ) &&
+      names.some(
+        (name) =>
+          !busy.has(name) &&
+          (name === terraformHost) ===
+            (pod.spec?.nodeSelector?.["kubernetes.io/hostname"] === terraformHost),
       ),
-    )
   );
 }
 

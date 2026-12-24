@@ -7,7 +7,12 @@ import { reportPreflight } from "./arc-stats.js";
 
 const ns = "arc-runners";
 const systems = "arc-systems";
-const values = Bun.YAML.parse(readFileSync("kubernetes/arc/runners/set.yaml", "utf8")).spec.values;
+// The set runs on every host with one runner each, except for the host of the
+// Terraform set. Preflight starts this many pods of each set.
+const sets = [
+  { file: "kubernetes/arc/runners/set.yaml", name: "nebus-infra", hosts: 2 },
+  { file: "kubernetes/arc/runners/terraform-set.yaml", name: "nebus-infra-terraform", hosts: 1 },
+].map((set) => ({ ...set, values: Bun.YAML.parse(readFileSync(set.file, "utf8")).spec.values }));
 function kubectl(args, input, timeout) {
   const result = Bun.spawnSync(["kubectl", ...args], {
     stdin: input && Buffer.from(JSON.stringify(input)),
@@ -25,7 +30,7 @@ const create = (object) =>
   JSON.parse(kubectl(["create", "-f", "-", "-o", "json", "--request-timeout=15s"], object));
 
 function checkAccess(account, verb, resource, namespace, allowed, source = ns) {
-  const name = verb === "get" ? values.githubConfigSecret : undefined;
+  const name = verb === "get" ? sets[0].values.githubConfigSecret : undefined;
   const { status } = create({
     apiVersion: "authorization.k8s.io/v1",
     kind: "SubjectAccessReview",
@@ -43,31 +48,40 @@ function checkAccess(account, verb, resource, namespace, allowed, source = ns) {
   assert.equal(status.allowed, allowed);
 }
 
-function checkSet(activated) {
-  const sets = get(ns, "autoscalingrunnersets.actions.github.com").items;
+// Return the runner account of each set.
+function checkSets(activated) {
+  const installed = get(ns, "autoscalingrunnersets.actions.github.com").items;
   const listeners = get(systems, "pods").items.filter((p) =>
     p.spec.containers.some((c) => c.name === "listener"),
   );
   assert.equal(get(ns, "ephemeralrunners.actions.github.com").items.length, 0);
   assert.equal(get(ns, "pods", "-l", "actions-ephemeral-runner=True").items.length, 0);
-  assert.equal(sets.length, activated ? 1 : 0);
-  assert.equal(listeners.length, sets.length);
-  if (!activated) return "default";
-  assert(listeners[0].status.conditions.some((c) => c.type === "Ready" && c.status === "True"));
-  return checkTemplate(sets[0]);
+  assert.equal(installed.length, activated ? sets.length : 0);
+  assert.equal(listeners.length, installed.length);
+  if (!activated) return sets.map(() => "default");
+  for (const { status } of listeners)
+    assert(status.conditions.some((c) => c.type === "Ready" && c.status === "True"));
+  return sets.map((expected) =>
+    checkTemplate(
+      installed.find((set) => set.metadata.name === expected.name),
+      expected,
+    ),
+  );
 }
 
-function checkTemplate(set) {
+function checkTemplate(set, { name, values }) {
   assert.equal(set.apiVersion, "actions.github.com/v1alpha1");
   assert.equal(set.kind, "AutoscalingRunnerSet");
   assert.equal(set.metadata.namespace, ns);
-  assert.equal(set.metadata.name, "nebus-infra");
+  assert.equal(set.metadata.name, name);
   assert.equal(set.spec.githubConfigSecret, values.githubConfigSecret);
   assert.equal(set.spec.githubConfigUrl, values.githubConfigUrl);
   assert.equal(set.spec.maxRunners, values.maxRunners);
   const pod = set.spec.template.spec;
   assert.equal(pod.automountServiceAccountToken, false);
-  assert.equal(pod.serviceAccountName, "nebus-infra-gha-rs-no-permission");
+  assert.equal(pod.serviceAccountName, name + "-gha-rs-no-permission");
+  assert.deepEqual(pod.nodeSelector, values.template.spec.nodeSelector);
+  assert.deepEqual(pod.affinity, values.template.spec.affinity);
   assert.equal(pod.containers.length, 1);
   assert.equal(pod.containers[0].image, values.template.spec.containers[0].image);
   assert.deepEqual(pod.containers[0].resources, values.template.spec.containers[0].resources);
@@ -76,10 +90,10 @@ function checkTemplate(set) {
   return pod.serviceAccountName;
 }
 
-function checkAdmission() {
+function checkAdmission(set) {
   // The App Secret is only referenced by name. Never submit a persistent set.
-  const { workload } = render("kubernetes/arc/runners/set.yaml");
-  checkTemplate(workload);
+  const { workload } = render(set.file);
+  checkTemplate(workload, set);
   const admitted = JSON.parse(
     kubectl(
       [
@@ -95,7 +109,7 @@ function checkAdmission() {
       workload,
     ),
   );
-  checkTemplate(admitted);
+  checkTemplate(admitted, set);
   assert.equal(get(ns, "autoscalingrunnersets.actions.github.com").items.length, 0);
   console.log("The API accepted the scale set in a strict dry run. No set was installed.");
 }
@@ -136,7 +150,7 @@ function pendingStage(pods, count) {
   return "runtime and network checks";
 }
 
-function waitForPods(uid, count, preflight) {
+function waitForPods(uid, count, preflight, values) {
   const deadline = Date.now() + 165_000;
   while (Date.now() < deadline) {
     const pods = get(ns, "pods", "-l", "batch.kubernetes.io/controller-uid=" + uid).items;
@@ -185,9 +199,9 @@ function waitForPods(uid, count, preflight) {
   throw new Error();
 }
 
-function probe(serviceAccountName, preflight) {
-  // Anti-affinity admits one pod on each of the three hosts.
-  const count = preflight ? 3 : 1;
+function probe(serviceAccountName, preflight, { values, hosts }) {
+  // Anti-affinity admits one pod on each host of the set.
+  const count = preflight ? hosts : 1;
   const run = crypto.randomUUID();
   const labels = { "nebus.risu729.io/arc-check": run };
   const selector = "nebus.risu729.io/arc-check=" + run;
@@ -232,7 +246,7 @@ function probe(serviceAccountName, preflight) {
   const name = "job/" + job.metadata.name;
   try {
     stage = "pod admission";
-    const pods = waitForPods(job.metadata.uid, count, preflight);
+    const pods = waitForPods(job.metadata.uid, count, preflight, values);
     if (preflight) {
       try {
         reportPreflight(pods, nodes, submitted, (node) => {
@@ -317,22 +331,24 @@ try {
   );
   assert.deepEqual(quota.status.hard, quota.spec.hard);
   stage = "scale set and cleanup";
-  const account = checkSet(phase === "postflight");
+  const accounts = checkSets(phase === "postflight");
   if (phase === "preflight") {
     stage = "scale set server dry run";
-    checkAdmission();
+    for (const set of sets) checkAdmission(set);
   }
   stage = "runner permissions";
-  for (const target of [ns, systems, "flux-system"]) {
-    checkAccess(account, "get", "secrets", target, false);
-    checkAccess(account, "list", "secrets", target, false);
-    checkAccess(account, "create", "pods", target, false);
+  for (const account of new Set(accounts)) {
+    for (const target of [ns, systems, "flux-system"]) {
+      checkAccess(account, "get", "secrets", target, false);
+      checkAccess(account, "list", "secrets", target, false);
+      checkAccess(account, "create", "pods", target, false);
+    }
   }
   checkAccess("arc-controller", "get", "secrets", ns, phase === "postflight", systems);
   checkAccess("arc-controller", "list", "secrets", "flux-system", false, systems);
   console.log("Controller and runner permissions checked. No remaining runner pods.");
   stage = "runner runtime and network";
-  probe(account, phase === "preflight");
+  for (const [index, set] of sets.entries()) probe(accounts[index], phase === "preflight", set);
   console.log(
     "Arm64 startup, tools, DNS, GitHub, metadata, node, API and dual-stack pod checks passed.",
   );

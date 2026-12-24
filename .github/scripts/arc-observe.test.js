@@ -132,7 +132,7 @@ test("a baseline must be idle and a measurement needs healthy runner samples", (
     expect(() => checkUsage("observe", { ...active, ...change }, false)).toThrow();
 });
 
-test("extra runners may wait only while every host has a runner", () => {
+test("extra runners may wait only while every host of their set has a runner", () => {
   const waiting = {
     spec: {},
     status: {
@@ -141,13 +141,22 @@ test("extra runners may wait only while every host has a runner", () => {
     },
   };
   const running = [1, 2, 3].map((n) => ({
-    spec: { nodeName: "host-" + n },
+    spec: { nodeName: "nebus-" + n },
     status: { phase: "Running" },
   }));
+  const terraform = {
+    ...waiting,
+    spec: { nodeSelector: { "kubernetes.io/hostname": "nebus-1" } },
+  };
   expect(unscheduled([...running, waiting])).toBe(false);
   expect(unscheduled(running)).toBe(false);
-  expect(unscheduled([...running.slice(1), waiting])).toBe(true);
-  running[0].status.phase = "Succeeded";
+  expect(unscheduled([...running, waiting, terraform])).toBe(false);
+  // nebus-1 is free.
+  expect(unscheduled([...running.slice(1), waiting])).toBe(false);
+  expect(unscheduled([...running.slice(1), terraform])).toBe(true);
+  // nebus-3 is free.
+  expect(unscheduled([...running.slice(0, 2), terraform])).toBe(false);
+  running[2].status.phase = "Succeeded";
   expect(unscheduled([...running, waiting])).toBe(true);
 });
 
