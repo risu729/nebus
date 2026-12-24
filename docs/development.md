@@ -38,8 +38,8 @@ JST)).
 ## Checks
 
 `hk.pkl` imports the shared preset
-[risu729/repo-checks](https://github.com/risu729/repo-checks) at a release tag and
-picks:
+[risu729/repo-checks](https://github.com/risu729/repo-checks) at a release tag
+and picks:
 
 | Step or group | Checks |
 | --- | --- |
