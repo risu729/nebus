@@ -114,4 +114,30 @@ could not look up Cloudflare's SRV records. The
 probe that allows two minutes. With only two nodes available, an update left its
 extra pod pending while the old pods stayed.
 
-The lab does not cover Arm64, IPv6 or a working tunnel.
+The lab does not cover Arm64, IPv6 or a working tunnel. The cluster test does.
+
+### Cluster on 2026-12-24
+
+[A disposable service](https://github.com/risu729/nebus/pull/280) was published
+at [a temporary hostname](https://github.com/risu729/infra/pull/752) behind
+Access, for the owner only. Both are removed again. The cluster ran Kubernetes
+1.37.4, Cilium 1.20.6 and `cloudflared` 2026.12.2. A browser signed in to Access
+and a client without a session made the requests.
+
+| Check | Result |
+| --- | --- |
+| Connectors | Two on different nodes, `linux_arm64`, four connections each to Osaka |
+| DNS and HTTPS | IPv4 and IPv6 addresses, a valid certificate, HTTP redirected to HTTPS |
+| No session, or an invented token | 302 to the Access login on every path |
+| Signed in | 200 from the application |
+| Signed in, but the rule expects another application's token | 403 with an empty body, so the connector refused it |
+| IPv6 | The client reached Cloudflare over IPv6, and the connector reached a Service with only an IPv6 address |
+| Another pod | [Timeout](https://github.com/risu729/nebus/actions/runs/51650358046) on the IPv4 and the IPv6 Service |
+| One connector shut down normally in [one run](https://github.com/risu729/nebus/actions/runs/51653102229) and [a second](https://github.com/risu729/nebus/actions/runs/51655007902), for about six and a half minutes in total | About one request a second, none failed |
+
+A sudden loss of a connector or its node was not tested.
+
+A replaced connector took about three and a half minutes to connect. The pods'
+MTU is too small for QUIC, so `cloudflared` retries QUIC before it falls back to
+HTTP/2. [A larger MTU](https://github.com/risu729/nebus/pull/288) is proposed
+and not applied.
