@@ -59,7 +59,7 @@ picks:
 | `sops-yaml` | Check generated [SOPS documents](#secrets) without formatting ciphertext |
 | `betterleaks` | Secret scanning |
 | `sops`, `sops-tests` | [SOPS envelope checks](#secrets) and synthetic regression tests |
-| `cloudflared`, `cloudflared-tests` | Offline checks of the [application tunnel](tunnel.md) and its token helper |
+| `cloudflared` | Offline checks of the [application tunnel](tunnel.md) |
 | `renovate` | Shared preset policy and strict configuration validation |
 
 The shared catalog has no OpenTofu group, so `hk.pkl` adds hk's own builtins

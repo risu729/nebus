@@ -5,7 +5,8 @@ Status: synced; cluster `nebus` runs (2026-12-12,
 (2026-12-12); all three nodes stay control planes, with requests and limits on
 every application ([control planes](#control-planes)). The connectivity test
 passes except four TLS interception tests, which fail on the external test
-target, not on this cluster ([Cilium](#cilium)). Nothing runs on it yet: the
+target, not on this cluster ([Cilium](#cilium)). It runs
+[Actions runners](arc.md) and the [application tunnel](tunnel.md). The
 applications and the exit of the Cloudflare virtual network wait in
 [issue 155](https://github.com/risu729/nebus/issues/155),
 [issue 156](https://github.com/risu729/nebus/issues/156) and

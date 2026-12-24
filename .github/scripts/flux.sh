@@ -109,7 +109,12 @@ bootstrap)
 	"${kube[@]}" create --field-manager=kustomize-controller -f "${root}/flux.yaml"
 	check_flux
 	;;
-check) check_flux ;;
+check)
+	check_flux
+	# Ready includes the health of both connector pods.
+	wait_for kustomizations.kustomize.toolkit.fluxcd.io/cloudflared True \
+		'(.status.lastAppliedRevision | endswith(env.GITHUB_SHA))'
+	;;
 recovery)
 	check_flux
 	name="recovery-${GITHUB_RUN_ID:?}"

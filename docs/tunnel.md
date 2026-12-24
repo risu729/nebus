@@ -81,7 +81,8 @@ The two pods always run on different nodes, and a drain evicts one at a time.
 Each keeps its own connections to Cloudflare, so one pod is enough to serve
 traffic. Readiness fails while a pod has no connection. Liveness does not, so
 losing Cloudflare does not restart a running pod. A pod that starts while DNS is
-unavailable exits and is retried.
+unavailable exits and is retried. The manual [Flux check](flux.md) verifies that
+both pods are healthy.
 
 To take everything offline, change the ingress rules in infra to
 `http_status:404`. To roll back a bad connector update, revert it in Git.
