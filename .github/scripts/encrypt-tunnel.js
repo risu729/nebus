@@ -13,36 +13,51 @@ if (
   process.exit(1);
 }
 
-// Read one line without echoing it.
-async function hidden(prompt) {
+// Read without echoing until a line ends and nothing follows for a moment. The
+// rest of a longer paste would otherwise appear on screen and reach the shell.
+function hidden(prompt) {
   const { stdin } = process;
   if (stdin.isTTY) {
     process.stderr.write(prompt);
     stdin.setRawMode(true);
   }
-  let text = "";
-  for await (const chunk of stdin) {
-    text += chunk.toString("utf8");
-    if (text.includes("\u0003")) process.exit(130);
-    if (/[\r\n]/.test(text)) break;
-  }
-  if (stdin.isTTY) {
-    stdin.setRawMode(false);
-    process.stderr.write("\n");
-  }
-  return text;
+  return new Promise((resolve) => {
+    let text = "";
+    let idle;
+    const finish = () => {
+      stdin.pause();
+      if (stdin.isTTY) {
+        stdin.setRawMode(false);
+        process.stderr.write("\n");
+      }
+      resolve(text);
+    };
+    stdin.on("end", finish);
+    stdin.on("data", (chunk) => {
+      text += chunk.toString("utf8");
+      if (text.includes("\u0003")) process.exit(130);
+      clearTimeout(idle);
+      if (/[\r\n]/.test(text)) idle = setTimeout(finish, 1000);
+    });
+  });
 }
+
+const canonical = (value) =>
+  typeof value === "string" &&
+  value !== "" &&
+  Buffer.from(value, "base64").toString("base64") === value;
 
 try {
   const rules = Bun.YAML.parse(readFileSync(".sops.yaml", "utf8")).creation_rules;
   const { flux } = targets(rules);
-  // Accept the token alone or the dashboard's whole install command.
+  // Accept the token alone or inside the dashboard's install command.
   const found = (await hidden("Tunnel token: ")).match(/eyJ[A-Za-z0-9+/]+=*/g);
   if (found?.length !== 1) throw new Error();
   const [token] = found;
+  if (!canonical(token)) throw new Error();
   // The payload names its account and tunnel, so another tunnel's token fails.
   const { a, t, s } = JSON.parse(Buffer.from(token, "base64").toString("utf8"));
-  if (a !== account || t !== tunnel || !s) throw new Error();
+  if (a !== account || t !== tunnel || !canonical(s)) throw new Error();
   const input = {
     apiVersion: "v1",
     data: { token: Buffer.from(token, "utf8").toString("base64") },

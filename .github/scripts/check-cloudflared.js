@@ -1,6 +1,7 @@
 // Validate the application tunnel without a cluster or private key.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { BlockList } from "node:net";
 import { assertInactive } from "./check-inactive.js";
 
 const root = "kubernetes/clusters/nebus";
@@ -70,4 +71,44 @@ for (const rule of policy.egress) {
   for (const target of rule.toEndpoints ?? []) {
     assert.ok(target.matchLabels["k8s:io.kubernetes.pod.namespace"]);
   }
+}
+const [internet, ...others] = policy.egress.filter((rule) => rule.toCIDRSet);
+assert.equal(others.length, 0);
+assert.deepEqual(internet.toPorts, [
+  {
+    ports: [
+      { port: "7844", protocol: "UDP" },
+      { port: "7844", protocol: "TCP" },
+      { port: "443", protocol: "TCP" },
+    ],
+  },
+]);
+const family = (ip) => (ip.includes(":") ? "ipv6" : "ipv4");
+const contains = (cidr, ip) => {
+  const [address, bits] = cidr.split("/");
+  const list = new BlockList();
+  list.addSubnet(address, Number(bits), family(address));
+  return list.check(ip, family(ip));
+};
+const allows = (ip) =>
+  internet.toCIDRSet.some(
+    ({ cidr, except }) => contains(cidr, ip) && !except.some((range) => contains(range, ip)),
+  );
+for (const ip of ["1.1.1.1", "198.41.192.1", "2606:4700:a0::1"]) assert.ok(allows(ip), ip);
+for (const ip of [
+  "10.0.0.1",
+  "100.96.0.1",
+  "127.0.0.1",
+  "169.254.169.254",
+  "172.16.0.1",
+  "192.168.0.1",
+  "224.0.0.1",
+  "::1",
+  "fe80::1",
+  "fc00::1",
+  // Both ends of the OCI VCN (docs/infrastructure.md#network).
+  "2603:c023:1f:8900::1",
+  "2603:c023:1f:89ff::1",
+]) {
+  assert.ok(!allows(ip), ip);
 }

@@ -64,13 +64,13 @@ connector for this tunnel and receive its traffic. The owner encrypts it once
 for [the cluster key](bootstrap.md#10-age-key-pair). No agent or workflow reads
 it.
 
-1. In the Cloudflare dashboard, open the tunnel `nebus` and copy the install
-   command.
+1. In the Cloudflare dashboard, open the tunnel `nebus`. Copy the install
+   command for Docker, which is one line and contains the token.
 
 2. From the repository root, run the
    [helper](../.github/scripts/encrypt-tunnel.js) and paste the command at the
    prompt. Nothing is shown while pasting. The helper takes the token out of the
-   command and refuses one from another tunnel.
+   command. It refuses an incomplete token and one from another tunnel.
 
    ```sh
    mise exec -- bun .github/scripts/encrypt-tunnel.js TUNNEL_ID
@@ -84,16 +84,20 @@ it.
    without the other.
 
 To rotate the token, refresh it in Cloudflare, run the helper with `--rotate`,
-merge the new file and restart the Deployment. Running connectors keep the old
-token until they restart. After a leak, also disconnect the existing connectors
-in Cloudflare.
+merge the new file and restart the Deployment. Connected pods keep running, but
+the old token
+[cannot open new connections](https://developers.cloudflare.com/tunnel/reference/tunnel-tokens/).
+A pod that restarts before the new token arrives stays down, so prepare the new
+file and merge it soon. After a leak, also disconnect the existing connectors in
+Cloudflare. That takes the applications offline until the new token is deployed.
 
 ## Availability
 
 The two pods always run on different nodes, and a drain evicts one at a time.
 Each keeps its own connections to Cloudflare, so one pod is enough to serve
-traffic. Readiness fails while a pod has no connection. Liveness does not, so an
-outage at Cloudflare does not restart the pods.
+traffic. Readiness fails while a pod has no connection. Liveness does not, so
+losing Cloudflare does not restart a running pod. A pod that starts while DNS is
+unavailable exits and is retried.
 
 To take everything offline, change the ingress rules in infra to
 `http_status:404`. To roll back a bad connector update, revert it in Git.
@@ -117,10 +121,12 @@ Cloudflare. A test pod with the connector's label made the requests.
 | Another pod in the connector's namespace | The published application | Timeout |
 | A pod in another namespace | The published application and the connector's port 2000 | Timeout |
 
-The port for the probes opened only after DNS lookups, which failed slowly in
-the lab. The liveness probe restarted the pods before that. The
+The port for the probes opened only after DNS lookups, which were slow and
+partly failed in the lab. It took about 15 to 25 seconds, close to the 30
+seconds that the liveness probe allows. The pods also exited because the lab
+could not look up Cloudflare's SRV records. The
 [Deployment](../kubernetes/cloudflared/deployment.yaml) therefore has a startup
-probe, and a pod with it kept running. With only two nodes available, an update
-left its extra pod pending while the old pods stayed.
+probe that allows two minutes. With only two nodes available, an update left its
+extra pod pending while the old pods stayed.
 
 The lab does not cover Arm64, IPv6 or a working tunnel.

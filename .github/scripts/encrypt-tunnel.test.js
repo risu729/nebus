@@ -35,15 +35,19 @@ test("encrypt only this tunnel's token and never print it", () => {
       return Buffer.from(JSON.parse(result.stdout.toString()).data.token, "base64").toString();
     };
 
-    const first = token({ a: account, t: tunnel, s: "first" });
+    const first = token({ a: account, t: tunnel, s: btoa("first") });
     expect(encrypt(first + "\n")).toBe(false);
+    const unpadded = token({ a: account, t: tunnel, s: btoa("pad") });
+    expect(unpadded).toEndWith("=");
     for (const invalid of [
       "",
       "\n",
       "eyJhIjoi\n",
-      token({ a: "0".repeat(32), t: tunnel, s: "x" }) + "\n",
-      token({ a: account, t: tunnel.replace("1", "2"), s: "x" }) + "\n",
+      token({ a: "0".repeat(32), t: tunnel, s: btoa("x") }) + "\n",
+      token({ a: account, t: tunnel.replace("1", "2"), s: btoa("x") }) + "\n",
       token({ a: account, t: tunnel }) + "\n",
+      token({ a: account, t: tunnel, s: "not base64" }) + "\n",
+      unpadded.replace(/=+$/, "") + "\n",
       first + " " + first + "\n",
     ]) {
       expect(encrypt(invalid, tunnel)).toBe(false);
@@ -52,7 +56,7 @@ test("encrypt only this tunnel's token and never print it", () => {
 
     expect(encrypt("sudo cloudflared service install " + first + "\n", tunnel)).toBe(true);
     expect(decrypted()).toBe(first);
-    const second = token({ a: account, t: tunnel, s: "second" });
+    const second = token({ a: account, t: tunnel, s: btoa("second") });
     expect(encrypt(second + "\n", tunnel)).toBe(false);
     expect(decrypted()).toBe(first);
     expect(encrypt(second + "\n", tunnel, "--rotate")).toBe(true);

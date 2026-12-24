@@ -53,7 +53,7 @@ outside the reviewed tree cannot silently replace a base.
 The December 9–10 review distinguished access to an HTTP endpoint from
 permissions inside the application. Recheck plan support, client versions
 and claims before enabling any route. The [application tunnel](tunnel.md)
-enforces them.
+can check Access tokens only.
 
 | Surface | Finding and acceptance test |
 | --- | --- |

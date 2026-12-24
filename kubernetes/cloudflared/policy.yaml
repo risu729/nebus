@@ -26,7 +26,8 @@ spec:
             - port: '53'
               protocol: TCP
     # 7844 reaches Cloudflare's edge. 443 fetches the keys that verify Access
-    # tokens. Private, link-local, special-use and VCN addresses are excluded.
+    # tokens and serves cloudflared's own startup calls. Private, link-local,
+    # special-use and VCN addresses are excluded.
     - toCIDRSet:
         - cidr: 0.0.0.0/0
           except:
