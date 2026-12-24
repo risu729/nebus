@@ -43,8 +43,9 @@ deployed and verified.
   [Omni audit](bootstrap.md#bootstrap-audit) records the shared token's
   revocation and the checks on both sides of it.
 - **Actions runners.** The [infra scale set](arc.md#activation-on-2026-12-21)
-  serves [all infra workflows](arc.md#workflow-migration) with up to three
-  disposable Arm64 pods.
+  runs up to three jobs at once for
+  [all infra workflows](arc.md#workflow-migration), each in a disposable Arm64
+  pod.
   [Load tests](arc-trials.md#memory-backed-workspace-at-400m) covered two bursts
   and concurrent PRs. [Production jobs](arc-trials.md#production-jobs)
   include verified GitHub and Cloudflare applies. Track the remaining

@@ -95,13 +95,14 @@ without using its CPU or memory. The
 [quota](../kubernetes/arc/jobs-quota.yaml) admits all six.
 
 The waiting runners close a gap after each job. When a runner finishes, ARC
-0.15.1 deletes it and
+0.15.1 deletes it and often
 [creates no replacement until the listener publishes a new count](https://github.com/actions/actions-runner-controller/blob/gha-runner-scale-set-0.15.1/controllers/actions.github.com/ephemeralrunnerset_controller.go#L315-L358).
 The listener publishes one after a message from GitHub or an empty long poll.
 On 2026-12-24 from 02:45 to 04:05 UTC (11:45 to 13:05 JST), with the cap at
 three and jobs queued, a freed host most often stayed empty for about 60
 seconds. All three hosts ran jobs for only 21 of those 80 minutes. A job that
-starts after the queue is empty can still wait for the next count.
+starts after the queue is empty can still wait for the next count. Control plane
+latency with the hosts busy most of the time is not measured yet.
 
 | Per pod | CPU request / limit | Memory request / limit | Ephemeral storage request / limit |
 | --- | --- | --- | --- |

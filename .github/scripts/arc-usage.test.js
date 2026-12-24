@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { checkUsage } from "./arc-observe.js";
 import { usageTracker } from "./arc-usage.js";
 
 const mib = 1024 ** 2;
@@ -148,14 +149,16 @@ test("remember failures, evictions and restarts while bounding per-runner output
   pods[0].status.containerStatuses[0].restartCount = 1;
   pods[8].status = { phase: "Failed", reason: "Evicted", message: "sensitive" };
   const rows = pods.map((p) => usage(p.metadata.uid, 1, 1, 1));
+  tracker.sample(nodes, pods, [summary(0, rows.slice(0, 8))]);
+  expect(tracker.report().missingRunnerSamples).toBe(true);
   tracker.sample(nodes, pods, [summary(0, rows)]);
   tracker.sample(nodes, [], []);
   const result = tracker.report();
   expect(result).toMatchObject({
     runnersSeen: 9,
     maxRunning: 0,
-    runner8Samples: 1,
-    missingRunnerSamples: true,
+    runner8Samples: 2,
+    missingRunnerSamples: false,
     evicted: true,
     restarted: true,
     failed: true,
@@ -164,4 +167,20 @@ test("remember failures, evictions and restarts while bounding per-runner output
   for (const value of Object.values(result)) {
     expect(value === null || Number.isFinite(value) || typeof value === "boolean").toBe(true);
   }
+});
+
+test("a runner waiting for a host is seen and needs samples only once placed", () => {
+  const tracker = usageTracker();
+  const waiting = pod("uid-waiting", 0, "Pending");
+  waiting.spec = {};
+  const running = nodes.map((_, index) => pod("uid-" + index, index));
+  const summaries = nodes.map((_, index) => summary(index, [usage("uid-" + index, 1, 1, 1)]));
+  tracker.sample(nodes, [waiting], summaries);
+  expect(tracker.report()).toMatchObject({ runnersSeen: 1, missingRunnerSamples: false });
+  for (let i = 0; i < 3; i++) tracker.sample(nodes, [...running, waiting], summaries);
+  const report = tracker.report();
+  expect(report).toMatchObject({ runnersSeen: 4, maxRunning: 3 });
+  checkUsage("observe", report, false);
+  tracker.sample(nodes, [pod("uid-waiting")], summaries);
+  expect(() => checkUsage("observe", tracker.report(), false)).toThrow();
 });
