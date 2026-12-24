@@ -6,8 +6,8 @@ metadata:
 spec:
   hard:
     pods: '6'
-    requests.cpu: 1500m
-    limits.cpu: 2400m
+    requests.cpu: '2'
+    limits.cpu: 3600m
     requests.memory: 18Gi
     limits.memory: 24Gi
     requests.ephemeral-storage: 24Gi

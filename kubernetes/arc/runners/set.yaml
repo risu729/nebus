@@ -18,9 +18,9 @@ spec:
       namespace: arc-systems
     githubConfigUrl: https://github.com/risu729/infra
     githubConfigSecret: arc-github-app
-    # Three run, one per host. Three wait for a host, because ARC can leave a
+    # Two run, one per host. Two wait for a host, because ARC can leave a
     # finished runner unreplaced for about a minute (docs/arc.md, "Capacity").
-    maxRunners: 6
+    maxRunners: 4
     listenerTemplate:
       spec:
         securityContext:
@@ -51,6 +51,15 @@ spec:
         nodeSelector:
           kubernetes.io/arch: arm64
         affinity:
+          # nebus-1 runs only the Terraform set.
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: NotIn
+                      values:
+                        - nebus-1
           podAntiAffinity:
             requiredDuringSchedulingIgnoredDuringExecution:
               - labelSelector:

@@ -1,9 +1,9 @@
 # Arm64 Actions runners for infra
 
 [Actions Runner Controller (ARC)](https://docs.github.com/en/actions/concepts/runners/actions-runner-controller)
-serves [infra](https://github.com/risu729/infra) only. The
-[scale set](#activation-on-2026-12-21) runs up to three jobs in parallel.
-See the [pilot results](arc-trials.md) and the
+serves [infra](https://github.com/risu729/infra) only.
+[Two scale sets](#capacity) run up to three jobs in parallel. See the
+[pilot results](arc-trials.md) and the
 [remaining verification](https://github.com/risu729/nebus/issues/195).
 
 ## Workflow migration
@@ -24,7 +24,8 @@ required checks and approval rules.
    the [second PR](https://github.com/risu729/infra/pull/566) moved the
    three provider jobs and both Gateway blocklist jobs.
 
-All four workflows select `nebus-infra`. When reviewing a change, count the
+All four workflows select one of the [two sets](#capacity). When reviewing a
+change, count the
 `runs-on` entries in the
 [workflow files](https://github.com/risu729/infra/tree/main/.github/workflows)
 and follow reusable calls to the workflow that starts the runner.
@@ -72,7 +73,7 @@ revision and requested label when diagnosing a queue.
   Steps in one job can still affect later steps and read credentials
   available to that job. Review the code, dependencies, caches and artifacts
   each Terraform, Worker and Gateway job trusts before it uses credentials.
-- Any workflow in infra can request `nebus-infra`. Keep the repository
+- Any workflow in infra can request either set. Keep the repository
   private. Run only trusted code and accept PRs only from trusted branches
   in the same repository. A condition in a workflow a contributor can edit
   cannot enforce this boundary.
@@ -87,12 +88,22 @@ revision and requested label when diagnosing a queue.
 ## Capacity
 
 The owner requested multiple concurrent jobs and a measured rollout on
-2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST). Use `maxRunners: 6` and
+2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST). On 2026-12-24 at 03:17 UTC
+(12:17 JST) the owner asked for fewer parallel jobs with more CPU each, if that
+makes them faster. Every infra job is limited by its CPU most of the time.
+
+| Set | Host | CPU limit | Running / waiting | Jobs |
+| --- | --- | --- | --- | --- |
+| [`nebus-infra-terraform`](../kubernetes/arc/runners/terraform-set.yaml) | `nebus-1` (2 cores) | 1 core | 1 / 1 | Plans and applies |
+| [`nebus-infra`](../kubernetes/arc/runners/set.yaml) | `nebus-2`, `nebus-3` (1 core) | 400m | 2 / 2 | Everything else |
+
+Plans and applies of one root already run one at a time, so one fast runner
+costs them little. Both sets keep
 [zero idle runners](https://github.com/actions/actions-runner-controller/blob/23159a8/controllers/actions.github.com/resourcebuilder.go#L144-L151).
 Required pod anti-affinity allows one runner per host. A node drain can leave
-jobs pending. Three runners can run at a time. Up to three more wait for a host
-without using its CPU or memory. The
-[quota](../kubernetes/arc/jobs-quota.yaml) admits all six.
+jobs pending. While `nebus-1` is down, plans and applies wait. The
+[quota](../kubernetes/arc/jobs-quota.yaml) admits all six runners. Waiting ones
+use no CPU or memory of a host.
 
 The waiting runners close a gap after each job. When a runner finishes, ARC
 0.15.1 deletes it and often
@@ -107,8 +118,9 @@ latency with the hosts busy most of the time is not measured yet.
 | Per pod | CPU request / limit | Memory request / limit | Ephemeral storage request / limit |
 | --- | --- | --- | --- |
 | Controller | 100m / 500m | 128 MiB / 256 MiB | 64 MiB / 256 MiB |
-| Listener | 50m / 250m | 64 MiB / 128 MiB | 64 MiB / 256 MiB |
+| Listener (one per set) | 50m / 250m | 64 MiB / 128 MiB | 64 MiB / 256 MiB |
 | Runner | 250m / 400m | 3 GiB / 4 GiB | 4 GiB / 7 GiB |
+| Terraform runner | 500m / 1 | 3 GiB / 4 GiB | 4 GiB / 7 GiB |
 
 The
 [isolation baseline](https://github.com/risu729/nebus/actions/runs/50675775690)
@@ -132,7 +144,8 @@ A [mixed load](arc-trials.md#disk-backed-workspace-at-750m) coincided with an
 etcd leader change and 5.47 s mutating API p99. A
 [second trial](arc-trials.md#memory-backed-workspace-at-500m) still saw one slow
 apply. [Limit jobs to 400m CPU](https://github.com/risu729/nebus/pull/246) to
-leave more time for system services on the one-core hosts.
+leave more time for system services on the one-core hosts. The Terraform set
+leaves one of the two cores of `nebus-1`.
 
 [Idle, serial, two bursts and concurrent PRs](arc-trials.md#memory-backed-workspace-at-400m)
 passed at 400m. The three readers ran together for 245 and 195 seconds.
@@ -314,12 +327,13 @@ Steps 1–4 cover the first installation. For an active set, start at step 5.
    ports, CoreDNS metrics and OCI metadata. It sends no metadata request. A
    timeout alone cannot identify the policy responsible.
 
-   Preflight requests three pods in parallel at the configured runner requests
-   and limits. Each carries the ARC label matched by required anti-affinity.
-   After the checks pass each pod stays idle. The hosted workflow requires all
-   three Ready in one snapshot on distinct nodes, then deletes the Job and
-   checks that its pods are gone. This tests placement before the listener
-   exists. It cannot predict concurrent build performance or disk latency.
+   Preflight handles one set after the other. It requests one pod per host of
+   the set at the configured runner requests and limits. Each carries the ARC
+   label matched by required anti-affinity. After the checks pass each pod stays
+   idle. The hosted workflow requires all of them Ready in one snapshot on
+   distinct nodes, then deletes the Job and checks that its pods are gone. This
+   tests placement before the listener exists. It cannot predict concurrent
+   build performance or disk latency.
 
 2. The owner [registers a private App](https://github.com/settings/apps/new)
    named `risu729-nebus-arc` with the infra repository as its homepage. Disable
@@ -365,11 +379,11 @@ Steps 1–4 cover the first installation. For an active set, start at step 5.
    listener to become ready. Pod readiness alone cannot verify the listener's
    connection to GitHub. Confirm registration with the first infra jobs.
 
-5. Run `ARC check` with `phase=postflight` while idle. It verifies the set,
-   listener and effective runner permissions, repeats the probe on one pod with
-   the chart account and checks for leftover runners. The probe Job has a
-   three-minute deadline and a one-minute cleanup TTL in case the hosted
-   workflow itself is cancelled.
+5. Run `ARC check` with `phase=postflight` while idle. It verifies the sets,
+   listeners and effective runner permissions, repeats the probe on one pod of
+   each set with its chart account and checks for leftover runners. The probe
+   Job has a three-minute deadline and a one-minute cleanup TTL in case the
+   hosted workflow itself is cancelled.
 
 6. Use an owner-authored [pilot PR](https://github.com/risu729/infra/pull/591)
    and have the owner submit its final revision after registration. Keep the
@@ -511,15 +525,14 @@ return any infra job to hosted runners, review the available allowance and
 budget first and use an owner-approved infra PR. Keep branch protection and
 checks in force even if that PR itself needs ARC to recover first.
 
-For a drain, stop submitting work to `nebus-infra` and set `maxRunners`
-to zero in the [scale set](../kubernetes/arc/runners/set.yaml) through a
-nebus PR. Wait for running jobs to finish and verify no runner pods remain.
-Recheck queued work before restoring capacity.
+For a drain, stop submitting work and set `maxRunners` to zero in both
+[scale sets](#capacity) through a nebus PR. Wait for running jobs to finish and
+verify no runner pods remain. Recheck queued work before restoring capacity.
 
-To uninstall the scale set, remove only `set.yaml` from the runner
-resources first. Keep the controller, installer RBAC, chart source and App
-Secret until Helm has uninstalled the set and ARC has removed its GitHub
-registration and finalizers. Then remove `arc-runners.yaml` from the cluster
-root together with the encrypted Secret and its entry in the resource list.
-Confirm cleanup before revoking the App key. Never force finalizers off as a
-routine part of rollback.
+To uninstall the scale sets, remove only `set.yaml` and `terraform-set.yaml`
+from the runner resources first. Keep the controller, installer RBAC, chart
+source and App Secret until Helm has uninstalled the sets and ARC has removed
+their GitHub registration and finalizers. Then remove `arc-runners.yaml` from
+the cluster root together with the encrypted Secret and its entry in the
+resource list. Confirm cleanup before revoking the App key. Never force
+finalizers off as a routine part of rollback.

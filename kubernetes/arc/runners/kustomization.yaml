@@ -7,3 +7,4 @@ resources:
   - source.yaml
   - github-app.sops.yaml
   - set.yaml
+  - terraform-set.yaml
