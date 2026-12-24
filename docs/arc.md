@@ -124,7 +124,7 @@ on 2026-12-20 at 21:58 UTC (2026-12-21 06:58 JST) left 1240m, 490m and 590m
 before installing ARC. Two 250m requests would not fit on the smallest remaining
 CPU budget. A single runner, controller and listener would request 400m if all
 three shared that node. Check actual usage and control plane latency before
-raising the cap.
+allowing more than one runner on a host.
 
 ### Protecting the control planes
 

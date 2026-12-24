@@ -182,5 +182,6 @@ test("a runner waiting for a host is seen and needs samples only once placed", (
   expect(report).toMatchObject({ runnersSeen: 4, maxRunning: 3 });
   checkUsage("observe", report, false);
   tracker.sample(nodes, [pod("uid-waiting")], summaries);
+  expect(tracker.report().missingRunnerSamples).toBe(true);
   expect(() => checkUsage("observe", tracker.report(), false)).toThrow();
 });
