@@ -50,6 +50,9 @@ kubectl get ciliumclusterwidenetworkpolicy/deny-oci-metadata -o json | jq -e '
   }
 ' >/dev/null
 echo 'Flux reconciled the targeted deny for OCI metadata.'
+# Temporary: the probe below must fail to reach this service while it runs.
+kubectl -n flux-system wait --for=condition=Ready --timeout=120s \
+	kustomization.kustomize.toolkit.fluxcd.io/tunnel-check
 
 # Print resource totals from kubectl, never node identities or the Pod inventory.
 kubectl describe nodes | awk '
@@ -111,9 +114,6 @@ kubectl get nodes -o json | jq -e --argjson pod "${pod}" '
   end
 ' | k create -f -
 k wait --for=condition=Ready pod -l role=peer --timeout=120s
-# Temporary: the probe below must fail to reach this service while it runs.
-kubectl -n flux-system wait --for=condition=Ready --timeout=120s \
-	kustomization.kustomize.toolkit.fluxcd.io/tunnel-check
 echo 'All peers resolved public DNS, reached GitHub and timed out on metadata.'
 
 # Ask admission to reject the same client with host networking. Never create it.
