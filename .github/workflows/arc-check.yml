@@ -48,7 +48,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.15
+          version: 2026.12.16
           cache: false
       - name: Check ARC and the cluster
         env:

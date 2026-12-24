@@ -39,7 +39,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.15
+          version: 2026.12.16
       - name: Verify DNS and disposable pods
         env:
           OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
