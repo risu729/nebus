@@ -6,3 +6,4 @@ resources:
   - policy.yaml
   - disruption.yaml
   - deployment.yaml
+  - token.sops.yaml
