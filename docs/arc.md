@@ -24,7 +24,8 @@ required checks and approval rules.
    the [second PR](https://github.com/risu729/infra/pull/566) moved the
    three provider jobs and both Gateway blocklist jobs.
 
-All four workflows select one of the [two sets](#capacity). When reviewing a
+All four workflows select `nebus-infra`. The [Terraform set](#capacity) serves
+no job until an infra pull request selects it. When reviewing a
 change, count the `runs-on` entries in the
 [workflow files](https://github.com/risu729/infra/tree/main/.github/workflows)
 and follow reusable calls to the workflow that starts the runner.
@@ -54,7 +55,7 @@ revision and requested label when diagnosing a queue.
   The controller watches only `arc-runners`. It runs with the listener in
   `arc-systems`. Both namespaces enforce restricted Pod Security.
 - The [second reconciliation](../kubernetes/clusters/nebus/arc-runners.yaml)
-  installs [the set](../kubernetes/arc/runners/set.yaml) with
+  installs [both sets](#capacity) with
   [a namespaced Role](../kubernetes/arc/runners/installer-role.yaml). Helm
   keeps its release records in `arc-runners`. The controller needs the App
   Secret there. The listener gets credentials in its own namespace. Treat
@@ -91,13 +92,14 @@ The owner requested multiple concurrent jobs and a measured rollout on
 (12:17 JST) the owner asked for fewer parallel jobs with more CPU each, if that
 makes them faster. Every infra job is limited by its CPU most of the time.
 
-| Set | Host | CPU limit | Running / waiting | Jobs |
+| Set | Host | CPU limit | Running / waiting | Intended jobs |
 | --- | --- | --- | --- | --- |
 | [`nebus-infra-terraform`](../kubernetes/arc/runners/terraform-set.yaml) | `nebus-1` (2 cores) | 1 core | 1 / 1 | Plans and applies |
 | [`nebus-infra`](../kubernetes/arc/runners/set.yaml) | `nebus-2`, `nebus-3` (1 core) | 400m | 2 / 2 | Everything else |
 
-Plans and applies of one root already run one at a time, so one fast runner
-costs them little. Both sets keep
+Plans and applies of one root already run one at a time. With one runner,
+different roots also wait for each other. An apply can wait behind the plan of
+another root's pull request. Both sets keep
 [zero idle runners](https://github.com/actions/actions-runner-controller/blob/23159a8/controllers/actions.github.com/resourcebuilder.go#L144-L151).
 Required pod anti-affinity allows one runner per host. A node drain can leave
 jobs pending. While `nebus-1` is down, plans and applies wait. The
@@ -133,9 +135,9 @@ WAL target.
 The [post-Flux check](https://github.com/risu729/nebus/actions/runs/50685368840)
 on 2026-12-20 at 21:58 UTC (2026-12-21 06:58 JST) left 1240m, 490m and 590m
 before installing ARC. Two 250m requests would not fit on the smallest remaining
-CPU budget. A single runner, controller and listener would request 400m if all
-three shared that node. Check actual usage and control plane latency before
-allowing more than one runner on a host.
+CPU budget. A single 250m runner, the controller and both listeners would
+request 450m if they shared that node. Check actual usage and control plane
+latency before allowing more than one runner on a host.
 
 ### Protecting the control planes
 
@@ -293,7 +295,7 @@ effective fork policy in the UI if the API cannot return it.
   submit or rerun jobs.
 - In
   [runner settings](https://github.com/risu729/infra/settings/actions/runners),
-  check for a competing runner or scale set matching `nebus-infra`. Inspect
+  check for a competing runner or scale set matching either label. Inspect
   [workflow runs](https://github.com/risu729/infra/actions) for queued or
   in-progress jobs targeting the same label. An older job could start as
   soon as the listener connects.
@@ -513,10 +515,12 @@ and cache restore times, free disk and scheduling failures. Compare the
 [cluster histograms](cluster.md#load-test) across the same intervals. Require
 WAL fsync p99 below 10 ms on each node, mutating API p99 at most 1 s and no
 leader changes, slow writes, restarts or evictions. Stop at a regression.
+The burst runs on `nebus-infra`, so at most two of its readers run at once and
+`nebus-1` stays idle. Observe `nebus-1` during an infra plan instead.
 Collect a baseline before the burst. Reassess the quotas and placement before
 adding storage workloads or increasing concurrency.
 
-If ARC fails, expect checks targeting `nebus-infra` to queue. Use the
+If ARC fails, expect checks targeting either set to queue. Use the
 [hosted nebus checks](delivery.md) and
 [Omni recovery](flux.md#recover-without-arc) to restore the set independently of
 infra. Recheck pending jobs and retry failed checks on the current head. To
@@ -527,6 +531,9 @@ checks in force even if that PR itself needs ARC to recover first.
 For a drain, stop submitting work and set `maxRunners` to zero in both
 [scale sets](#capacity) through a nebus PR. Wait for running jobs to finish and
 verify no runner pods remain. Recheck queued work before restoring capacity.
+
+Before removing one set, move every infra workflow off its label, or those jobs
+queue with no runner.
 
 To uninstall the scale sets, remove only `set.yaml` and `terraform-set.yaml`
 from the runner resources first. Keep the controller, installer RBAC, chart

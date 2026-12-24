@@ -75,9 +75,12 @@
       "groupName": "Actions Runner Controller"
     },
     {
-      "description": "The Flux manager already handles the runner image embedded in this HelmRelease.",
+      "description": "The Flux manager already handles the runner image embedded in these HelmReleases.",
       "matchManagers": ["kubernetes"],
-      "matchFileNames": ["kubernetes/arc/runners/set.yaml"],
+      "matchFileNames": [
+        "kubernetes/arc/runners/set.yaml",
+        "kubernetes/arc/runners/terraform-set.yaml"
+      ],
       "enabled": false
     }
   ],

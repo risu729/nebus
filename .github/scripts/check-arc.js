@@ -101,12 +101,18 @@ assert.deepEqual(
   ],
 );
 assert.equal(general.runner.image, terraform.runner.image);
-// A set is drained at zero. Otherwise the quota must admit all runners.
-if (sets.every(({ set }) => set.spec.maxRunners > 0)) {
-  assert.equal(
-    sets.reduce((sum, { set }) => sum + set.spec.maxRunners, 0),
-    Number(quota.spec.hard.pods),
-  );
+// The quota must admit every runner, and no more unless a set is drained at zero.
+const drained = sets.some(({ set }) => set.spec.maxRunners === 0);
+const cores = (value) =>
+  String(value).endsWith("m") ? parseInt(value, 10) : Math.round(Number(value) * 1000);
+for (const [key, used] of [
+  ["pods", () => 1000],
+  ["requests.cpu", ({ runner }) => cores(runner.resources.requests.cpu)],
+  ["limits.cpu", ({ runner }) => cores(runner.resources.limits.cpu)],
+]) {
+  const total = sets.reduce((sum, s) => sum + s.set.spec.maxRunners * used(s), 0);
+  const hard = cores(quota.spec.hard[key]);
+  assert(drained ? total <= hard : total === hard, "Runner quota does not match: " + key);
 }
 for (const obj of [...controller.objects, ...sets.flatMap((s) => s.objects)]) {
   assert(!obj.kind.startsWith("Cluster"));
