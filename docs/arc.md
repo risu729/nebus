@@ -117,10 +117,12 @@ seconds. All three hosts ran jobs for only 21 of those 80 minutes.
 With caps of four and two but no ready runner, jobs still waited. From 06:42 to
 07:16 UTC (15:42 to 16:16 JST) five of six `Terraform plan policy` jobs started
 61 or 62 seconds after the verification job before them. Four Cloudflare plans
-each started 59 to 61 seconds after the previous job on `nebus-1` ended. The
-ready runner is registered with GitHub and takes the next job itself. It holds
-its CPU and memory requests on a host but uses almost no CPU while it waits.
-Control plane latency with the hosts busy most of the time is not measured yet.
+each started 59 to 61 seconds after the previous job on `nebus-1` ended. On an
+idle host the ready runner is registered with GitHub and takes the next job
+itself. It holds its CPU and memory requests there and should use almost no CPU,
+which is not measured yet. While a job runs on `nebus-1`, the ready runner waits
+for the host and starts when the job ends. Control plane latency with the hosts
+busy most of the time is not measured yet.
 
 | Per pod | CPU request / limit | Memory request / limit | Ephemeral storage request / limit |
 | --- | --- | --- | --- |
@@ -389,9 +391,10 @@ Steps 1–4 cover the first installation. For an active set, start at step 5.
 5. Run `ARC check` with `phase=postflight` while no job runs. It verifies the
    sets, listeners and effective runner permissions, repeats the probe on one
    pod of each set with its chart account and checks for runners beyond the
-   ready ones. The probe pod ignores anti-affinity, because the ready runner can
-   hold the only host of its set. The probe Job has a three-minute deadline and
-   a one-minute cleanup TTL in case the hosted workflow itself is cancelled.
+   ready ones. The ready runner can hold the only host of its set, so the probe
+   pod ignores anti-affinity and requests little CPU, memory and storage. Its
+   limits stay the same. The probe Job has a three-minute deadline and a
+   one-minute cleanup TTL in case the hosted workflow itself is cancelled.
 
 6. Use an owner-authored [pilot PR](https://github.com/risu729/infra/pull/591)
    and have the owner submit its final revision after registration. Keep the
@@ -435,9 +438,10 @@ a queue. An empty job list can mean the dispatch is still pending. A second
 dispatch could run later as additional load.
 
 Dispatch [ARC check](../.github/workflows/arc-check.yml) from protected `main`
-with `phase=baseline` for about 40 seconds without a runner. Use `phase=observe`
-for up to 390 seconds while the pilot runs. The check stops sampling at most 435
-seconds into the job to reserve time for final measurements and cleanup. Start
+with `phase=baseline` for about 40 seconds while no job runs. Baselines before
+2026-12-24 had no ready runner. Use `phase=observe` for up to 390 seconds while
+the pilot runs. The check stops sampling at most 435 seconds into the job to
+reserve time for final measurements and cleanup. Start
 the [observer](../.github/scripts/arc-observe.js) before the job or jobs being
 measured. For the serial test include a complete cold writer. For the burst, use
 the measured writer runtime and queue delay to start the observer while the

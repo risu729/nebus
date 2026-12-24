@@ -55,11 +55,22 @@ function checkSets(activated) {
     p.spec.containers.some((c) => c.name === "listener"),
   );
   // Only the runners that each set keeps ready may exist, and none may have a job.
-  const ready = activated ? sets.reduce((sum, { values }) => sum + (values.minRunners ?? 0), 0) : 0;
   const runners = get(ns, "ephemeralrunners.actions.github.com").items;
-  assert(runners.length <= ready);
   assert(runners.every(({ status }) => !status?.jobId && !status?.workflowRunId));
-  assert(get(ns, "pods", "-l", "actions-ephemeral-runner=True").items.length <= ready);
+  const left = [runners, get(ns, "pods", "-l", "actions-ephemeral-runner=True").items];
+  for (const items of left) {
+    const owned = sets.map(
+      ({ name }) =>
+        items.filter((item) => item.metadata.labels?.["actions.github.com/scale-set-name"] === name)
+          .length,
+    );
+    assert.equal(
+      owned.reduce((sum, count) => sum + count, 0),
+      items.length,
+    );
+    for (const [index, { values }] of sets.entries())
+      assert(owned[index] <= (activated ? (values.minRunners ?? 0) : 0));
+  }
   assert.equal(installed.length, activated ? sets.length : 0);
   assert.equal(listeners.length, installed.length);
   if (!activated) return sets.map(() => "default");
@@ -233,8 +244,10 @@ function probe(serviceAccountName, preflight, { values, hosts }) {
       periodSeconds: 2,
     };
   } else {
-    // The ready runner can hold the only host of its set.
+    // The ready runner can hold the only host of its set. Run beside it.
+    // Preflight checks placement and the full requests.
     delete spec.affinity.podAntiAffinity;
+    runner.resources.requests = { cpu: "50m", memory: "64Mi", "ephemeral-storage": "64Mi" };
   }
   runner.args = [JSON.stringify(target)];
   stage = "job admission";
@@ -354,7 +367,7 @@ try {
   }
   checkAccess("arc-controller", "get", "secrets", ns, phase === "postflight", systems);
   checkAccess("arc-controller", "list", "secrets", "flux-system", false, systems);
-  console.log("Controller and runner permissions checked. No remaining runner pods.");
+  console.log("Controller and runner permissions checked. No runner beyond the ready ones.");
   stage = "runner runtime and network";
   for (const [index, set] of sets.entries()) probe(accounts[index], phase === "preflight", set);
   console.log(
