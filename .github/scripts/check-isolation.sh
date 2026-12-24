@@ -3,6 +3,44 @@ set -euo pipefail
 shopt -s inherit_errexit
 
 bash .github/scripts/check-cluster.sh
+
+# Temporary (https://github.com/risu729/nebus/issues/196): show why a
+# connector starts slowly, without addresses, identifiers or names of nodes and pods.
+connectors() { kubectl -n cloudflared "$@"; }
+redact() {
+	sed -E '
+		/Updated to new configuration/d
+		s/[0-9]{1,3}(\.[0-9]{1,3}){3}/<ip>/g
+		s/[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,}/<ip>/g
+		s/[0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4})*::[0-9a-fA-F]*/<ip>/g
+		s/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/<uuid>/g
+		s/cloudflared-[0-9a-z]+(-[0-9a-z]{5})?/<pod>/g
+		s/[A-Za-z0-9+\/=_-]{40,}/<long>/g
+	' | sed -f "${nodes}"
+}
+diagnose() {
+	local pod options log
+	kubectl get nodes -o json | jq -r '.items | to_entries[] |
+		"s/\(.value.metadata.name | gsub("[.]"; "\\."))/<node \(.key + 1)>/g"' >"${nodes}"
+	connectors get pods -o json | jq -c '.items[] | {
+		created: .metadata.creationTimestamp, deleted: .metadata.deletionTimestamp,
+		node: .spec.nodeName, phase: .status.phase,
+		conditions: [.status.conditions[]? | {type, status, reason, message, at: .lastTransitionTime}],
+		containers: [.status.containerStatuses[]? | {ready, started, restartCount, state, lastState}]
+	}' | redact
+	connectors get events -o json | jq -r '.items | sort_by(.lastTimestamp // .eventTime)[-25:][] |
+		"\(.lastTimestamp // .eventTime) x\(.count // 1) \(.type) \(.reason): \(.message)"' | redact
+	for pod in $(connectors get pods -o json | jq -r '.items[].metadata.name'); do
+		for options in --previous=false --previous; do
+			if log=$(kubectl -n cloudflared logs "${pod}" --limit-bytes=12000 "${options}" 2>&1); then
+				echo "Start of a connector log (${options}):"
+				redact <<<"${log}"
+			fi
+		done
+	done
+}
+nodes=$(mktemp)
+diagnose
 kubectl -n kube-system get configmap cilium-config -o json | jq -e '
   .data | .["enable-policy"] == "default" and
   .["enable-non-default-deny-policies"] == "true" and
@@ -138,7 +176,6 @@ echo 'CoreDNS resolved internal and public names. Dual-stack ingress checks pass
 
 # Temporary (https://github.com/risu729/nebus/issues/196): one connector must
 # carry the traffic while the other is gone. Requests are sent from outside.
-connectors() { kubectl -n cloudflared "$@"; }
 restart_oldest() {
 	local pod
 	connectors rollout status deployment/cloudflared --timeout=60s >/dev/null
@@ -148,7 +185,10 @@ restart_oldest() {
 	connectors delete pod "${pod}" --timeout=60s "${@:2}" >/dev/null
 	echo "It is gone."
 	sleep 2
-	connectors rollout status deployment/cloudflared --timeout=120s >/dev/null
+	if ! kubectl -n cloudflared rollout status deployment/cloudflared --timeout=120s >/dev/null; then
+		diagnose
+		return 1
+	fi
 	echo "Two connectors are ready."
 	sleep 20
 }
