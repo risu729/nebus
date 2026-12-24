@@ -8,6 +8,7 @@
 | [Infrastructure](infrastructure.md) | OpenTofu for the network, Talos image and nodes |
 | [Cluster](cluster.md) | Omni cluster template, Cilium, connectivity and load tests |
 | [Workload design and evidence](platform.md) | Recovery, authentication boundaries and capacity assumptions |
+| [Vaultwarden research](vaultwarden.md) | Findings and open points before a design is chosen |
 | [Flux delivery](flux.md) | Ownership, bootstrap, reconciliation and recovery through Omni |
 | [Pod isolation](isolation.md) | Metadata deny, namespace policy and dual-stack checks |
 | [Arm64 runner trials](arc-trials.md) | Job timings, cache and artifact transfer, cluster load and cleanup |
