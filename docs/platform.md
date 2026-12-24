@@ -10,19 +10,18 @@ empty cluster. Application sizing and authentication are still to be tested.
 ## Scope
 
 On 2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST), the owner prioritized
-[ARC](arc.md) and planned to host Vaultwarden and Infisical later.
-Prepare offline proposals for private Gateway routing, node-local storage
-and PostgreSQL recovery. Vaultwarden needs a separate attachment restore.
-Infisical also needs a durable queue and a compatibility check. Neither
-application is part of this rollout. Provisioning disks, backup buckets or
-application routes needs a separate decision.
+[ARC](arc.md) and planned to host Vaultwarden and Infisical later. Prepare
+offline proposals for node-local storage and PostgreSQL recovery. Vaultwarden
+needs a separate attachment restore. Infisical also needs a durable queue and a
+compatibility check. Neither application is part of this rollout. Provisioning
+disks, backup buckets or application routes needs a separate decision.
 
 At 20:24 UTC (2026-12-21 05:24 JST), the owner deferred creation of the
 [Osaka exit](https://github.com/risu729/nebus/issues/158). Keep the proposed
-[virtual network](https://github.com/risu729/infra/pull/565) and its
-connector inactive. This exit serves selected clients' outbound traffic.
-The [application tunnel](https://github.com/risu729/nebus/issues/196)
-for inbound HTTP is independent. ARC needs neither tunnel.
+[virtual network](https://github.com/risu729/infra/pull/565) and its connector
+inactive. This exit serves selected clients' outbound traffic. The
+[application tunnel](tunnel.md) for inbound HTTP is independent. ARC needs
+neither tunnel.
 
 ## What a rebuild needs
 
@@ -53,8 +52,8 @@ outside the reviewed tree cannot silently replace a base.
 
 The December 9–10 review distinguished access to an HTTP endpoint from
 permissions inside the application. Recheck plan support, client versions
-and claims before enabling any route. The
-[Gateway issue](https://github.com/risu729/nebus/issues/197) tracks integration.
+and claims before enabling any route. The [application tunnel](tunnel.md)
+can check Access tokens only.
 
 | Surface | Finding and acceptance test |
 | --- | --- |
@@ -63,12 +62,10 @@ and claims before enabling any route. The
 | Vaultwarden | Test an Access rule for the admin path ahead of the general route. Retain admin authentication. Keep native clients working without an interactive proxy challenge. Before considering [OIDC](https://github.com/dani-garcia/vaultwarden/wiki/Enabling-SSO-support-using-OpenId-Connect), verify the email verification claim and mobile redirects. |
 | Infisical | Check [SSO licensing](https://infisical.com/docs/documentation/platform/sso/overview). An Access session alone does not authenticate a caller to Infisical. Check the [CLI header support](https://infisical.com/docs/cli/faq) and the operator's in-cluster path separately. |
 
-For applications that trust `CF-Connecting-IP`, block direct requests to
-both hops. Test a connector request and a request from a different namespace
-with a synthetic header. Cilium represents Gateway traffic with the ingress
-identity. Check the identity as well as the listener's allowed route
-namespaces. After an operator restart, verify the Gateway still serves routes
-([upstream report](https://github.com/cilium/cilium/issues/48083)).
+For applications that trust `CF-Connecting-IP`, block direct requests from other
+pods ([publishing an application](tunnel.md#publish-an-application)). Test a
+connector request and a request from a different namespace with a synthetic
+header.
 
 The [virtual network exit](https://github.com/risu729/nebus/issues/158)
 originates connections itself. The [tamia deployment](tamia.md#what-runs)

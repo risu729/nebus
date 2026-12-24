@@ -1,0 +1,15 @@
+# Two replicas plus one while an update replaces them.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cloudflared
+  namespace: cloudflared
+spec:
+  hard:
+    pods: '3'
+    requests.cpu: 30m
+    requests.memory: 192Mi
+    requests.ephemeral-storage: 48Mi
+    limits.cpu: 1500m
+    limits.memory: 768Mi
+    limits.ephemeral-storage: 192Mi
