@@ -135,3 +135,21 @@ k get pod -l role=peer -o json | jq -e --argjson pod "${pod}" '
 ' | k create -f -
 k wait --for=jsonpath='{.status.phase}'=Succeeded pod/probe --timeout=60s
 echo 'CoreDNS resolved internal and public names. Dual-stack ingress checks passed.'
+
+# Temporary (https://github.com/risu729/nebus/issues/196): one connector must
+# carry the traffic while the other is gone. Requests are sent from outside.
+connectors() { kubectl -n cloudflared "$@"; }
+restart_oldest() {
+	local pod
+	pod=$(connectors get pods -l app.kubernetes.io/name=cloudflared -o json |
+		jq -er '.items | select(length == 2) | min_by(.metadata.creationTimestamp) | .metadata.name')
+	echo "Removing one connector ($1)."
+	connectors delete pod "${pod}" --timeout=60s "${@:2}" >/dev/null
+	echo "It is gone."
+	sleep 2
+	connectors rollout status deployment/cloudflared --timeout=120s >/dev/null
+	echo "Two connectors are ready."
+	sleep 20
+}
+restart_oldest 'graceful'
+restart_oldest 'forced' --grace-period=0 --force
