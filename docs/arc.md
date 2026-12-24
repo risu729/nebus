@@ -129,12 +129,13 @@ The controller and both listeners run on `nebus-1`. After the
 [restart for Talos 1.14.9](https://github.com/risu729/nebus/actions/runs/51612718144)
 on 2026-12-24, `nebus-infra` ran only one job at a time. The
 [check at 15:44 UTC](https://github.com/risu729/nebus/actions/runs/51617067042)
-(00:44 JST) showed 910m of 950m CPU requested on `nebus-2` without a runner,
-450m more than on `nebus-3` next to its runner. The controller, both listeners,
-the Flux Operator and the three Flux controllers requested exactly 450m
-together. Kubernetes does not move running pods back after a restart. The Flux
-pods can still gather on one of these hosts. At 50m for each of the four, a 250m
-runner fits beside them.
+(2026-12-25 00:44 JST) showed 910m of 950m CPU requested on `nebus-2` without a
+runner. `nebus-3` had 710m including its 250m runner, so `nebus-2` carried 450m
+more of other pods. The controller, both listeners, the Flux Operator and the
+three Flux controllers requested exactly 450m together. Kubernetes does not move
+running pods back after a restart. The Flux pods can still gather on one of
+these hosts. At 50m for each of the four, a 250m runner fits beside them and one
+CoreDNS pod, but not beside both CoreDNS pods.
 
 | Per pod | CPU request / limit | Memory request / limit | Ephemeral storage request / limit |
 | --- | --- | --- | --- |
