@@ -38,7 +38,7 @@ JST)).
 ## Checks
 
 `hk.pkl` imports the shared preset
-[risu729/hk-config](https://github.com/risu729/hk-config) at a release tag and
+[risu729/repo-checks](https://github.com/risu729/repo-checks) at a release tag and
 picks:
 
 | Step or group | Checks |
@@ -144,7 +144,7 @@ required checks pass, it automerges digest updates, minor and patch updates of
 versions 1.0 and later (`:automergeMinor`), and every update of mise itself.
 Major updates and minor and patch updates of 0.x tools (for example TFLint,
 oxfmt and rumdl) stay open for review. The preset also updates the mise version
-in workflows and the hk and hk-config imports in `hk.pkl`.
+in workflows and the hk and repo-checks imports in `hk.pkl`.
 
 The repository adds repository-specific rules on top of the preset, alongside
 the Nix rules of [tamia](tamia.md#dependency-updates):
