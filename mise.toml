@@ -27,7 +27,7 @@ flux-operator = "0.65.0"
 kubeconform = "0.8.0"
 sops = "3.13.3"
 age = "1.4.0"
-omnictl = "1.15.1"
+omnictl = "1.15.2"
 kubectl = "1.37.4"
 talosctl = "1.14.9"
 
