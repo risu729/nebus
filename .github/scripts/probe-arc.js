@@ -54,8 +54,12 @@ function checkSets(activated) {
   const listeners = get(systems, "pods").items.filter((p) =>
     p.spec.containers.some((c) => c.name === "listener"),
   );
-  assert.equal(get(ns, "ephemeralrunners.actions.github.com").items.length, 0);
-  assert.equal(get(ns, "pods", "-l", "actions-ephemeral-runner=True").items.length, 0);
+  // Only the runners that each set keeps ready may exist, and none may have a job.
+  const ready = activated ? sets.reduce((sum, { values }) => sum + (values.minRunners ?? 0), 0) : 0;
+  const runners = get(ns, "ephemeralrunners.actions.github.com").items;
+  assert(runners.length <= ready);
+  assert(runners.every(({ status }) => !status?.jobId && !status?.workflowRunId));
+  assert(get(ns, "pods", "-l", "actions-ephemeral-runner=True").items.length <= ready);
   assert.equal(installed.length, activated ? sets.length : 0);
   assert.equal(listeners.length, installed.length);
   if (!activated) return sets.map(() => "default");
@@ -77,6 +81,7 @@ function checkTemplate(set, { name, values }) {
   assert.equal(set.spec.githubConfigSecret, values.githubConfigSecret);
   assert.equal(set.spec.githubConfigUrl, values.githubConfigUrl);
   assert.equal(set.spec.maxRunners, values.maxRunners);
+  assert.equal(set.spec.minRunners ?? 0, values.minRunners ?? 0);
   const pod = set.spec.template.spec;
   assert.equal(pod.automountServiceAccountToken, false);
   assert.equal(pod.serviceAccountName, name + "-gha-rs-no-permission");
@@ -227,6 +232,9 @@ function probe(serviceAccountName, preflight, { values, hosts }) {
       exec: { command: ["/usr/bin/test", "-f", target.marker] },
       periodSeconds: 2,
     };
+  } else {
+    // The ready runner can hold the only host of its set.
+    delete spec.affinity.podAntiAffinity;
   }
   runner.args = [JSON.stringify(target)];
   stage = "job admission";

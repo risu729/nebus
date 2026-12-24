@@ -21,6 +21,8 @@ spec:
     # Two run, one per host. Two wait for a host, because ARC can leave a
     # finished runner unreplaced for about a minute (docs/arc.md, "Capacity").
     maxRunners: 4
+    # Keep one registered runner ready for the next job.
+    minRunners: 1
     listenerTemplate:
       spec:
         securityContext:
