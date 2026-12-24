@@ -111,6 +111,9 @@ kubectl get nodes -o json | jq -e --argjson pod "${pod}" '
   end
 ' | k create -f -
 k wait --for=condition=Ready pod -l role=peer --timeout=120s
+# Temporary: the probe below must fail to reach this service while it runs.
+kubectl -n flux-system wait --for=condition=Ready --timeout=120s \
+	kustomization.kustomize.toolkit.fluxcd.io/tunnel-check
 echo 'All peers resolved public DNS, reached GitHub and timed out on metadata.'
 
 # Ask admission to reject the same client with host networking. Never create it.

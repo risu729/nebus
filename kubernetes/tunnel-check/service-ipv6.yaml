@@ -1,0 +1,15 @@
+# Reached only through /ipv6 of the test hostname, to check IPv6 between the
+# connector and an application.
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami-ipv6
+  namespace: tunnel-check
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: whoami
+  ports:
+    - port: 8080
