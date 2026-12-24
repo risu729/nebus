@@ -87,7 +87,7 @@ cleanup() {
            end] | group_by(.)[] | "\(length) \(.[0])"
         ' || echo 'Could not read probe status.'
 	fi
-	kubectl -n cloudflared delete pod quic-probe --ignore-not-found --timeout=60s
+	kubectl -n cloudflared delete pod quic-probe --ignore-not-found --timeout=60s || true
 	kubectl delete namespace "${namespace}" --timeout=90s
 	bash .github/scripts/check-cluster.sh
 }
