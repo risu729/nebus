@@ -25,6 +25,9 @@ spec:
         v0.65.0@sha256:5621f0e4df2aa9864ca3419ab60a288d7ccc413d546e72d21eb29d037bc2c464
     resources:
       requests:
+        # Half the chart's request, to leave room for a runner on a one-core
+        # host (docs/arc.md, "Capacity").
+        cpu: 50m
         memory: 96Mi
         ephemeral-storage: 16Mi
       limits:

@@ -24,6 +24,10 @@ spec:
       watchSingleNamespace: arc-runners
       logLevel: info
       healthProbeBindAddress: :8081
+    # The other hosts have no CPU left for this next to a runner and the Flux
+    # pods (docs/arc.md, "Capacity").
+    nodeSelector:
+      kubernetes.io/hostname: nebus-1
     podSecurityContext:
       runAsNonRoot: true
       seccompProfile:

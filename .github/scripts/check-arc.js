@@ -90,6 +90,10 @@ const [general, terraform] = sets;
 // The general set never uses the host of the Terraform set.
 const terraformHost = terraform.pod.nodeSelector["kubernetes.io/hostname"];
 assert.equal(terraformHost, "nebus-1");
+// The control pods stay there, so that a restart cannot fill a one-core host.
+for (const spec of [manager, ...sets.map(({ set }) => set.spec.listenerTemplate.spec)]) {
+  assert.equal(spec.nodeSelector?.["kubernetes.io/hostname"], terraformHost);
+}
 assert.deepEqual(
   general.pod.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution
     .nodeSelectorTerms,
