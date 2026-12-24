@@ -25,8 +25,7 @@ required checks and approval rules.
    three provider jobs and both Gateway blocklist jobs.
 
 All four workflows select one of the [two sets](#capacity). When reviewing a
-change, count the
-`runs-on` entries in the
+change, count the `runs-on` entries in the
 [workflow files](https://github.com/risu729/infra/tree/main/.github/workflows)
 and follow reusable calls to the workflow that starts the runner.
 [Terraform verification](https://github.com/risu729/infra/blob/4dd84de/.github/workflows/terraform.yml#L54-L59)
