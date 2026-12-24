@@ -9,6 +9,7 @@
 | [Cluster](cluster.md) | Omni cluster template, Cilium, connectivity and load tests |
 | [Workload design and evidence](platform.md) | Recovery, authentication boundaries and capacity assumptions |
 | [Vaultwarden research](vaultwarden.md) | Findings and open points before a design is chosen |
+| [Immich feasibility](immich.md) | Why Immich is not planned for now |
 | [Flux delivery](flux.md) | Ownership, bootstrap, reconciliation and recovery through Omni |
 | [Pod isolation](isolation.md) | Metadata deny, namespace policy and dual-stack checks |
 | [Arm64 runner trials](arc-trials.md) | Job timings, cache and artifact transfer, cluster load and cleanup |
@@ -65,8 +66,7 @@ deployed and verified.
   [Preparation](platform.md#scope) is offline. The
   [virtual network exit](https://github.com/risu729/nebus/issues/158) has a
   [separate network draft](https://github.com/risu729/infra/pull/565).
-- **Other candidates.** [Immich](https://github.com/risu729/nebus/issues/157)
-  still needs a feasibility study.
+- **Other candidates.** [Immich](immich.md) is not planned for now.
 
 ## Decisions
 
