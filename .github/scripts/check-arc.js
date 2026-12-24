@@ -46,7 +46,8 @@ const sets = [
   assert.equal(set.metadata.name, name);
   assert.equal(set.spec.githubConfigUrl, "https://github.com/risu729/infra");
   assert.equal(set.spec.githubConfigSecret, "arc-github-app");
-  assert.equal(set.spec.minRunners ?? 0, 0);
+  // A drained set has a cap of zero and keeps no runner ready.
+  assert.equal(set.spec.minRunners ?? 0, Math.min(1, set.spec.maxRunners));
   assert.equal(runners.release.spec.serviceAccountName, "arc-installer");
   assert.equal(runners.release.spec.storageNamespace, "arc-runners");
   checkPod(set.spec.listenerTemplate.spec, "listener");

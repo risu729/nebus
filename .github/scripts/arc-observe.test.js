@@ -117,7 +117,9 @@ test("a baseline must be idle and a measurement needs healthy runner samples", (
   };
   checkUsage("baseline", base, false);
   checkUsage("observe", active, false);
-  expect(() => checkUsage("baseline", active, false)).toThrow();
+  checkUsage("baseline", { ...active, runnersSeen: 2, maxRunnerCpuMilli: 5 }, false);
+  for (const change of [{ runnersSeen: 3 }, { maxRunnerCpuMilli: 390 }])
+    expect(() => checkUsage("baseline", { ...active, ...change }, false)).toThrow();
   expect(() => checkUsage("observe", base, false)).toThrow();
   expect(() => checkUsage("observe", active, true)).toThrow();
   for (const change of [

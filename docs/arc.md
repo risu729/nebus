@@ -24,9 +24,10 @@ required checks and approval rules.
    the [second PR](https://github.com/risu729/infra/pull/566) moved the
    three provider jobs and both Gateway blocklist jobs.
 
-All four workflows select `nebus-infra`. The [Terraform set](#capacity) serves
-no job until an infra pull request selects it. When reviewing a
-change, count the `runs-on` entries in the
+Since [infra PR 667](https://github.com/risu729/infra/pull/667) the Worker,
+Cloudflare, GitHub and Google jobs select the [Terraform set](#capacity). All
+other jobs select `nebus-infra`. When reviewing a change, count the `runs-on`
+entries in the
 [workflow files](https://github.com/risu729/infra/tree/main/.github/workflows)
 and follow reusable calls to the workflow that starts the runner.
 [Terraform verification](https://github.com/risu729/infra/blob/4dd84de/.github/workflows/terraform.yml#L54-L59)
@@ -99,22 +100,29 @@ makes them faster. Every infra job is limited by its CPU most of the time.
 
 Plans and applies of one root already run one at a time. With one runner,
 different roots also wait for each other. An apply can wait behind the plan of
-another root's pull request. Both sets keep
-[zero idle runners](https://github.com/actions/actions-runner-controller/blob/23159a8/controllers/actions.github.com/resourcebuilder.go#L144-L151).
-Required pod anti-affinity allows one runner per host. A node drain can leave
-jobs pending. While `nebus-1` is down, plans and applies wait. The
-[quota](../kubernetes/arc/jobs-quota.yaml) admits all six runners. Waiting ones
-use no CPU or memory of a host.
+another root's pull request. Required pod anti-affinity allows one runner per
+host. A node drain can leave jobs pending. While `nebus-1` is down, plans and
+applies wait. The [quota](../kubernetes/arc/jobs-quota.yaml) admits all six
+runners. Waiting ones use no CPU or memory of a host.
 
-The waiting runners close a gap after each job. When a runner finishes, ARC
-0.15.1 deletes it and often
+Each set keeps one runner ready on top of the ones that GitHub asks for, up to
+its cap (`minRunners: 1`). It closes a gap after each job. When a runner
+finishes, ARC 0.15.1 deletes it and often
 [creates no replacement until the listener publishes a new count](https://github.com/actions/actions-runner-controller/blob/gha-runner-scale-set-0.15.1/controllers/actions.github.com/ephemeralrunnerset_controller.go#L315-L358).
 The listener publishes one after a message from GitHub or an empty long poll.
 On 2026-12-24 from 02:45 to 04:05 UTC (11:45 to 13:05 JST), with the cap at
 three and jobs queued, a freed host most often stayed empty for about 60
-seconds. All three hosts ran jobs for only 21 of those 80 minutes. A job that
-starts after the queue is empty can still wait for the next count. Control plane
-latency with the hosts busy most of the time is not measured yet.
+seconds. All three hosts ran jobs for only 21 of those 80 minutes.
+
+With caps of four and two but no ready runner, jobs still waited. From 06:42 to
+07:16 UTC (15:42 to 16:16 JST) five of six `Terraform plan policy` jobs started
+61 or 62 seconds after the verification job before them. Four Cloudflare plans
+each started 59 to 61 seconds after the previous job on `nebus-1` ended. On an
+idle host the ready runner is registered with GitHub and takes the next job
+itself. It holds its CPU and memory requests there and should use almost no CPU,
+which is not measured yet. While a job runs on `nebus-1`, the ready runner waits
+for the host and starts when the job ends. Control plane latency with the hosts
+busy most of the time is not measured yet.
 
 | Per pod | CPU request / limit | Memory request / limit | Ephemeral storage request / limit |
 | --- | --- | --- | --- |
@@ -380,11 +388,13 @@ Steps 1–4 cover the first installation. For an active set, start at step 5.
    listener to become ready. Pod readiness alone cannot verify the listener's
    connection to GitHub. Confirm registration with the first infra jobs.
 
-5. Run `ARC check` with `phase=postflight` while idle. It verifies the sets,
-   listeners and effective runner permissions, repeats the probe on one pod of
-   each set with its chart account and checks for leftover runners. The probe
-   Job has a three-minute deadline and a one-minute cleanup TTL in case the
-   hosted workflow itself is cancelled.
+5. Run `ARC check` with `phase=postflight` while no job runs. It verifies the
+   sets, listeners and effective runner permissions, repeats the probe on one
+   pod of each set with its chart account and checks for runners beyond the
+   ready ones. The ready runner can hold the only host of its set, so the probe
+   pod ignores anti-affinity and requests little CPU, memory and storage. Its
+   limits stay the same. The probe Job has a three-minute deadline and a
+   one-minute cleanup TTL in case the hosted workflow itself is cancelled.
 
 6. Use an owner-authored [pilot PR](https://github.com/risu729/infra/pull/591)
    and have the owner submit its final revision after registration. Keep the
@@ -428,9 +438,10 @@ a queue. An empty job list can mean the dispatch is still pending. A second
 dispatch could run later as additional load.
 
 Dispatch [ARC check](../.github/workflows/arc-check.yml) from protected `main`
-with `phase=baseline` for about 40 seconds without a runner. Use `phase=observe`
-for up to 390 seconds while the pilot runs. The check stops sampling at most 435
-seconds into the job to reserve time for final measurements and cleanup. Start
+with `phase=baseline` for about 40 seconds while no job runs. Baselines before
+2026-12-24 had no ready runner. Use `phase=observe` for up to 390 seconds while
+the pilot runs. The check stops sampling at most 435 seconds into the job to
+reserve time for final measurements and cleanup. Start
 the [observer](../.github/scripts/arc-observe.js) before the job or jobs being
 measured. For the serial test include a complete cold writer. For the burst, use
 the measured writer runtime and queue delay to start the observer while the
@@ -528,9 +539,10 @@ return any infra job to hosted runners, review the available allowance and
 budget first and use an owner-approved infra PR. Keep branch protection and
 checks in force even if that PR itself needs ARC to recover first.
 
-For a drain, stop submitting work and set `maxRunners` to zero in both
-[scale sets](#capacity) through a nebus PR. Wait for running jobs to finish and
-verify no runner pods remain. Recheck queued work before restoring capacity.
+For a drain, stop submitting work and set `minRunners` and `maxRunners` to zero
+in both [scale sets](#capacity) through a nebus PR. Wait for running jobs to
+finish and verify no runner pods remain. Recheck queued work before restoring
+capacity.
 
 Before removing one set, move every infra workflow off its label, or those jobs
 queue with no runner.

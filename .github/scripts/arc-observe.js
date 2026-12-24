@@ -431,7 +431,9 @@ export function checkUsage(phase, report, stuck) {
   assert(report.samples >= 3 && report.nodeSamples === report.samples * names.length);
   assert(!report.missingNodeSamples && !report.missingRunnerSamples);
   if (phase === "baseline") {
-    assert.equal(report.runnersSeen, 0);
+    // Each set keeps one runner ready. A job would use much more CPU.
+    assert(report.runnersSeen <= 2);
+    assert((report.maxRunnerCpuMilli ?? 0) < 100);
   } else {
     assert.equal(phase, "observe");
     assert(report.maxRunning > 0);

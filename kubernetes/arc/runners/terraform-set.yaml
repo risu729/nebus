@@ -20,6 +20,8 @@ spec:
     githubConfigSecret: arc-github-app
     # One runs and one waits (docs/arc.md, "Capacity").
     maxRunners: 2
+    # Keep one runner beyond the assigned jobs for the next job.
+    minRunners: 1
     listenerTemplate:
       spec:
         securityContext:
