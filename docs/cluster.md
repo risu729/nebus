@@ -122,7 +122,7 @@ installing the CNI this way on Omni
   KubePrism, the capabilities without `SYS_MODULE`, no cgroup mount),
   `ipv6.enabled`, `hubble.tls.auto.method: cronJob`, so the render holds no
   keys and is the same every time, the [MTU](#mtu), and `rollOutCiliumPods`, so
-  a changed setting restarts the agents.
+  a changed setting restarts the agents, one node at a time.
 - `mise run omni:render` writes
   [`omni/cilium/cilium.yaml`](../omni/cilium/cilium.yaml); `mise run omni:check`
   (part of `mise run check`) fails when the committed file differs from a fresh
@@ -152,16 +152,17 @@ interception.
 ### MTU
 
 `MTU: 1500` gives pods 1450 bytes, after 50 for VXLAN. Without it, Cilium takes
-the smallest MTU among the node's interfaces
+the smallest MTU among the interfaces it selects
 ([`manager.go`](https://github.com/cilium/cilium/blob/v1.20.6/pkg/mtu/manager.go)).
 That is probably SideroLink's WireGuard interface with 1280, which leaves pods
 1230. On 2026-12-24
-[a probe](https://github.com/risu729/nebus/actions/runs/51656591123) sent UDP
-datagrams from a pod with "don't fragment" set: a packet of 1228 bytes left the
-pod and one of 1280 failed with `EMSGSIZE`. IPv6 needs at least 1280. QUIC
-handshakes failed too, so `cloudflared` waited three and a half minutes at each
-start before it fell back to TCP. 1500 is the size that works on the way to the
-internet, and OCI's network allows more.
+[a probe](https://github.com/risu729/nebus/actions/runs/51656591123) in a pod
+could not send UDP packets of 1280 bytes with "don't fragment" (`EMSGSIZE`), so
+the MTU was below 1280, the least that IPv6 needs. QUIC handshakes failed too:
+`cloudflared` waited
+[three and a half minutes](https://github.com/risu729/nebus/actions/runs/51655007902)
+at each start before it fell back to TCP. 1500 is the size that works on the way
+to the internet, and OCI's network allows more.
 
 ## Delivery
 
