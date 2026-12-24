@@ -174,7 +174,6 @@ data:
   tunnel-source-port-range: "0-0"
   service-no-backend-response: "reject"
   policy-deny-response: "none"
-  mtu: "1500"
 
 
   # Enables L7 proxy for L7 policy enforcement and visibility
@@ -1049,8 +1048,6 @@ spec:
   template:
     metadata:
       annotations:
-        # ensure pods roll when configmap updates
-        cilium.io/cilium-configmap-checksum: "35d5a62edf721732aa1d3b6d06cacdc650f98e9d8d3402f40804c5f606ad1c33"
         kubectl.kubernetes.io/default-container: cilium-agent
       labels:
         k8s-app: cilium
