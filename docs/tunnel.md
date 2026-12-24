@@ -7,6 +7,10 @@ connects outbound, so
 [outbound exit](https://github.com/risu729/nebus/issues/158) uses a separate
 tunnel.
 
+**Not active yet.** The tunnel and its [token](#the-token) do not exist, and
+Flux does not deploy the connector. Follow
+[the tunnel issue](https://github.com/risu729/nebus/issues/196).
+
 On 2026-12-24 at 14:39 UTC (23:39 JST) the owner chose this path without a
 [Cilium Gateway](adr/0001-talos-on-oci-with-omni.md#decision). The tunnel
 already selects a Service by hostname and path and answers everything else with
