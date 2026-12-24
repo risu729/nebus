@@ -107,9 +107,5 @@ memory cannot move a node-local volume to another node.
   [Redis requirements](https://infisical.com/docs/self-hosting/configuration/requirements)
   against Valkey before adoption. AOF with no eviction protects queued work
   across a restart but cannot recover a lost disk.
-- [Immich](https://github.com/risu729/nebus/issues/157) needs a storage
-  decision before a pilot. The review estimated 6–8 GB with machine learning
-  and 10–20% overhead for generated media. Recheck the
-  [requirements](https://docs.immich.app/install/requirements) and
-  [PostgreSQL extensions](https://docs.immich.app/administration/postgres-standalone)
-  before sharing a database cluster.
+- [Immich](immich.md) is not planned for now. Storage and its cost are the
+  main obstacle.

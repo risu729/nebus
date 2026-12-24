@@ -8,8 +8,7 @@ passes except four TLS interception tests, which fail on the external test
 target, not on this cluster ([Cilium](#cilium)). Nothing runs on it yet: the
 applications and the exit of the Cloudflare virtual network wait in
 [issue 155](https://github.com/risu729/nebus/issues/155),
-[issue 156](https://github.com/risu729/nebus/issues/156),
-[issue 157](https://github.com/risu729/nebus/issues/157) and
+[issue 156](https://github.com/risu729/nebus/issues/156) and
 [issue 158](https://github.com/risu729/nebus/issues/158), none of them scheduled
 (owner, 2026-12-18 19:48 UTC (2026-12-19 04:48 JST)). Phase 3 of
 [issue 11](https://github.com/risu729/nebus/issues/11).
