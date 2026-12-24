@@ -42,3 +42,9 @@ cilium:
     tls:
       auto:
         method: cronJob
+  # Without this, Cilium takes the smallest MTU of the node's interfaces, which
+  # is 1280 on SideroLink's WireGuard interface. Pods then get 1230, too small
+  # for IPv6 and for QUIC.
+  MTU: 1500
+  # Restart the agents when their configuration changes.
+  rollOutCiliumPods: true

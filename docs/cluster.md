@@ -120,8 +120,9 @@ installing the CNI this way on Omni
 - [`omni/cilium/values.yaml`](../omni/cilium/values.yaml) holds the values: the
   guide's Talos settings (`ipam.mode: kubernetes`, no kube-proxy through
   KubePrism, the capabilities without `SYS_MODULE`, no cgroup mount),
-  `ipv6.enabled`, and `hubble.tls.auto.method: cronJob`, so the render holds no
-  keys and is the same every time.
+  `ipv6.enabled`, `hubble.tls.auto.method: cronJob`, so the render holds no
+  keys and is the same every time, the [MTU](#mtu), and `rollOutCiliumPods`, so
+  a changed setting restarts the agents.
 - `mise run omni:render` writes
   [`omni/cilium/cilium.yaml`](../omni/cilium/cilium.yaml); `mise run omni:check`
   (part of `mise run check`) fails when the committed file differs from a fresh
@@ -147,6 +148,20 @@ between the test's external target and Envoy's defaults, not in Kubernetes 1.37
 or this cluster: the cluster stays on 1.37 and the four tests are known failures
 (owner, 2026-12-18 19:42 UTC (2026-12-19 04:42 JST)). Nothing in nebus uses TLS
 interception.
+
+### MTU
+
+`MTU: 1500` gives pods 1450 bytes, after 50 for VXLAN. Without it, Cilium takes
+the smallest MTU among the node's interfaces
+([`manager.go`](https://github.com/cilium/cilium/blob/v1.20.6/pkg/mtu/manager.go)).
+That is probably SideroLink's WireGuard interface with 1280, which leaves pods
+1230. On 2026-12-24
+[a probe](https://github.com/risu729/nebus/actions/runs/51656591123) sent UDP
+datagrams from a pod with "don't fragment" set: a packet of 1228 bytes left the
+pod and one of 1280 failed with `EMSGSIZE`. IPv6 needs at least 1280. QUIC
+handshakes failed too, so `cloudflared` waited three and a half minutes at each
+start before it fell back to TCP. 1500 is the size that works on the way to the
+internet, and OCI's network allows more.
 
 ## Delivery
 
