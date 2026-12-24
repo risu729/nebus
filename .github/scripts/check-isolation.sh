@@ -3,44 +3,6 @@ set -euo pipefail
 shopt -s inherit_errexit
 
 bash .github/scripts/check-cluster.sh
-
-# Temporary (https://github.com/risu729/nebus/issues/196): show why a
-# connector starts slowly, without addresses, identifiers or names of nodes and pods.
-connectors() { kubectl -n cloudflared "$@"; }
-redact() {
-	sed -E '
-		/Updated to new configuration/d
-		s/[0-9]{1,3}(\.[0-9]{1,3}){3}/<ip>/g
-		s/[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,}/<ip>/g
-		s/[0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4})*::[0-9a-fA-F]*/<ip>/g
-		s/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/<uuid>/g
-		s/cloudflared-[0-9a-z]+(-[0-9a-z]{5})?/<pod>/g
-		s/[A-Za-z0-9+\/=_-]{40,}/<long>/g
-	' | sed -f "${nodes}"
-}
-diagnose() {
-	local pod options log
-	kubectl get nodes -o json | jq -r '.items | to_entries[] |
-		"s/\(.value.metadata.name | gsub("[.]"; "\\."))/<node \(.key + 1)>/g"' >"${nodes}"
-	connectors get pods -o json | jq -c '.items[] | {
-		created: .metadata.creationTimestamp, deleted: .metadata.deletionTimestamp,
-		node: .spec.nodeName, phase: .status.phase,
-		conditions: [.status.conditions[]? | {type, status, reason, message, at: .lastTransitionTime}],
-		containers: [.status.containerStatuses[]? | {ready, started, restartCount, state, lastState}]
-	}' | redact
-	connectors get events -o json | jq -r '.items | sort_by(.lastTimestamp // .eventTime)[-25:][] |
-		"\(.lastTimestamp // .eventTime) x\(.count // 1) \(.type) \(.reason): \(.message)"' | redact
-	for pod in $(connectors get pods -o json | jq -r '.items[].metadata.name'); do
-		for options in --previous=false --previous; do
-			if log=$(kubectl -n cloudflared logs "${pod}" --limit-bytes=12000 "${options}" 2>&1); then
-				echo "Start of a connector log (${options}):"
-				redact <<<"${log}"
-			fi
-		done
-	done
-}
-nodes=$(mktemp)
-diagnose
 kubectl -n kube-system get configmap cilium-config -o json | jq -e '
   .data | .["enable-policy"] == "default" and
   .["enable-non-default-deny-policies"] == "true" and
@@ -125,6 +87,7 @@ cleanup() {
            end] | group_by(.)[] | "\(length) \(.[0])"
         ' || echo 'Could not read probe status.'
 	fi
+	kubectl -n cloudflared delete pod quic-probe --ignore-not-found --timeout=60s || true
 	kubectl delete namespace "${namespace}" --timeout=90s
 	bash .github/scripts/check-cluster.sh
 }
@@ -174,23 +137,20 @@ k get pod -l role=peer -o json | jq -e --argjson pod "${pod}" '
 k wait --for=jsonpath='{.status.phase}'=Succeeded pod/probe --timeout=60s
 echo 'CoreDNS resolved internal and public names. Dual-stack ingress checks passed.'
 
-# Temporary (https://github.com/risu729/nebus/issues/196): one connector must
-# carry the traffic while the other is gone. Requests are sent from outside.
-restart_oldest() {
-	local pod
-	connectors rollout status deployment/cloudflared --timeout=60s >/dev/null
-	pod=$(connectors get pods -l app.kubernetes.io/name=cloudflared -o json |
-		jq -er '.items | select(length == 2) | min_by(.metadata.creationTimestamp) | .metadata.name')
-	echo "Removing one connector ($1)."
-	connectors delete pod "${pod}" --timeout=60s "${@:2}" >/dev/null
-	echo "It is gone."
-	sleep 2
-	if ! kubectl -n cloudflared rollout status deployment/cloudflared --timeout=120s >/dev/null; then
-		diagnose
-		return 1
-	fi
-	echo "Two connectors are ready."
-	sleep 20
-}
-restart_oldest 'graceful'
-restart_oldest 'forced' --grace-period=0 --force
+# Temporary (https://github.com/risu729/nebus/issues/196): compare QUIC from
+# this runner, from a pod without an egress policy and from the connector's
+# namespace.
+echo 'QUIC from the runner:'
+python3 -I "${fixture}/quic.py"
+for target in "${namespace}" cloudflared; do
+	jq --rawfile script "${fixture}/quic.py" '
+	  .metadata.name = "quic-probe" |
+	  .spec.volumes = [] |
+	  .spec.containers[0] |= (
+	    .volumeMounts = [] | .command = ["python", "-I", "-B", "-c", $script] |
+	    .resources.requests.cpu = "10m")
+	' <<<"${pod}" | kubectl -n "${target}" create -f -
+	kubectl -n "${target}" wait --for=jsonpath='{.status.phase}'=Succeeded pod/quic-probe --timeout=120s
+	echo "QUIC from a pod in ${target}:"
+	kubectl -n "${target}" logs pod/quic-probe
+done
