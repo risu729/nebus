@@ -79,11 +79,31 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      # Outside hosts/ the flake reads only .sops.yaml. List every other file it
+      # starts to read here (docs/delivery.md). Main always builds.
+      - name: Check whether the PR can change tamia
+        id: tamia
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |-
+          parent=$(git rev-parse HEAD^1)
+          [[ "${parent}" == "${BASE}" ]]
+          if git diff --quiet --no-renames "${BASE}" HEAD -- hosts \
+            .sops.yaml .github/workflows/ci.yml; then
+            echo 'unchanged=true' >> "${GITHUB_OUTPUT}"
+          else
+            [[ $? == 1 ]]
+          fi
       - name: Install Nix
+        if: ${{ steps.tamia.outputs.unchanged != 'true' }}
         uses: cachix/install-nix-action@v32.1.1
       - name: Check tamia's flake
+        if: ${{ steps.tamia.outputs.unchanged != 'true' }}
         run: nix flake check --no-update-lock-file ./hosts/tamia
       - name: Build tamia's system
+        if: ${{ steps.tamia.outputs.unchanged != 'true' }}
         run: >-
           nix build --no-update-lock-file --no-link
           ./hosts/tamia#nixosConfigurations.tamia.config.system.build.toplevel
