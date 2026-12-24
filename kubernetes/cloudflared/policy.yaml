@@ -17,6 +17,14 @@ spec:
     # Add one rule for each published application.
     - toEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tunnel-check
+            k8s:app.kubernetes.io/name: whoami
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
             k8s:k8s-app: kube-dns
       toPorts:

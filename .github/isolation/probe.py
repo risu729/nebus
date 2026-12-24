@@ -62,6 +62,10 @@ def client():
         check_tcp(str(address), 8080, denied=False)
         check_tcp(str(address), 8081, denied=True)
         check_tcp(str(address), 8080, denied=False)
+    # Temporary (https://github.com/risu729/nebus/issues/196). Only cloudflared
+    # may reach the service behind the test hostname.
+    for service in ("whoami", "whoami-ipv6"):
+        check_tcp(f"{service}.tunnel-check.svc.cluster.local.", 8080, denied=True)
 
 
 if __name__ == "__main__":
