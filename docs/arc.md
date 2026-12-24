@@ -102,8 +102,9 @@ Plans and applies of one root already run one at a time. With one runner,
 different roots also wait for each other. An apply can wait behind the plan of
 another root's pull request. Required pod anti-affinity allows one runner per
 host. A node drain can leave jobs pending. While `nebus-1` is down, plans and
-applies wait. The [quota](../kubernetes/arc/jobs-quota.yaml) admits all six
-runners. Waiting ones use no CPU or memory of a host.
+applies wait, and no new runner starts on the other hosts. The
+[quota](../kubernetes/arc/jobs-quota.yaml) admits all six runners. Waiting ones
+use no CPU or memory of a host.
 
 Each set keeps one runner ready on top of the ones that GitHub asks for, up to
 its cap (`minRunners: 1`). It closes a gap after each job. When a runner
@@ -123,6 +124,17 @@ itself. It holds its CPU and memory requests there and should use almost no CPU,
 which is not measured yet. While a job runs on `nebus-1`, the ready runner waits
 for the host and starts when the job ends. Control plane latency with the hosts
 busy most of the time is not measured yet.
+
+The controller and both listeners run on `nebus-1`. After the
+[restart for Talos 1.14.9](https://github.com/risu729/nebus/actions/runs/51612718144)
+on 2026-12-24, `nebus-infra` ran only one job at a time. The
+[check at 15:44 UTC](https://github.com/risu729/nebus/actions/runs/51617067042)
+(00:44 JST) showed 910m of 950m CPU requested on `nebus-2` without a runner,
+450m more than on `nebus-3` next to its runner. The controller, both listeners,
+the Flux Operator and the three Flux controllers requested exactly 450m
+together. Kubernetes does not move running pods back after a restart. The Flux
+pods can still gather on one of these hosts. At 50m for each of the four, a 250m
+runner fits beside them.
 
 | Per pod | CPU request / limit | Memory request / limit | Ephemeral storage request / limit |
 | --- | --- | --- | --- |

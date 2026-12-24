@@ -24,6 +24,10 @@ spec:
       watchSingleNamespace: arc-runners
       logLevel: info
       healthProbeBindAddress: :8081
+    # nebus-2 and nebus-3 have no CPU left for this next to a runner
+    # (docs/arc.md, "Capacity").
+    nodeSelector:
+      kubernetes.io/hostname: nebus-1
     podSecurityContext:
       runAsNonRoot: true
       seccompProfile:

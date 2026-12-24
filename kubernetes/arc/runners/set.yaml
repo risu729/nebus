@@ -25,6 +25,9 @@ spec:
     minRunners: 1
     listenerTemplate:
       spec:
+        # Leave the other hosts to the runners (docs/arc.md, "Capacity").
+        nodeSelector:
+          kubernetes.io/hostname: nebus-1
         securityContext:
           runAsNonRoot: true
           seccompProfile:
