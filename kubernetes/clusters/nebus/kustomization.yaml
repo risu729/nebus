@@ -7,3 +7,4 @@ resources:
   - isolation.yaml
   - arc.yaml
   - arc-runners.yaml
+  - cloudflared.yaml

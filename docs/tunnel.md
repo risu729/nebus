@@ -7,10 +7,6 @@ connects outbound, so
 [outbound exit](https://github.com/risu729/nebus/issues/158) uses a separate
 tunnel.
 
-**Not active yet.** The tunnel and its [token](#the-token) do not exist, and
-Flux does not deploy the connector. Follow
-[the tunnel issue](https://github.com/risu729/nebus/issues/196).
-
 On 2026-12-24 at 14:39 UTC (23:39 JST) the owner chose this path without a
 [Cilium Gateway](adr/0001-talos-on-oci-with-omni.md#decision). The tunnel
 already selects a Service by hostname and path and answers everything else with
@@ -64,35 +60,19 @@ Remove a hostname in the reverse order.
 ## The token
 
 The connector needs one secret, the tunnel token. Whoever holds it can run a
-connector for this tunnel and receive its traffic. The owner encrypts it once
-for [the cluster key](bootstrap.md#10-age-key-pair). No agent or workflow reads
-it.
+connector for this tunnel and receive its traffic. A
+[workflow in infra](https://github.com/risu729/infra/blob/main/docs/token-management.md#encrypt-the-nebus-tunnel-token)
+reads it from Cloudflare and prints it encrypted for
+[the cluster key](bootstrap.md#10-age-key-pair). The result is
+[`token.sops.yaml`](../kubernetes/cloudflared/token.sops.yaml). Nobody copies
+the token by hand. The [check](../.github/scripts/check-cloudflared.js) rejects
+the connector without it.
 
-1. In the Cloudflare dashboard, open the tunnel `nebus`. Copy the install
-   command for Docker, which is one line and contains the token.
-
-2. From the repository root, run the
-   [helper](../.github/scripts/encrypt-tunnel.js) and paste the command at the
-   prompt. Nothing is shown while pasting. The helper takes the token out of the
-   command. It refuses an incomplete token and one from another tunnel.
-
-   ```sh
-   mise exec -- bun .github/scripts/encrypt-tunnel.js TUNNEL_ID
-   ```
-
-3. Commit `kubernetes/cloudflared/token.sops.yaml`. Add it to the
-   [resources](../kubernetes/cloudflared/kustomization.yaml) and add
-   [`cloudflared.yaml`](../kubernetes/clusters/nebus/cloudflared.yaml) to the
-   [cluster root](../kubernetes/clusters/nebus/kustomization.yaml) in the same
-   change. The [check](../.github/scripts/check-cloudflared.js) rejects one
-   without the other.
-
-To rotate the token, refresh it in Cloudflare, run the helper with `--rotate`,
-merge the new file and restart the Deployment. Connected pods keep running, but
-the old token
+To rotate the token, rotate it in Cloudflare, run the workflow, merge the new
+file and restart the Deployment. Connected pods keep running, but the old token
 [cannot open new connections](https://developers.cloudflare.com/tunnel/reference/tunnel-tokens/).
-A pod that restarts before the new token arrives stays down, so prepare the new
-file and merge it soon. After a leak, also disconnect the existing connectors in
+A pod that restarts before the new token arrives stays down, so merge the new
+file right away. After a leak, also disconnect the existing connectors in
 Cloudflare. That takes the applications offline until the new token is deployed.
 
 ## Availability
@@ -101,7 +81,8 @@ The two pods always run on different nodes, and a drain evicts one at a time.
 Each keeps its own connections to Cloudflare, so one pod is enough to serve
 traffic. Readiness fails while a pod has no connection. Liveness does not, so
 losing Cloudflare does not restart a running pod. A pod that starts while DNS is
-unavailable exits and is retried.
+unavailable exits and is retried. The manual [Flux check](flux.md) verifies that
+both pods are healthy.
 
 To take everything offline, change the ingress rules in infra to
 `http_status:404`. To roll back a bad connector update, revert it in Git.

@@ -40,12 +40,11 @@ or the namespace of a controller that holds their credentials.
 | `cloudflared` | Require Restricted. The [connector](tunnel.md) holds the tunnel token and no API token. |
 | `nebus-exit` | Require Restricted. Give the connector its own tunnel credential and no API token. |
 
-The ARC namespaces are live. The connector's namespace appears with its token.
-The exit namespace remains a proposal. Each
-application owns its namespace and policies. Set CPU, memory and ephemeral
-storage requests and limits for every container, and cap their totals and pod
-count with a ResourceQuota. Allow room for upgrades and controllers. Disable
-service account token automounting unless the pod needs the API. For API
+The ARC and `cloudflared` namespaces are live. The exit namespace remains a
+proposal. Each application owns its namespace and policies. Set CPU, memory and
+ephemeral storage requests and limits for every container, and cap their totals
+and pod count with a ResourceQuota. Allow room for upgrades and controllers.
+Disable service account token automounting unless the pod needs the API. For API
 clients bind only the necessary operations to a dedicated service account.
 
 The

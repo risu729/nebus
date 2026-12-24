@@ -97,10 +97,6 @@ steps = (picked) {
       )
     check = "bun .github/scripts/check-cloudflared.js"
   }
-  ["cloudflared-tests"] = new Step {
-    glob = List(".github/scripts/encrypt-tunnel*.js", ".github/scripts/check-sops.js", ".sops.yaml")
-    check = "bun test ./.github/scripts/encrypt-tunnel.test.js"
-  }
   ["arc-stats"] = new Step {
     glob =
       List(

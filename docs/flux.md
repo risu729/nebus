@@ -67,8 +67,9 @@ it.
    installation. Wait for operator handover before merging workload changes.
 2. Use `check` for routine verification. It verifies all three controllers, the
    operator, the deployed Helm release, OCI digest, the source and the applied
-   Git revision. It also checks that no temporary bootstrap privileges,
-   public input volumes or disposable probes remain.
+   Git revision, and that both pods of the [application tunnel](tunnel.md) are
+   healthy. It also checks that no temporary bootstrap privileges, public input
+   volumes or disposable probes remain.
 3. Use `recovery` to exercise a missing Git ref in a disposable source without
    consumers. Require a fetch error for that ref, repair it to `main`, verify
    the exact revision, delete the source and check the real sync again. After
