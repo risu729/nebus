@@ -141,6 +141,7 @@ echo 'CoreDNS resolved internal and public names. Dual-stack ingress checks pass
 connectors() { kubectl -n cloudflared "$@"; }
 restart_oldest() {
 	local pod
+	connectors rollout status deployment/cloudflared --timeout=60s >/dev/null
 	pod=$(connectors get pods -l app.kubernetes.io/name=cloudflared -o json |
 		jq -er '.items | select(length == 2) | min_by(.metadata.creationTimestamp) | .metadata.name')
 	echo "Removing one connector ($1)."
