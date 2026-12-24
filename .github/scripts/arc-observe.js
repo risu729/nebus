@@ -397,18 +397,32 @@ async function sample(tracker, nodes) {
   ]);
   assert(Array.isArray(list.items));
   tracker.sample(nodes, list.items, summaries);
-  return list.items.some((pod) =>
-    pod.status?.conditions?.some(
-      (condition) =>
-        condition.type === "PodScheduled" &&
-        condition.status === "False" &&
-        condition.reason === "Unschedulable",
-    ),
+  return unscheduled(list.items);
+}
+
+// Extra runners wait while every host already has one.
+export function unscheduled(pods) {
+  const hosts = new Set(
+    pods
+      .filter((pod) => !["Succeeded", "Failed"].includes(pod.status?.phase))
+      .map((pod) => pod.spec?.nodeName)
+      .filter(Boolean),
+  );
+  return (
+    hosts.size < names.length &&
+    pods.some((pod) =>
+      pod.status?.conditions?.some(
+        (condition) =>
+          condition.type === "PodScheduled" &&
+          condition.status === "False" &&
+          condition.reason === "Unschedulable",
+      ),
+    )
   );
 }
 
-export function checkUsage(phase, report, unscheduled) {
-  assert(!unscheduled && !report.evicted && !report.failed && !report.restarted);
+export function checkUsage(phase, report, stuck) {
+  assert(!stuck && !report.evicted && !report.failed && !report.restarted);
   assert(report.samples >= 3 && report.nodeSamples === report.samples * names.length);
   assert(!report.missingNodeSamples && !report.missingRunnerSamples);
   if (phase === "baseline") {
@@ -481,17 +495,20 @@ async function observe(phase) {
     const start = Date.now();
     stage = "sampling budget";
     const deadline = sampleDeadline(phase, jobSeconds, start);
-    let unscheduled = false;
+    let stuck = false;
+    let waited = false;
     stage = "resource samples";
     do {
       const next = Date.now() + 10_000;
-      const pending = await sample(tracker, nodes);
-      unscheduled ||= pending;
+      // One sample can fall between a runner's end and the next one's placement.
+      const waiting = await sample(tracker, nodes);
+      stuck ||= waiting && waited;
+      waited = waiting;
       if (Date.now() >= deadline) break;
       await Bun.sleep(Math.max(0, Math.min(next, deadline) - Date.now()));
     } while (Date.now() <= deadline);
     const report = tracker.report();
-    console.log(JSON.stringify({ start, end: Date.now(), unscheduled, ...report }));
+    console.log(JSON.stringify({ start, end: Date.now(), unscheduled: stuck, ...report }));
     stage = "control plane continuity and ARC readiness";
     const current = await state();
     assert.deepEqual(current.servers, servers);
@@ -505,7 +522,7 @@ async function observe(phase) {
     stage = "control plane thresholds";
     assert(result.pass);
     stage = "scheduling, resource coverage or runner health";
-    checkUsage(phase, report, unscheduled);
+    checkUsage(phase, report, stuck);
     console.log(
       "Compare the sample window with the intended GitHub jobs before accepting the result.",
     );
