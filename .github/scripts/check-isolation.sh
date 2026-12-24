@@ -87,7 +87,6 @@ cleanup() {
            end] | group_by(.)[] | "\(length) \(.[0])"
         ' || echo 'Could not read probe status.'
 	fi
-	kubectl -n cloudflared delete pod quic-probe --ignore-not-found --timeout=60s || true
 	kubectl delete namespace "${namespace}" --timeout=90s
 	bash .github/scripts/check-cluster.sh
 }
@@ -136,21 +135,3 @@ k get pod -l role=peer -o json | jq -e --argjson pod "${pod}" '
 ' | k create -f -
 k wait --for=jsonpath='{.status.phase}'=Succeeded pod/probe --timeout=60s
 echo 'CoreDNS resolved internal and public names. Dual-stack ingress checks passed.'
-
-# Temporary (https://github.com/risu729/nebus/issues/196): compare QUIC from
-# this runner, from a pod without an egress policy and from the connector's
-# namespace.
-echo 'QUIC from the runner:'
-python3 -I "${fixture}/quic.py"
-for target in "${namespace}" cloudflared; do
-	jq --rawfile script "${fixture}/quic.py" '
-	  .metadata.name = "quic-probe" |
-	  .spec.volumes = [] |
-	  .spec.containers[0] |= (
-	    .volumeMounts = [] | .command = ["python", "-I", "-B", "-c", $script] |
-	    .resources.requests.cpu = "10m")
-	' <<<"${pod}" | kubectl -n "${target}" create -f -
-	kubectl -n "${target}" wait --for=jsonpath='{.status.phase}'=Succeeded pod/quic-probe --timeout=120s
-	echo "QUIC from a pod in ${target}:"
-	kubectl -n "${target}" logs pod/quic-probe
-done
