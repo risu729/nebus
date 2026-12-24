@@ -13,15 +13,18 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`),
   tools. Findings do not block merging. An incomplete audit fails the job.
 - [`ci.yml`](../.github/workflows/ci.yml) runs `mise run check` with the locked
   tools on every PR, every main push and on manual dispatch. In parallel a
-  separate job runs `nix flake check` and builds [tamia](tamia.md). Require both
-  jobs and `Preview OCI` directly. The separate `OCI preview policy` guard skips
-  on an exact match between selection and outcome. It fails if a required
-  preview skips or an excluded preview runs. A newer push to a PR cancels its
-  older run; every main push finishes its own run. On PRs, configuration
-  verification compares the merge commit with its base to select OCI changes,
-  including the CI and OCI workflows, OCI scripts and mise inputs. Only
-  same-repository branches can preview. A missing selection or required preview
-  blocks the PR.
+  separate job runs `nix flake check` and builds [tamia](tamia.md). On a PR it
+  does so only if `hosts/`, `.sops.yaml` or `ci.yml` changed, because the build
+  takes about two minutes and nothing else affects it. The owner asked for
+  faster CI on 2026-12-24 at 11:24 UTC (20:24 JST). Every main push builds.
+  Require both jobs and `Preview OCI` directly. The separate
+  `OCI preview policy` guard skips on an exact match between selection and
+  outcome. It fails if a required preview skips or an excluded preview runs. A
+  newer push to a PR cancels its older run; every main push finishes its own
+  run. On PRs, configuration verification compares the merge commit with its
+  base to select OCI changes, including the CI and OCI workflows, OCI scripts
+  and mise inputs. Only same-repository branches can preview. A missing
+  selection or required preview blocks the PR.
 - [`codeql.yml`](../.github/workflows/codeql.yml) analyzes the GitHub Actions
   workflows, Python and JavaScript with the `security-extended` queries on every
   PR, every main push and weekly. It is risu729/pateat's workflow with another
