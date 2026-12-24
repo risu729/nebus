@@ -11,7 +11,7 @@ kubernetes:
       file: cilium/cilium.yaml
       mode: full
 talos:
-  version: v1.14.8
+  version: v1.14.9
 patches:
   # Cilium replaces Flannel and kube-proxy (Talos 1.14 multi-document form).
   - name: no-flannel
