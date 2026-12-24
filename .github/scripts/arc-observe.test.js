@@ -8,6 +8,7 @@ import {
   decodeApi,
   installClient,
   sampleDeadline,
+  unscheduled,
   localPort,
   mirrors,
 } from "./arc-observe.js";
@@ -129,6 +130,25 @@ test("a baseline must be idle and a measurement needs healthy runner samples", (
     { restarted: null },
   ])
     expect(() => checkUsage("observe", { ...active, ...change }, false)).toThrow();
+});
+
+test("extra runners may wait only while every host has a runner", () => {
+  const waiting = {
+    spec: {},
+    status: {
+      phase: "Pending",
+      conditions: [{ type: "PodScheduled", status: "False", reason: "Unschedulable" }],
+    },
+  };
+  const running = [1, 2, 3].map((n) => ({
+    spec: { nodeName: "host-" + n },
+    status: { phase: "Running" },
+  }));
+  expect(unscheduled([...running, waiting])).toBe(false);
+  expect(unscheduled(running)).toBe(false);
+  expect(unscheduled([...running.slice(1), waiting])).toBe(true);
+  running[0].status.phase = "Succeeded";
+  expect(unscheduled([...running, waiting])).toBe(true);
 });
 
 test("decode exactly three complete API histograms with distinct starts", () => {

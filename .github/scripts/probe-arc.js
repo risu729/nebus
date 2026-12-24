@@ -186,8 +186,8 @@ function waitForPods(uid, count, preflight) {
 }
 
 function probe(serviceAccountName, preflight) {
-  const count = preflight ? values.maxRunners : 1;
-  assert(Number.isInteger(count) && count > 0);
+  // Anti-affinity admits one pod on each of the three hosts.
+  const count = preflight ? 3 : 1;
   const run = crypto.randomUUID();
   const labels = { "nebus.risu729.io/arc-check": run };
   const selector = "nebus.risu729.io/arc-check=" + run;

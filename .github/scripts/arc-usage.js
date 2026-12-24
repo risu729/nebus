@@ -1,13 +1,15 @@
 // One sample is one poll. nodeSamples and missingNodeSamples count individual
 // complete and incomplete node reports. Memory is the working set. Each peak
 // is for one node or runner, never the sum of simultaneous readings.
-// runnersSeen counts distinct UIDs in the filtered pod lists. maxRunning
-// excludes terminating pods. Failure flags retain observed events across polls.
+// runnersSeen counts distinct UIDs in the filtered pod lists, including runners
+// waiting for a host. Only runners on a host need samples. maxRunning excludes
+// terminating pods. Failure flags retain observed events across polls.
 const mib = 1024 ** 2;
 const maxReported = 8;
 const valid = (value) => Number.isFinite(value) && value >= 0;
 
 export function usageTracker() {
+  const seen = new Set();
   const counts = new Map();
   const totals = {
     samples: 0,
@@ -62,7 +64,8 @@ export function usageTracker() {
       const uid = pod?.metadata?.uid;
       if (!uid || pod.metadata.namespace !== "arc-runners" || current.has(uid)) continue;
       current.add(uid);
-      if (!counts.has(uid)) counts.set(uid, 0);
+      seen.add(uid);
+      if (pod.spec?.nodeName && !counts.has(uid)) counts.set(uid, 0);
       const status = pod.status;
       if (status?.phase) {
         if (status.phase === "Running" && !pod.metadata.deletionTimestamp) running++;
@@ -84,20 +87,17 @@ export function usageTracker() {
       ].every(Boolean);
       if (complete) counts.set(uid, counts.get(uid) + 1);
     }
-    totals.runnersSeen = counts.size;
+    totals.runnersSeen = seen.size;
     if (phasesKnown) totals.maxRunning = Math.max(totals.maxRunning ?? 0, running);
   }
 
   function report() {
-    // runnerNSamples counts complete polls per UID in first-seen order.
+    // runnerNSamples counts complete polls per UID in placement order.
     // Keep the public schema bounded even when the pilot churns through pods.
-    const result = { ...totals, missingRunnerSamples: counts.size > maxReported };
-    let index = 0;
-    for (const samples of counts.values()) {
-      if (index === maxReported) break;
-      result["runner" + ++index + "Samples"] = samples;
-      if (!samples) result.missingRunnerSamples = true;
-    }
+    const samples = [...counts.values()];
+    const result = { ...totals, missingRunnerSamples: samples.includes(0) };
+    for (const [index, count] of samples.slice(0, maxReported).entries())
+      result["runner" + (index + 1) + "Samples"] = count;
     return result;
   }
 

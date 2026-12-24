@@ -18,7 +18,9 @@ spec:
       namespace: arc-systems
     githubConfigUrl: https://github.com/risu729/infra
     githubConfigSecret: arc-github-app
-    maxRunners: 3
+    # Three run, one per host. Three wait for a host, because ARC can leave a
+    # finished runner unreplaced for about a minute (docs/arc.md, "Capacity").
+    maxRunners: 6
     listenerTemplate:
       spec:
         securityContext:
