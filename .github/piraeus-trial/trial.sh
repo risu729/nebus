@@ -83,7 +83,26 @@ traced() { # traced LABEL [taint]: power loss with a trace of every step
   [ "${2:-}" = taint ] && k taint node "$n" node.kubernetes.io/out-of-service-
   vm start "${n#n}"; healthy; $W check out
 }
+loss() { # loss LABEL: power loss with a short trace
+  say "power loss: $1"; local n since; n=$(node_of app=vw)
+  k get pods -A -o wide --no-headers | grep -E ' vw-0 |linstor-controller|csi-controller' | awk '{print "  "$2,$3,$4,$(NF-2)}'
+  k get lease -A --no-headers | grep -E ' kube-controller-manager |attacher|linstor-controller' | awk '{print "  lease",$2,$3}'
+  python3 "$D/watch.py" "$D" & T=$!
+  $W write 170 out 0.2 & P=$!; sleep 12; since=$(date -u +%FT%TZ); echo "  power off $n $(date -u +%T)"; vm kill "${n#n}"
+  wait $P; until_ok 400 vw_ready; sleep 5; kill $T; $W check out; echo "  now on $(node_of app=vw)"; events 9
+  for p in $(k -n piraeus-datastore get pods -o wide --no-headers | grep -E 'ha-controller|csi-controller|linstor-controller' | grep -v " $n " | awk '{print $1}'); do
+    for c in $(k -n piraeus-datastore get pod "$p" -o jsonpath='{.spec.containers[*].name}' | tr ' ' '\n' | grep -E 'ha-controller|linstor-controller|csi-attacher|linstor-csi$'); do
+      echo "--- $p $c"; k -n piraeus-datastore logs "$p" -c "$c" --since-time="$since" > log 2>/dev/null || true
+      grep -vE 'logging.go|clientconn|pickfirst|envvar|feature_gate|drbd.go|agent.go|not suspended|GRPC' log | cut -c1-300 | head -25
+    done
+  done
+  for p in $(k -n kube-system get pods -o wide --no-headers | grep kube-controller-manager | grep -v " $n " | awk '{print $1}'); do echo "--- $p"; k -n kube-system logs "$p" --since-time="$since" > log || true; grep -iE 'attach|leader|lease' log | cut -c1-260 | head -14; done
+  vm start "${n#n}"; healthy; until_ok 200 bash -c '. "$0/lib.sh"; [ "$(k -n piraeus-datastore get deploy --no-headers | grep -E "csi-controller|linstor-controller" | grep -cE "([12])/\1")" = 2 ]' "$D"; $W check out
+}
+best() { full; say "apply $1"; k apply -f "$D/$1"; k apply -f "$D/hostnet.yaml"; sleep 60; healthy; k -n piraeus-datastore get pods -o wide --no-headers | awk '{print "  "$1,$2,$3,$4,$(NF-2)}'; }
 case $1 in
+  two) best two.yaml; for i in 1 2 3 4 5; do loss "two of each controller, $i"; done; usage 'two of each controller' ;;
+  twocsi) best twocsi.yaml; for i in 1 2 3 4 5; do loss "two CSI controllers, one LINSTOR controller, $i"; done; usage 'two CSI controllers' ;;
   trace) full; tune; k apply -f "$D/haverbose.yaml"; sleep 25; healthy; traced 'as installed' ;;
   taint) full; tune; k apply -f "$D/haverbose.yaml"; sleep 25; healthy; traced 'with the out-of-service taint' taint ;;
   network)
