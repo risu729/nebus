@@ -36,7 +36,7 @@ resolvers. Only Kubelet's probes may connect to the pod. The
 No network policy covers a connection from the pod to its own address, where
 `cloudflared` serves its metrics and diagnostics. The Gateway rule
 `nebus_exit_private` in
-[infra](https://github.com/risu729/infra/blob/main/cloudflare/network-gateway-policy.tf)
+[infra](https://github.com/risu729/infra/blob/main/cloudflare/network-routing.tf)
 blocks private addresses on this virtual network before they reach the tunnel.
 
 The pod has no API token and no Linux capability. `ping` through the exit needs
