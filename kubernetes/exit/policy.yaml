@@ -1,0 +1,44 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: internet-only
+  namespace: nebus-exit
+spec:
+  endpointSelector: {}
+  ingress:
+    # Kubelet probes.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: '2000'
+              protocol: TCP
+  egress:
+    # Clients may use any port and protocol of a public address. Private,
+    # link-local, special-use and VCN addresses are excluded. Do not allow the
+    # cluster's DNS here: clients could then query it through the connector.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.0.0.0/24
+            - 192.0.2.0/24
+            - 192.88.99.0/24
+            - 192.168.0.0/16
+            - 198.18.0.0/15
+            - 198.51.100.0/24
+            - 203.0.113.0/24
+            - 224.0.0.0/3
+        - cidr: 2000::/3
+          except:
+            - 2001::/23
+            - 2001:db8::/32
+            - 2002::/16
+            # The entire OCI VCN. Recheck before replacing the network.
+            - 2603:c023:1f:8900::/56
+            - 3fff::/20

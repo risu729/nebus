@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+  namespace: nebus-exit
+spec:
+  # One connector, so that all traffic leaves from the addresses of one node.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cloudflared
+    spec:
+      automountServiceAccountToken: false
+      # The policy allows no DNS server of the cluster.
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 1.1.1.1
+          - 2606:4700:4700::1111
+      # Open connections cannot move to the replacement, so do not hold it up.
+      terminationGracePeriodSeconds: 5
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cloudflared
+          image: >-
+            docker.io/cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+          args:
+            - tunnel
+            - --metrics
+            - 0.0.0.0:2000
+            - run
+            - --token-file
+            - /etc/cloudflared/token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: token
+              mountPath: /etc/cloudflared
+              readOnly: true
+          # The server on 2000 opens only after DNS lookups that can take longer
+          # than the liveness probe allows.
+          startupProbe:
+            httpGet:
+              path: /healthcheck
+              port: 2000
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 2000
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: 2000
+      volumes:
+        - name: token
+          secret:
+            secretName: cloudflared-token
+            defaultMode: 288  # 0440

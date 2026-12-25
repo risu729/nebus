@@ -111,9 +111,11 @@ bootstrap)
 	;;
 check)
 	check_flux
-	# Ready includes the health of both connector pods.
-	wait_for kustomizations.kustomize.toolkit.fluxcd.io/cloudflared True \
-		'(.status.lastAppliedRevision | endswith(env.GITHUB_SHA))'
+	# Ready includes the health of the connector pods.
+	for name in cloudflared exit; do
+		wait_for "kustomizations.kustomize.toolkit.fluxcd.io/${name}" True \
+			'(.status.lastAppliedRevision | endswith(env.GITHUB_SHA))'
+	done
 	;;
 recovery)
 	check_flux

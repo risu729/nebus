@@ -8,3 +8,4 @@ resources:
   - arc.yaml
   - arc-runners.yaml
   - cloudflared.yaml
+  - exit.yaml

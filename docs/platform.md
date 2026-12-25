@@ -16,10 +16,7 @@ needs a separate attachment restore. Infisical also needs a durable queue and a
 compatibility check. Neither application is part of this rollout. Provisioning
 disks, backup buckets or application routes needs a separate decision.
 
-At 20:24 UTC (2026-12-21 05:24 JST), the owner deferred creation of the
-[Osaka exit](https://github.com/risu729/nebus/issues/158). Keep the proposed
-[virtual network](https://github.com/risu729/infra/pull/565) and its connector
-inactive. This exit serves selected clients' outbound traffic. The
+The [internet exit](exit.md) serves selected clients' outbound traffic. The
 [application tunnel](tunnel.md) for inbound HTTP is independent. ARC needs
 neither tunnel.
 
@@ -67,7 +64,7 @@ pods ([publishing an application](tunnel.md#publish-an-application)). Test a
 connector request and a request from a different namespace with a synthetic
 header.
 
-The [virtual network exit](https://github.com/risu729/nebus/issues/158)
+The [internet exit](exit.md)
 originates connections itself. The [tamia deployment](tamia.md#what-runs)
 shows why a forwarding rule alone cannot isolate those connections. Verify
 private destinations stay inaccessible even when client split-tunnel

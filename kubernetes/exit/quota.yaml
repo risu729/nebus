@@ -1,0 +1,15 @@
+# One connector, and room for its replacement while the old pod stops.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: exit
+  namespace: nebus-exit
+spec:
+  hard:
+    pods: '2'
+    requests.cpu: 20m
+    requests.memory: 128Mi
+    requests.ephemeral-storage: 32Mi
+    limits.cpu: 1000m
+    limits.memory: 512Mi
+    limits.ephemeral-storage: 128Mi
