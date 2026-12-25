@@ -92,7 +92,8 @@ filesystem with the runtime's default seccomp profile.
    address as a nameserver, check
    [Talos host DNS forwarding](https://github.com/siderolabs/talos/blob/v1.14.8/internal/app/machined/pkg/controllers/network/hostdns_config.go).
 2. Require TCP connections to `169.254.169.254:80` to time out from all
-   peers. Never send an HTTP request or read any data.
+   peers. Never send an HTTP request or read any data. Check that the route from
+   each peer to the internet has the expected [MTU](cluster.md#mtu).
 3. Verify that Restricted admission rejects a client with host networking
    in a server dry run. Create only the ordinary pod.
 4. Each peer listens on TCP ports 8080 and 8081. A namespaced NetworkPolicy
