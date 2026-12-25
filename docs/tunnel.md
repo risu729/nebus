@@ -4,8 +4,7 @@ HTTP traffic from the internet enters through the Cloudflare tunnel `nebus`:
 Cloudflare → two `cloudflared` pods → the application's Service. The tunnel
 connects outbound, so
 [OCI accepts no inbound traffic](infrastructure.md#network). The
-[outbound exit](https://github.com/risu729/nebus/issues/158) uses a separate
-tunnel.
+[internet exit](exit.md) uses a separate tunnel.
 
 On 2026-12-24 at 14:39 UTC (23:39 JST) the owner chose this path without a
 [Cilium Gateway](adr/0001-talos-on-oci-with-omni.md#decision). The tunnel
@@ -61,7 +60,7 @@ Remove a hostname in the reverse order.
 
 The connector needs one secret, the tunnel token. Whoever holds it can run a
 connector for this tunnel and receive its traffic. A
-[workflow in infra](https://github.com/risu729/infra/blob/main/docs/token-management.md#encrypt-the-nebus-tunnel-token)
+[workflow in infra](https://github.com/risu729/infra/blob/main/docs/token-management.md#encrypt-a-nebus-tunnel-token)
 reads it from Cloudflare and prints it encrypted for
 [the cluster key](bootstrap.md#10-age-key-pair). The result is
 [`token.sops.yaml`](../kubernetes/cloudflared/token.sops.yaml). Nobody copies

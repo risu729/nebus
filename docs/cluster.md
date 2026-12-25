@@ -6,12 +6,11 @@ Status: synced; cluster `nebus` runs (2026-12-12,
 every application ([control planes](#control-planes)). The connectivity test
 passes except four TLS interception tests, which fail on the external test
 target, not on this cluster ([Cilium](#cilium)). It runs
-[Actions runners](arc.md) and the [application tunnel](tunnel.md). The
-applications and the exit of the Cloudflare virtual network wait in
-[issue 155](https://github.com/risu729/nebus/issues/155),
-[issue 156](https://github.com/risu729/nebus/issues/156) and
-[issue 158](https://github.com/risu729/nebus/issues/158), none of them scheduled
-(owner, 2026-12-18 19:48 UTC (2026-12-19 04:48 JST)). Phase 3 of
+[Actions runners](arc.md), the [application tunnel](tunnel.md) and the
+[internet exit](exit.md). The applications wait in
+[issue 155](https://github.com/risu729/nebus/issues/155) and
+[issue 156](https://github.com/risu729/nebus/issues/156), neither of them
+scheduled (owner, 2026-12-18 19:48 UTC (2026-12-19 04:48 JST)). Phase 3 of
 [issue 11](https://github.com/risu729/nebus/issues/11).
 
 [`omni/cluster-template.yaml`](../omni/cluster-template.yaml) is the cluster:

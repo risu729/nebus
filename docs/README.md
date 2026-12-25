@@ -9,6 +9,7 @@
 | [Cluster](cluster.md) | Omni cluster template, Cilium, connectivity and load tests |
 | [Workload design and evidence](platform.md) | Recovery, authentication boundaries and capacity assumptions |
 | [Application tunnel](tunnel.md) | How HTTP traffic from the internet reaches applications, and the connector's token |
+| [Internet exit](exit.md) | How clients reach the internet from OCI Osaka, and what the connector may reach |
 | [Vaultwarden research](vaultwarden.md) | Findings and open points before a design is chosen |
 | [Immich feasibility](immich.md) | Why Immich is not planned for now |
 | [Flux delivery](flux.md) | Ownership, bootstrap, reconciliation and recovery through Omni |
@@ -63,9 +64,8 @@ deployed and verified.
   [recovery rehearsal](https://github.com/risu729/nebus/issues/200) before
   [Vaultwarden](https://github.com/risu729/nebus/issues/155) and
   [Infisical](https://github.com/risu729/nebus/issues/156).
-  [Preparation](platform.md#scope) is offline. The
-  [virtual network exit](https://github.com/risu729/nebus/issues/158) has a
-  [separate network draft](https://github.com/risu729/infra/pull/565).
+  [Preparation](platform.md#scope) is offline.
+- **Internet exit.** Clients can select [an exit in OCI Osaka](exit.md).
 - **Other candidates.** [Immich](immich.md) is not planned for now.
 
 ## Decisions

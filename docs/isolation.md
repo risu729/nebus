@@ -38,10 +38,9 @@ or the namespace of a controller that holds their credentials.
 | `arc-systems` | Require Restricted for the controller and listener. Limit API access to the managed runner installation. |
 | `arc-runners` | Require Restricted. Runner pods must have no API token or mounted GitHub App key. |
 | `cloudflared` | Require Restricted. The [connector](tunnel.md) holds the tunnel token and no API token. |
-| `nebus-exit` | Require Restricted. Give the connector its own tunnel credential and no API token. |
+| `nebus-exit` | Require Restricted. The [connector](exit.md) holds its own tunnel token and no API token. |
 
-The ARC and `cloudflared` namespaces are live. The exit namespace remains a
-proposal. Each application owns its namespace and policies. Set CPU, memory and
+Each application owns its namespace and policies. Set CPU, memory and
 ephemeral storage requests and limits for every container, and cap their totals
 and pod count with a ResourceQuota. Allow room for upgrades and controllers.
 Disable service account token automounting unless the pod needs the API. For API
