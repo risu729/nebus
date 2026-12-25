@@ -146,10 +146,11 @@ echo 'Replacing the two connectors.'
 pods=$(names)
 for pod in ${pods}; do
 	started=${SECONDS}
-	connectors delete pod "${pod}" --timeout=60s >/dev/null
+	connectors delete pod "${pod}" --wait=false >/dev/null
 	sleep 2
 	connectors rollout status deployment/cloudflared --timeout=100s >/dev/null
 	echo "Two connectors are ready $((SECONDS - started)) seconds after one was told to stop."
+	connectors wait --for=delete "pod/${pod}" --timeout=60s >/dev/null
 done
 sleep 10
 pods=$(names)
