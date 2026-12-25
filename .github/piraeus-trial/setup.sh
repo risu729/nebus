@@ -2,6 +2,7 @@
 # Three Talos control planes in KVM, like nebus, with DRBD and a raw volume.
 set -euo pipefail
 . "$GITHUB_WORKSPACE/.github/piraeus-trial/lib.sh"
+case ${SCENARIO:-} in rwo-*) sed -i "s/ReadWriteOncePod/ReadWriteOnce/" "$D/vw.yaml" ;; esac
 ls -l /dev/kvm; nproc; df -h / /mnt | cut -c1-80; free -m | sed -n 2p
 sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf dnsmasq-base zstd >/dev/null
 curl -sfLo talosctl https://github.com/siderolabs/talos/releases/download/v1.14.9/talosctl-linux-amd64

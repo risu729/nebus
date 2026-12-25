@@ -8,7 +8,7 @@ name: Piraeus trial
       - claude/project-thread-ahxuvh
 
 concurrency:
-  group: piraeus-trial-dns
+  group: piraeus-trial-mode
   cancel-in-progress: true
 
 permissions: {}
@@ -17,11 +17,11 @@ jobs:
   trial:
     name: ${{ matrix.scenario }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
-        scenario: [dns-together, dns-spread]
+        scenario: [rwop-together, rwop-spread, rwo-together, rwo-spread]
     permissions:
       contents: read
     env:
