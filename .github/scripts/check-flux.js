@@ -1,6 +1,6 @@
 // Render the exact bootstrap inputs without cluster credentials.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +13,7 @@ const one = (items, kind, name) => {
   assert.equal(found.length, 1, `Expected one ${kind}/${name}`);
   return found[0];
 };
+const download = ["curl", "-fsSL", "--retry", "5", "--retry-all-errors", "--max-time", "30"];
 function run(cmd, stdin) {
   const p = Bun.spawnSync(cmd, { stdin: stdin && Buffer.from(stdin), stderr: "inherit" });
   if (p.exitCode && cmd[0] === "kubeconform") console.error(p.stdout.toString());
@@ -165,24 +166,41 @@ function check() {
     const k8s = yaml("omni/cluster-template.yaml").find((d) => d.kind === "Cluster").kubernetes
       .version;
     // The schema catalog omits CRDs. Use Kubernetes' own OpenAPI references.
-    const api = JSON.parse(
-      run([
-        "curl",
-        "-fsSL",
-        "--max-time",
-        "30",
-        "https://raw.githubusercontent.com/kubernetes/kubernetes/" +
-          k8s +
-          "/api/openapi-spec/v3/apis__apiextensions.k8s.io__v1_openapi.json",
-      ]),
-    );
+    const openapi = join(schemas, "openapi.json");
+    run([
+      ...download,
+      "--output",
+      openapi,
+      "https://raw.githubusercontent.com/kubernetes/kubernetes/" +
+        k8s +
+        "/api/openapi-spec/v3/apis__apiextensions.k8s.io__v1_openapi.json",
+    ]);
+    const api = JSON.parse(readFileSync(openapi, "utf8"));
     const crd = "io.k8s.apiextensions-apiserver.pkg.apis.apiextensions.v1.CustomResourceDefinition";
     writeFileSync(
       join(schemas, "apiextensions.k8s.io-customresourcedefinition-v1.json"),
       JSON.stringify({ ...api.components.schemas[crd], components: api.components }),
     );
     const revision = "d1c4696e4196b30341bd6831f1eaead0585ce936";
-    const builtins = `https://raw.githubusercontent.com/yannh/kubernetes-json-schema/${revision}/${k8s.replace(/\.\d+$/, ".0")}-standalone-strict/{{.ResourceKind}}{{.KindSuffix}}.json`;
+    const builtins = `https://raw.githubusercontent.com/yannh/kubernetes-json-schema/${revision}/${k8s.replace(/\.\d+$/, ".0")}-standalone-strict/`;
+    // Download the built-in schemas first: kubeconform gives up after three quick attempts.
+    const names = new Set();
+    for (const obj of objects) {
+      const [group, version] = obj.apiVersion.includes("/")
+        ? obj.apiVersion.split("/")
+        : ["", obj.apiVersion];
+      const kind = obj.kind.toLowerCase();
+      if (existsSync(join(schemas, `${group}-${kind}-${version}.json`))) continue;
+      names.add([kind, group.split(".")[0], version].filter(Boolean).join("-") + ".json");
+    }
+    run([
+      ...download,
+      "--fail-early",
+      "--output-dir",
+      schemas,
+      "--remote-name-all",
+      ...[...names].map((name) => builtins + name),
+    ]);
     const result = run(
       [
         "kubeconform",
@@ -191,7 +209,7 @@ function check() {
         "-schema-location",
         schemas + "/{{.Group}}-{{.ResourceKind}}-{{.ResourceAPIVersion}}.json",
         "-schema-location",
-        builtins,
+        schemas + "/{{.ResourceKind}}{{.KindSuffix}}.json",
       ],
       objects.map((d) => JSON.stringify(d)).join("\n---\n"),
     );
