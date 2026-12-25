@@ -166,14 +166,16 @@ function check() {
     const k8s = yaml("omni/cluster-template.yaml").find((d) => d.kind === "Cluster").kubernetes
       .version;
     // The schema catalog omits CRDs. Use Kubernetes' own OpenAPI references.
-    const api = JSON.parse(
-      run([
-        ...download,
-        "https://raw.githubusercontent.com/kubernetes/kubernetes/" +
-          k8s +
-          "/api/openapi-spec/v3/apis__apiextensions.k8s.io__v1_openapi.json",
-      ]),
-    );
+    const openapi = join(schemas, "openapi.json");
+    run([
+      ...download,
+      "--output",
+      openapi,
+      "https://raw.githubusercontent.com/kubernetes/kubernetes/" +
+        k8s +
+        "/api/openapi-spec/v3/apis__apiextensions.k8s.io__v1_openapi.json",
+    ]);
+    const api = JSON.parse(readFileSync(openapi, "utf8"));
     const crd = "io.k8s.apiextensions-apiserver.pkg.apis.apiextensions.v1.CustomResourceDefinition";
     writeFileSync(
       join(schemas, "apiextensions.k8s.io-customresourcedefinition-v1.json"),
