@@ -44,21 +44,24 @@ N
   sudo nft delete table bridge cut; echo "  reconnected $(date -u +%T)"; healthy
   for f in old new; do [ -s $f ] && { echo "  items acknowledged by $f:"; $W check $f; }; done; lin resource list | cut -c1-150; events 8
 }
-usage 'default settings, idle'
-drain 1; drain 2; reboot
-power 'default SQLite setting, 5 writes/s' 100 0.2
-power 'default SQLite setting, 1 write/s' 100 1
-k -n vw set env statefulset/vw 'DATABASE_CONN_INIT=PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;' >/dev/null
-k -n vw rollout status statefulset/vw --timeout=15s; healthy
-power 'synchronous = FULL, 5 writes/s' 100 0.2
-power 'synchronous = FULL, 1 write/s' 100 1
-gather; power 'FULL, LINSTOR and CSI controllers on the same node, default tolerations' 420 0.5
-say 'apply the resources and tolerations proposed for nebus'
-k apply -f "$D/tuned.yaml"; sleep 30; healthy
-k -n piraeus-datastore get pods --no-headers | awk '{print "  "$1,$2,$3,$4}'
-gather; power 'FULL, controllers on the same node, shorter tolerations' 200 0.5
-split
-power 'FULL, as fast as possible' 100 0
-drain 'after tuning'
-usage 'proposed settings, after the tests'
+full() {
+  k -n vw set env statefulset/vw 'DATABASE_CONN_INIT=PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;' >/dev/null
+  sleep 3; k -n vw rollout status statefulset/vw --timeout=15s | tail -1; healthy
+}
+tune() {
+  say 'apply the resources and tolerations proposed for nebus'
+  k apply -f "$D/tuned.yaml"; sleep 30; healthy
+  until_ok 240 k -n piraeus-datastore rollout status deploy/linstor-csi-controller --timeout=5s
+  k -n piraeus-datastore get pods --no-headers | awk '{print "  "$1,$2,$3,$4}'
+}
+case $1 in
+  planned) usage 'default settings, idle'; drain 1; drain 2; reboot; tune; drain 'with the proposed settings'; usage 'proposed settings, idle' ;;
+  sqlite)
+    power 'default SQLite setting, 5 writes/s' 90 0.2; power 'default SQLite setting, 1 write/s' 90 1
+    full; power 'synchronous = FULL, 5 writes/s' 90 0.2; power 'synchronous = FULL, 1 write/s' 90 1 ;;
+  controllers)
+    full; gather; power 'FULL, LINSTOR and CSI controllers on the same node, default tolerations' 420 0.5
+    tune; gather; power 'FULL, controllers on the same node, proposed tolerations' 200 0.5; usage 'proposed settings, after the test' ;;
+  split) full; tune; split; power 'FULL, as fast as possible' 90 0; power 'FULL, as fast as possible, again' 90 0; usage 'proposed settings, after the tests' ;;
+esac
 say 'restarts'; k get pods -A --no-headers | awk '$5!="0"{print "  "$2,$3,$4,$5,$6}'

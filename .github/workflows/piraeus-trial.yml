@@ -15,13 +15,18 @@ permissions: {}
 
 jobs:
   trial:
-    name: Fail over Vaultwarden on Piraeus
+    name: ${{ matrix.scenario }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 110
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [planned, sqlite, controllers, split]
     permissions:
       contents: read
     env:
       WORK: /mnt/trial
+      SCENARIO: ${{ matrix.scenario }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -32,7 +37,7 @@ jobs:
           sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
           bash .github/piraeus-trial/setup.sh
       - name: Run the scenarios
-        run: bash .github/piraeus-trial/trial.sh
+        run: bash .github/piraeus-trial/trial.sh "$SCENARIO"
       - name: Show the state after a failure
         if: failure()
         run: |
