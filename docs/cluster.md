@@ -164,6 +164,12 @@ the MTU was below 1280, the least that IPv6 needs. QUIC handshakes failed too:
 at each start before it fell back to TCP. 1500 is the size that works on the way
 to the internet, and OCI's network allows more.
 
+[The setting](https://github.com/risu729/nebus/pull/288) went live on 2026-12-25
+at 03:53 UTC (12:53 JST). All three agents were updated and ready
+[within two minutes](https://github.com/risu729/nebus/actions/runs/51720318122).
+The [isolation check](isolation.md#verification) now requires 1450 for the
+routes to the internet, over IPv4 and IPv6, on every node.
+
 ## Delivery
 
 - PRs: `Check configuration and documentation` runs `mise run check`, which

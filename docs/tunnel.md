@@ -137,7 +137,8 @@ and a client without a session made the requests.
 
 A sudden loss of a connector or its node was not tested.
 
-A replaced connector took about three and a half minutes to connect. The pods'
-MTU is too small for QUIC, so `cloudflared` retries QUIC before it falls back to
-HTTP/2. [A larger MTU](https://github.com/risu729/nebus/pull/288) is proposed
-and not applied.
+A replaced connector took about three and a half minutes to connect, because the
+pods' MTU was too small for QUIC. After [the larger MTU](cluster.md#mtu),
+[two replacements](https://github.com/risu729/nebus/actions/runs/51721609908) on
+2026-12-25 at 04:08 UTC (13:08 JST) were ready within 5 and 3 seconds, each with
+four connections over QUIC. This was without published traffic.

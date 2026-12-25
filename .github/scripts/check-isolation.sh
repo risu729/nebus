@@ -133,33 +133,3 @@ k get pod -l role=peer -o json | jq -e --argjson pod "${pod}" '
 ' | k create -f -
 k wait --for=jsonpath='{.status.phase}'=Succeeded pod/probe --timeout=60s
 echo 'CoreDNS resolved internal and public names. Dual-stack ingress checks passed.'
-
-# Temporary (https://github.com/risu729/nebus/issues/196): replace both
-# connectors, one after the other, and see how fast they connect over QUIC.
-# Hide the messages of kubectl, which can name pods and nodes.
-connectors() { kubectl -n cloudflared "$@" 2>/dev/null; }
-names() {
-	connectors get pods -l app.kubernetes.io/name=cloudflared -o json |
-		jq -er '.items | select(length == 2) | sort_by(.metadata.creationTimestamp)[].metadata.name'
-}
-echo 'Replacing the two connectors.'
-pods=$(names)
-for pod in ${pods}; do
-	started=${SECONDS}
-	connectors delete pod "${pod}" --wait=false >/dev/null
-	sleep 2
-	connectors rollout status deployment/cloudflared --timeout=100s >/dev/null
-	echo "Two connectors are ready $((SECONDS - started)) seconds after one was told to stop."
-	connectors wait --for=delete "pod/${pod}" --timeout=60s >/dev/null
-done
-sleep 10
-pods=$(names)
-least=4
-for pod in ${pods}; do
-	log=$(connectors logs "${pod}")
-	registered=$(grep -c 'Registered tunnel connection' <<<"${log}" || true)
-	quic=$(grep -c 'Registered tunnel connection.*protocol=quic' <<<"${log}" || true)
-	echo "${registered} connections registered, ${quic} over QUIC."
-	((quic >= least)) || least=${quic}
-done
-((least >= 4))
