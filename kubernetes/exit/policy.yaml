@@ -6,7 +6,7 @@ metadata:
 spec:
   endpointSelector: {}
   ingress:
-    # Kubelet probes. The diagnostics on the same port stay private.
+    # Kubelet probes.
     - fromEntities:
         - host
       toPorts:
@@ -14,18 +14,9 @@ spec:
             - port: '2000'
               protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
-            k8s:k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - port: '53'
-              protocol: UDP
-            - port: '53'
-              protocol: TCP
     # Clients may use any port and protocol of a public address. Private,
-    # link-local, special-use and VCN addresses are excluded.
+    # link-local, special-use and VCN addresses are excluded. Do not allow the
+    # cluster's DNS here: clients could then query it through the connector.
     - toCIDRSet:
         - cidr: 0.0.0.0/0
           except:

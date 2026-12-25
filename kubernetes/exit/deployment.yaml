@@ -16,6 +16,12 @@ spec:
         app.kubernetes.io/name: cloudflared
     spec:
       automountServiceAccountToken: false
+      # The policy allows no DNS server of the cluster.
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 1.1.1.1
+          - 2606:4700:4700::1111
       # Open connections cannot move to the replacement, so do not hold it up.
       terminationGracePeriodSeconds: 5
       securityContext:

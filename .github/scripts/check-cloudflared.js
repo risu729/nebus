@@ -87,6 +87,11 @@ async function check({ dir, link: file, namespace: name, replicas, ports }) {
   }
   const [internet, ...others] = policy.egress.filter((rule) => rule.toCIDRSet);
   assert.equal(others.length, 0);
+  if (!ports) {
+    // Clients choose the address, so they reach whatever the exit may reach.
+    assert.deepEqual(policy.egress, [internet]);
+    assert.equal(pod.dnsPolicy, "None");
+  }
   assert.deepEqual(internet.toPorts, ports && [{ ports }]);
   const allows = (ip) =>
     internet.toCIDRSet.some(
