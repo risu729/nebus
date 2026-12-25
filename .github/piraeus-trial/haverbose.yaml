@@ -1,0 +1,9 @@
+apiVersion: piraeus.io/v1
+kind: LinstorCluster
+metadata: {name: linstorcluster}
+spec:
+  highAvailabilityController:
+    podTemplate:
+      spec:
+        containers:
+          - {name: ha-controller, args: [/agent, --v=4]}

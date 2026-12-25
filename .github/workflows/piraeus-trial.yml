@@ -8,7 +8,7 @@ name: Piraeus trial
       - claude/project-thread-ahxuvh
 
 concurrency:
-  group: piraeus-trial-network
+  group: piraeus-trial-failover
   cancel-in-progress: true
 
 permissions: {}
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [network]
+        scenario: [trace, taint]
     permissions:
       contents: read
     env:

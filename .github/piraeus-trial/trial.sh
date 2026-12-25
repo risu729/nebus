@@ -67,7 +67,25 @@ steady() { # steady LABEL: restart the storage pods one by one under a steady cl
   $W write 60 out 0.2 & P=$!; sleep 5
   k -n piraeus-datastore rollout restart ds/linstor-csi-node deploy/linstor-controller deploy/linstor-csi-controller >/dev/null; wait $P; $W check out; healthy
 }
+traced() { # traced LABEL [taint]: power loss with a trace of every step
+  say "traced power loss: $1"; local n since; n=$(node_of app=vw); where
+  for h in kube-controller-manager external-attacher-leader-linstor-csi-linbit-com; do k get lease -A --no-headers | grep "$h" | awk '{print "  lease",$2,$3}'; done
+  python3 "$D/watch.py" "$GITHUB_WORKSPACE/.github/piraeus-trial" & T=$!
+  $W write 470 out 0.2 & P=$!; sleep 12; since=$(date -u +%FT%TZ); echo "  power off $n $(date -u +%T)"; vm kill "${n#n}"
+  if [ "${2:-}" = taint ]; then
+    until_ok 200 bash -c '. "$0/lib.sh"; k get node "$1" --no-headers | grep -q NotReady' "$GITHUB_WORKSPACE/.github/piraeus-trial" "$n"
+    k taint node "$n" node.kubernetes.io/out-of-service=nodeshutdown:NoExecute; echo "  out-of-service taint set $(date -u +%T)"
+  fi
+  wait $P; until_ok 120 vw_ready; kill $T; $W check out; echo "  now on $(node_of app=vw)"
+  for p in $(k -n piraeus-datastore get pods -o wide --no-headers | grep ha-controller | grep -v " $n " | awk '{print $1}'); do echo "--- $p"; k -n piraeus-datastore logs "$p" --since-time="$since" | grep -vE 'check if|not promotable|connected$|no quorum' | cut -c1-260 | head -40; done
+  for c in csi-attacher linstor-csi; do for p in $(k -n piraeus-datastore get pods -o wide --no-headers | grep csi-controller | grep -v " $n " | awk '{print $1}'); do echo "--- $p $c"; k -n piraeus-datastore logs "$p" -c $c --since-time="$since" | cut -c1-330 | head -50; done; done
+  for p in $(k -n kube-system get pods -o wide --no-headers | grep kube-controller-manager | grep -v " $n " | awk '{print $1}'); do echo "--- $p"; k -n kube-system logs "$p" --since-time="$since" | grep -iE 'attach|detach|lease|volume' | cut -c1-330 | head -40; done
+  [ "${2:-}" = taint ] && k taint node "$n" node.kubernetes.io/out-of-service-
+  vm start "${n#n}"; healthy; $W check out
+}
 case $1 in
+  trace) full; tune; k apply -f "$D/haverbose.yaml"; sleep 25; healthy; traced 'as installed' ;;
+  taint) full; tune; k apply -f "$D/haverbose.yaml"; sleep 25; healthy; traced 'with the out-of-service taint' taint ;;
   network)
     full; tune; steady 'pod network'
     say 'switch the satellites to the host network'; $W write 100 out 0.2 & P=$!; sleep 3; k apply -f "$D/hostnet.yaml"; wait $P; healthy
