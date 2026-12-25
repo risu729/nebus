@@ -65,3 +65,23 @@ IPv6 route of `tamia-exit` in infra. Then remove `exit.yaml` from the
 `token.sops.yaml` from the
 [exit's resources](../kubernetes/exit/kustomization.yaml) in one PR. Flux
 deletes the namespace.
+
+## Verification
+
+On 2026-12-25
+[the Flux check](https://github.com/risu729/nebus/actions/runs/51745918435)
+passed with one healthy connector, and the owner's Windows PC checked both
+virtual networks:
+
+| Check | `nebus-exit`, 07:20 UTC (16:20 JST) | `tamia-exit`, 07:50 UTC (16:50 JST) |
+| --- | --- | --- |
+| IPv4 leaves from | Oracle, Osaka | Home connection |
+| IPv6 leaves from | Oracle, Osaka | Oracle, Osaka |
+| 25 MB download, once | 174 Mbps over IPv4, 184 Mbps over IPv6 | 63 Mbps over IPv4, 174 Mbps over IPv6 |
+| HTTP/3 in Chrome | Works | Not tested |
+| `ping` over both families | Works | Works |
+| Cluster addresses, and the node's public IPv6 address on port 6443 | Time out | Time out |
+| tamia's SSH port | Answers | Answers |
+
+These checks do not show whether the Gateway rule or the network policy stopped
+a connection. What happens when the pod moves or stops was not tested.
