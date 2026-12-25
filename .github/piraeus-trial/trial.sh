@@ -93,7 +93,7 @@ loss() { # loss LABEL: power loss with a short trace
   for p in $(k -n piraeus-datastore get pods -o wide --no-headers | grep -E 'ha-controller|csi-controller|linstor-controller' | grep -v " $n " | awk '{print $1}'); do
     for c in $(k -n piraeus-datastore get pod "$p" -o jsonpath='{.spec.containers[*].name}' | tr ' ' '\n' | grep -E 'ha-controller|linstor-controller|csi-attacher|linstor-csi$'); do
       echo "--- $p $c"; k -n piraeus-datastore logs "$p" -c "$c" --since-time="$since" > log 2>/dev/null || true
-      grep -vE 'logging.go|clientconn|pickfirst|envvar|feature_gate|drbd.go|agent.go|not suspended|GRPC' log | cut -c1-300 | head -25
+      grep -vE 'logging.go|clientconn|pickfirst|envvar|feature_gate|drbd.go|agent.go|not suspended|GRPC' log | cut -c1-300 | head -60
     done
   done
   for p in $(k -n kube-system get pods -o wide --no-headers | grep kube-controller-manager | grep -v " $n " | awk '{print $1}'); do echo "--- $p"; k -n kube-system logs "$p" --since-time="$since" > log || true; grep -iE 'attach|leader|lease' log | cut -c1-260 | head -14; done
@@ -119,7 +119,17 @@ beside() { # move the LINSTOR controller next to vw-0, the worst case
   k -n piraeus-datastore delete pod -l app.kubernetes.io/component=linstor-controller >/dev/null; sleep 5
   until_ok 150 k -n piraeus-datastore rollout status deploy/linstor-controller --timeout=5s; k uncordon n1 n2 n3 >/dev/null; healthy
 }
+dns() { k -n kube-system get pods -l k8s-app=kube-dns -o wide --no-headers | awk '{print "  "$1,$3,$(NF-2)}'; }
+gather_dns() { # both CoreDNS pods next to vw-0
+  local n o; n=$(node_of app=vw); for o in n1 n2 n3; do [ $o = "$n" ] || k cordon $o >/dev/null; done
+  k -n kube-system delete pod -l k8s-app=kube-dns >/dev/null; sleep 5; until_ok 120 k -n kube-system rollout status deploy/coredns --timeout=5s; k uncordon n1 n2 n3 >/dev/null
+}
 case $1 in
+  dns-together) best retry.yaml; for i in 1 2 3; do beside; gather_dns; dns; loss "both CoreDNS pods and the LINSTOR controller on the same node, $i"; dns; done ;;
+  dns-spread) best retry.yaml
+    k -n kube-system patch deploy coredns --type=strategic -p '{"spec":{"strategy":{"rollingUpdate":{"maxSurge":0,"maxUnavailable":1}},"template":{"spec":{"topologySpreadConstraints":[{"maxSkew":1,"topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"k8s-app":"kube-dns"}},"matchLabelKeys":["pod-template-hash"]}]}}}}'
+    until_ok 180 k -n kube-system rollout status deploy/coredns --timeout=5s
+    for i in 1 2 3; do beside; dns; loss "CoreDNS spread, LINSTOR controller on the same node, $i"; dns; done ;;
   retry) best retry.yaml; k -n piraeus-datastore get deploy linstor-csi-controller -o jsonpath='{.spec.template.spec.containers[?(@.name=="csi-attacher")].args}'; echo
     for i in 1 2 3 4; do beside; loss "LINSTOR controller on the same node, short retries, $i"; done ;;
   durable-*) k -n vw get sts vw -o jsonpath='{.spec.template.spec.containers[0].env}' | cut -c1-300; echo; durables ;;
