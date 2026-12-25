@@ -18,19 +18,26 @@ application.
 
 There is one connector, so all traffic leaves from the public addresses of the
 node that runs it. They change when the pod moves to another node. Never put
-them on an allowlist. An update or a drain stops the old pod before the new one
-starts, which drops open connections. While no connector runs, clients on this
-network have no internet connection and must select another one. Nothing
-switches them.
+them on an allowlist. An update stops the old pod before the new one starts.
+When a node is drained or lost, two pods can run for a short time. Either way,
+open connections drop. While no connector runs, clients on this network have no
+internet connection and must select another one. Nothing switches them.
 
 ## Isolation
 
-The [policy](../kubernetes/exit/policy.yaml) allows cluster DNS and any port and
-protocol of a public address. It allows no private, link-local, special-use or
-VCN address, no node, no Kubernetes API and no application. Only Kubelet's
-probes may connect to the pod. The
-[check](../.github/scripts/check-cloudflared.js) tests sample addresses against
-it.
+`cloudflared` connects to any address that a client asks for, so a client
+reaches whatever the pod may reach. The [policy](../kubernetes/exit/policy.yaml)
+therefore allows only public addresses, on any port and protocol. It allows no
+private, link-local, special-use or VCN address, no node, no Kubernetes API and
+no application. That includes the cluster's DNS, so the pod uses public
+resolvers. Only Kubelet's probes may connect to the pod. The
+[check](../.github/scripts/check-cloudflared.js) tests sample addresses.
+
+No network policy covers a connection from the pod to its own address, where
+`cloudflared` serves its metrics and diagnostics. The Gateway rule
+`nebus_exit_private` in
+[infra](https://github.com/risu729/infra/blob/main/cloudflare/network-gateway-policy.tf)
+blocks private addresses on this virtual network before they reach the tunnel.
 
 The pod has no API token and no Linux capability. `ping` through the exit needs
 none either: `cloudflared` uses

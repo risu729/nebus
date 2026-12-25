@@ -18,8 +18,7 @@ these conditions.
 - A design that ties the data to one node defeats the purpose of Kubernetes.
 
 Spending, new permissions, live changes and the move of personal data each need
-the owner's approval. The order relative to
-[the network exit](https://github.com/risu729/nebus/issues/158) is open.
+the owner's approval.
 
 ## Server
 

@@ -187,8 +187,9 @@ Where to start:
     its own, with its own tunnel and one replica, so the exit's address is one
     node's address at a time. A CiliumNetworkPolicy lets it reach only the
     internet (no private ranges, no `169.254.169.254`, whose metadata holds the
-    Omni join config) and cluster DNS. The E2.1.Micro's internet bandwidth is at
-    most 50 Mbps
+    Omni join config). Cluster DNS was allowed too until 2026-12-25, when the
+    [connector](../exit.md#isolation) was built without it. The E2.1.Micro's
+    internet bandwidth is at most 50 Mbps
     ([OCI Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)),
     against 1 Gbps per OCPU for A1, and it would add an operating system outside
     Talos.
