@@ -99,8 +99,23 @@ loss() { # loss LABEL: power loss with a short trace
   for p in $(k -n kube-system get pods -o wide --no-headers | grep kube-controller-manager | grep -v " $n " | awk '{print $1}'); do echo "--- $p"; k -n kube-system logs "$p" --since-time="$since" > log || true; grep -iE 'attach|leader|lease' log | cut -c1-260 | head -14; done
   vm start "${n#n}"; healthy; until_ok 200 bash -c '. "$0/lib.sh"; [ "$(k -n piraeus-datastore get deploy --no-headers | grep -E "csi-controller|linstor-controller" | grep -cE "([12])/\1")" = 2 ]' "$D"; $W check out
 }
-best() { full; say "apply $1"; k apply -f "$D/$1"; k apply -f "$D/hostnet.yaml"; sleep 60; healthy; k -n piraeus-datastore get pods -o wide --no-headers | awk '{print "  "$1,$2,$3,$4,$(NF-2)}'; }
+best() { case $SCENARIO in durable-*) ;; *) full ;; esac; say "apply $1"; k apply -f "$D/$1"; k apply -f "$D/hostnet.yaml"; sleep 60; healthy; k -n piraeus-datastore get pods -o wide --no-headers | awk '{print "  "$1,$2,$3,$4,$(NF-2)}'; }
+inspect() { k -n vw logs vw-0 --tail=60 | grep -iE 'error|panic|fail|corrupt|malformed|private key' | head -8; k -n vw exec vw-0 -- tar c -C /data . 2>/dev/null | python3 "$D/dbcheck.py" || echo '  could not read the data folder'; }
+durable() { # durable SECONDS_BEFORE INTERVAL: power loss, then look inside the database
+  say "power loss after $1 s of writes, one every $2 s"; local n; n=$(node_of app=vw)
+  k get pods -A -o wide --no-headers | grep -E ' vw-0 |linstor-controller|csi-controller' | awk '{print "  "$2,$4,$(NF-2)}'
+  $W write $(($1 + 110)) out "$2" & P=$!; sleep "$1"; echo "  power off $n $(date -u +%T.%N | cut -c1-12)"; vm kill "${n#n}"
+  wait $P || true; until_ok 420 vw_ready || true; echo "  now on $(node_of app=vw)"; inspect
+  $W check out 2>&1 | tail -1 | cut -c1-160 | tee result
+  vm start "${n#n}"; healthy || true
+  if ! grep -q CHECK result; then
+    k -n vw get pod vw-0; k -n vw logs vw-0 --previous --tail=15 2>/dev/null | cut -c1-200 || true
+    echo '  starting over with an empty volume'; k -n vw scale sts/vw --replicas=0; sleep 10; k -n vw delete pvc data-vw-0; k -n vw scale sts/vw --replicas=1; healthy; $W init; sleep "${AGE:-0}"
+  fi
+}
+durables() { best twocsi.yaml; for r in '12 0.2' '12 0.2' '60 0.2' '12 0' '12 1'; do durable $r; done; }
 case $1 in
+  durable-*) k -n vw get sts vw -o jsonpath='{.spec.template.spec.containers[0].env}' | cut -c1-300; echo; durables ;;
   two) best two.yaml; for i in 1 2 3 4 5; do loss "two of each controller, $i"; done; usage 'two of each controller' ;;
   twocsi) best twocsi.yaml; for i in 1 2 3 4 5; do loss "two CSI controllers, one LINSTOR controller, $i"; done; usage 'two CSI controllers' ;;
   trace) full; tune; k apply -f "$D/haverbose.yaml"; sleep 25; healthy; traced 'as installed' ;;

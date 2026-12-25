@@ -8,7 +8,7 @@ name: Piraeus trial
       - claude/project-thread-ahxuvh
 
 concurrency:
-  group: piraeus-trial-two
+  group: piraeus-trial-durable
   cancel-in-progress: true
 
 permissions: {}
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [two, twocsi]
+        scenario: [durable-normal, durable-full]
     permissions:
       contents: read
     env:

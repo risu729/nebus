@@ -45,6 +45,7 @@ until_ok 120 k apply -f "$D/linstor.yaml"
 until_ok 420 sats_ready; k get pods -n piraeus-datastore -o wide | cut -c1-130
 until_ok 180 bash -c ". $D/lib.sh; [ \$(lin storage-pool list | grep -c LVM_THIN) = 3 ]"
 lin storage-pool list | cut -c1-140
+[ "${SCENARIO:-}" != durable-full ] || sed -i "s/^          env:/&\n            - {name: DATABASE_CONN_INIT, value: 'PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;'}/" "$D/vw.yaml"
 k apply -f "$D/vw.yaml"; until_ok 300 vw_ready; until_ok 120 synced
 lin resource list | cut -c1-150; where
 python3 "$D/w.py" init

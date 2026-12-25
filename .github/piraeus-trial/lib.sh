@@ -6,12 +6,13 @@ vm() { # vm start|kill N
   local n=$2
   case $1 in
     start)
-      [ -f "n$n.qcow2" ] || qemu-img create -q -f qcow2 -b base.raw -F raw "n$n.qcow2" 26G
+      # raw and writeback: a killed VM keeps what the guest flushed, and nothing else is promised
+      [ -f "n$n.raw" ] || { cp --sparse=always base.raw "n$n.raw"; truncate -s 26G "n$n.raw"; }
       [ -f "v$n.fd" ] || cp /usr/share/OVMF/OVMF_VARS_4M.fd "v$n.fd"
       sudo qemu-system-x86_64 -name "n$n" -machine q35 -accel kvm -cpu host -smp 2 -m 4096 \
         -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
         -drive "if=pflash,format=raw,file=v$n.fd" \
-        -drive "file=n$n.qcow2,if=virtio,cache=unsafe" \
+        -drive "file=n$n.raw,format=raw,if=virtio,cache=writeback" \
         -netdev "tap,id=n,ifname=tap$n,script=no,downscript=no" \
         -device "virtio-net-pci,netdev=n,mac=52:54:00:00:00:0$n" \
         -device virtio-rng-pci -display none -serial "file:n$n.log" -daemonize -pidfile "n$n.pid"
@@ -35,7 +36,7 @@ until_ok() { # until_ok SECONDS COMMAND...
 }
 nodes_ready() { [ "$(k get nodes --no-headers | grep -c ' Ready ')" = 3 ]; }
 sats_ready() { [ "$(k get pods -n piraeus-datastore --no-headers | grep satellite | grep -c 2/2)" = 3 ]; }
-synced() { local o; o=$(lin resource list) && [ "$(grep -c UpToDate <<<"$o")" = 2 ] && ! grep -qE 'Outdated|Inconsistent|Connecting|SyncTarget|Unknown|DUnknown' <<<"$o"; }
+synced() { local o c; o=$(lin resource list) && c=$(grep -c UpToDate <<<"$o") && [ "$c" -ge 2 ] && [ $((c % 2)) = 0 ] && ! grep -qE 'Outdated|Inconsistent|Connecting|SyncTarget|Unknown|DUnknown' <<<"$o"; }
 vw_ready() { k -n vw get pod vw-0 --no-headers | grep -q '1/1 *Running'; }
 healthy() { until_ok 240 nodes_ready; until_ok 240 sats_ready; until_ok 240 synced; until_ok 240 vw_ready; }
 where() { k get pods -A -o wide --no-headers | grep -E ' vw-0 |linstor-controller|csi-controller|affinity-controller' | awk '{print "  "$2, $(NF-2)}'; }
