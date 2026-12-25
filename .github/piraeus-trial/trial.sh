@@ -88,7 +88,7 @@ loss() { # loss LABEL: power loss with a short trace
   k get pods -A -o wide --no-headers | grep -E ' vw-0 |linstor-controller|csi-controller' | awk '{print "  "$2,$3,$4,$(NF-2)}'
   k get lease -A --no-headers | grep -E ' kube-controller-manager |attacher|linstor-controller' | awk '{print "  lease",$2,$3}'
   python3 "$D/watch.py" "$D" & T=$!
-  $W write 170 out 0.2 & P=$!; sleep 12; since=$(date -u +%FT%TZ); echo "  power off $n $(date -u +%T)"; vm kill "${n#n}"
+  $W write 210 out 0.2 & P=$!; sleep 12; since=$(date -u +%FT%TZ); echo "  power off $n $(date -u +%T)"; vm kill "${n#n}"
   wait $P; until_ok 400 vw_ready; sleep 5; kill $T; $W check out; echo "  now on $(node_of app=vw)"; events 9
   for p in $(k -n piraeus-datastore get pods -o wide --no-headers | grep -E 'ha-controller|csi-controller|linstor-controller' | grep -v " $n " | awk '{print $1}'); do
     for c in $(k -n piraeus-datastore get pod "$p" -o jsonpath='{.spec.containers[*].name}' | tr ' ' '\n' | grep -E 'ha-controller|linstor-controller|csi-attacher|linstor-csi$'); do
@@ -114,7 +114,14 @@ durable() { # durable SECONDS_BEFORE INTERVAL: power loss, then look inside the 
   fi
 }
 durables() { best twocsi.yaml; for r in '12 0.2' '12 0.2' '60 0.2' '12 0' '12 1'; do durable $r; done; }
+beside() { # move the LINSTOR controller next to vw-0, the worst case
+  local n o; n=$(node_of app=vw); for o in n1 n2 n3; do [ $o = "$n" ] || k cordon $o >/dev/null; done
+  k -n piraeus-datastore delete pod -l app.kubernetes.io/component=linstor-controller >/dev/null; sleep 5
+  until_ok 150 k -n piraeus-datastore rollout status deploy/linstor-controller --timeout=5s; k uncordon n1 n2 n3 >/dev/null; healthy
+}
 case $1 in
+  retry) best retry.yaml; k -n piraeus-datastore get deploy linstor-csi-controller -o jsonpath='{.spec.template.spec.containers[?(@.name=="csi-attacher")].args}'; echo
+    for i in 1 2 3 4; do beside; loss "LINSTOR controller on the same node, short retries, $i"; done ;;
   durable-*) k -n vw get sts vw -o jsonpath='{.spec.template.spec.containers[0].env}' | cut -c1-300; echo; durables ;;
   two) best two.yaml; for i in 1 2 3 4 5; do loss "two of each controller, $i"; done; usage 'two of each controller' ;;
   twocsi) best twocsi.yaml; for i in 1 2 3 4 5; do loss "two CSI controllers, one LINSTOR controller, $i"; done; usage 'two CSI controllers' ;;
