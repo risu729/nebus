@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: talos-lvm-config, namespace: piraeus-datastore}
+data:
+  lvm.conf: |
+    backup { 
+      backup=1
+      archive=1
+    }
+---
+apiVersion: piraeus.io/v1
+kind: LinstorCluster
+metadata: {name: linstorcluster}
+spec:
+  nfsServer: {enabled: false}
+---
+apiVersion: piraeus.io/v1
+kind: LinstorSatelliteConfiguration
+metadata: {name: talos-loader-override}
+spec:
+  podTemplate:
+    spec:
+      initContainers:
+        - {name: drbd-shutdown-guard, $patch: delete}
+        - {name: drbd-module-loader, $patch: delete}
+      volumes:
+        - {name: run-systemd-system, $patch: delete}
+        - {name: run-drbd-shutdown-guard, $patch: delete}
+        - {name: systemd-bus-socket, $patch: delete}
+        - {name: lib-modules, $patch: delete}
+        - {name: usr-src, $patch: delete}
+        - name: etc-lvm
+          $patch: replace
+          configMap: {name: talos-lvm-config}
+        - name: etc-lvm-backup
+          hostPath: {path: /var/etc/lvm/backup, type: DirectoryOrCreate}
+        - name: etc-lvm-archive
+          hostPath: {path: /var/etc/lvm/archive, type: DirectoryOrCreate}
+      containers:
+        - name: linstor-satellite
+          volumeMounts:
+            - {name: etc-lvm-backup, mountPath: /etc/lvm/backup}
+            - {name: etc-lvm-archive, mountPath: /etc/lvm/archive}
+---
+apiVersion: piraeus.io/v1
+kind: LinstorSatelliteConfiguration
+metadata: {name: pool}
+spec:
+  storagePools:
+    - name: thin
+      lvmThinPool: {volumeGroup: linstor, thinPool: thin}
+      source: {hostDevices: [/dev/vda5]}
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: {name: replicated}
+provisioner: linstor.csi.linbit.com
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+parameters:
+  linstor.csi.linbit.com/storagePool: thin
+  linstor.csi.linbit.com/placementCount: "2"
+  property.linstor.csi.linbit.com/DrbdOptions/auto-quorum: suspend-io
+  property.linstor.csi.linbit.com/DrbdOptions/Resource/on-no-data-accessible: suspend-io
+  property.linstor.csi.linbit.com/DrbdOptions/Resource/on-suspended-primary-outdated: force-secondary
+  property.linstor.csi.linbit.com/DrbdOptions/Net/rr-conflict: retry-connect

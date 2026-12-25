@@ -1,0 +1,61 @@
+# Resources and shorter tolerations proposed for nebus.
+apiVersion: piraeus.io/v1
+kind: LinstorCluster
+metadata: {name: linstorcluster}
+spec:
+  nfsServer: {enabled: false}
+  controller:
+    podTemplate:
+      spec:
+        initContainers:
+          - {name: run-migration, resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}}
+        containers:
+          - {name: linstor-controller, resources: {requests: {cpu: 50m, memory: 256Mi}, limits: {cpu: "1", memory: 512Mi}}}
+  csiController:
+    podTemplate:
+      spec:
+        tolerations:
+          - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+          - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+          - {key: drbd.linbit.com/force-io-error, operator: Exists, effect: NoSchedule}
+          - {key: drbd.linbit.com/lost-quorum, operator: Exists, effect: NoSchedule}
+        initContainers:
+          - {name: linstor-wait-api-online, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+        containers:
+          - {name: linstor-csi, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 200m, memory: 64Mi}}}
+          - {name: csi-attacher, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+          - {name: csi-livenessprobe, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+          - {name: csi-provisioner, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+          - {name: csi-snapshotter, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+          - {name: csi-resizer, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+  affinityController:
+    podTemplate:
+      spec:
+        containers:
+          - {name: linstor-affinity-controller, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+  csiNode:
+    podTemplate:
+      spec:
+        initContainers:
+          - {name: linstor-wait-node-online, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+        containers:
+          - {name: linstor-csi, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 200m, memory: 64Mi}}}
+          - {name: csi-node-driver-registrar, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+          - {name: csi-livenessprobe, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+  highAvailabilityController:
+    podTemplate:
+      spec:
+        containers:
+          - {name: ha-controller, resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 200m, memory: 128Mi}}}
+---
+apiVersion: piraeus.io/v1
+kind: LinstorSatelliteConfiguration
+metadata: {name: resources}
+spec:
+  podTemplate:
+    spec:
+      initContainers:
+        - {name: setup-lvm-configuration, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}
+      containers:
+        - {name: linstor-satellite, resources: {requests: {cpu: 25m, memory: 192Mi}, limits: {cpu: "1", memory: 384Mi}}}
+        - {name: drbd-reactor, resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}}

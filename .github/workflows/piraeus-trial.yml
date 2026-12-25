@@ -1,0 +1,42 @@
+# Temporary: tries Piraeus in virtual machines with synthetic data only.
+# Never merge this branch. It uses no secret and does not touch the cluster.
+name: Piraeus trial
+
+'on':
+  push:
+    branches:
+      - claude/project-thread-ahxuvh
+
+concurrency:
+  group: piraeus-trial
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  trial:
+    name: Fail over Vaultwarden on Piraeus
+    runs-on: ubuntu-26.04
+    timeout-minutes: 110
+    permissions:
+      contents: read
+    env:
+      WORK: /mnt/trial
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the cluster
+        run: |
+          sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+          bash .github/piraeus-trial/setup.sh
+      - name: Run the scenarios
+        run: bash .github/piraeus-trial/trial.sh
+      - name: Show the state after a failure
+        if: failure()
+        run: |
+          . .github/piraeus-trial/lib.sh
+          k get pods -A -o wide | cut -c1-170
+          k get events -A --sort-by=.lastTimestamp | tail -40 | cut -c1-220
+          tail -c 1500 n1.log

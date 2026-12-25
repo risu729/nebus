@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Drain, reboot, power loss and network split, with a client writing throughout.
+set -uo pipefail
+. "$GITHUB_WORKSPACE/.github/piraeus-trial/lib.sh"
+W="python3 $D/w.py"
+usage() { say "resource use: $1"; for n in n1 n2 n3; do k get --raw /api/v1/nodes/$n/proxy/stats/summary | python3 "$D/usage.py" $n; done; }
+drain() {
+  say "drain $1"; local n; n=$(node_of app=vw); where
+  $W write 60 out 0.2 & P=$!; sleep 8; echo "  drain $n $(date -u +%T)"
+  k drain "$n" --ignore-daemonsets --delete-emptydir-data --timeout=90s 2>&1 | tail -1 | sed 's/^/  /'
+  wait $P; until_ok 120 vw_ready; $W check out; echo "  now on $(node_of app=vw)"; k uncordon "$n" >/dev/null; healthy
+}
+reboot() {
+  say 'reboot through Talos, as an OS update does'; local n; n=$(node_of app=vw); where
+  $W write 150 out 0.2 & P=$!; sleep 8; echo "  reboot $n $(date -u +%T)"
+  ./talosctl -n "10.9.0.1${n#n}" reboot --wait=false; wait $P; until_ok 180 vw_ready; $W check out; echo "  now on $(node_of app=vw)"; events 8; healthy
+}
+power() { # power LABEL SECONDS INTERVAL
+  say "power loss: $1"; local n; n=$(node_of app=vw); where
+  $W write "$2" out "$3" & P=$!; sleep 12; echo "  power off $n $(date -u +%T.%N | cut -c1-12)"; vm kill "${n#n}"
+  wait $P; until_ok 300 vw_ready; $W check out; echo "  now on $(node_of app=vw)"; events 10
+  vm start "${n#n}"; healthy; $W check out; lin resource list | cut -c1-150
+}
+gather() { # move the controllers next to vw-0
+  local n o; n=$(node_of app=vw); for o in n1 n2 n3; do [ $o = "$n" ] || k cordon $o >/dev/null; done
+  k -n piraeus-datastore delete pod -l 'app.kubernetes.io/component in (linstor-controller,linstor-csi-controller)' >/dev/null
+  sleep 5; until_ok 120 k -n piraeus-datastore rollout status deploy/linstor-controller --timeout=5s
+  until_ok 120 k -n piraeus-datastore rollout status deploy/linstor-csi-controller --timeout=5s; k uncordon n1 n2 n3 >/dev/null
+}
+split() {
+  say 'network split: the node running Vaultwarden loses the other two, clients still reach it'
+  local n i; n=$(node_of app=vw); i=${n#n}; where
+  sudo modprobe nf_tables_bridge 2>/dev/null
+  sudo nft -f - <<N || { echo '  SKIPPED: no bridge filter'; return; }
+table bridge cut {
+  chain f { type filter hook forward priority 0; iifname "tap$i" drop; oifname "tap$i" drop; }
+}
+N
+  echo "  cut $n $(date -u +%T)"
+  $W write 100 old 0.2 "http://10.9.0.1$i:30080" > old.txt 2>&1 & sleep 1
+  local o=$((i % 3 + 1)); $W write 100 new 0.2 "http://10.9.0.1$o:30080" > new.txt 2>&1 &
+  sleep 60; echo '  view from the majority:'; k get pods -n vw -o wide --no-headers | cut -c1-120; wait
+  echo "  client on the cut-off node:"; cat old.txt; echo "  client on another node:"; cat new.txt
+  sudo nft delete table bridge cut; echo "  reconnected $(date -u +%T)"; healthy
+  for f in old new; do [ -s $f ] && { echo "  items acknowledged by $f:"; $W check $f; }; done; lin resource list | cut -c1-150; events 8
+}
+usage 'default settings, idle'
+drain 1; drain 2; reboot
+power 'default SQLite setting, 5 writes/s' 100 0.2
+power 'default SQLite setting, 1 write/s' 100 1
+k -n vw set env statefulset/vw 'DATABASE_CONN_INIT=PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;' >/dev/null
+k -n vw rollout status statefulset/vw --timeout=15s; healthy
+power 'synchronous = FULL, 5 writes/s' 100 0.2
+power 'synchronous = FULL, 1 write/s' 100 1
+gather; power 'FULL, LINSTOR and CSI controllers on the same node, default tolerations' 420 0.5
+say 'apply the resources and tolerations proposed for nebus'
+k apply -f "$D/tuned.yaml"; sleep 30; healthy
+k -n piraeus-datastore get pods --no-headers | awk '{print "  "$1,$2,$3,$4}'
+gather; power 'FULL, controllers on the same node, shorter tolerations' 200 0.5
+split
+power 'FULL, as fast as possible' 100 0
+drain 'after tuning'
+usage 'proposed settings, after the tests'
+say 'restarts'; k get pods -A --no-headers | awk '$5!="0"{print "  "$2,$3,$4,$5,$6}'
