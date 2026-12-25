@@ -54,7 +54,25 @@ tune() {
   until_ok 240 k -n piraeus-datastore rollout status deploy/linstor-csi-controller --timeout=5s
   k -n piraeus-datastore get pods --no-headers | awk '{print "  "$1,$2,$3,$4}'
 }
+steady() { # steady LABEL: restart the storage pods one by one under a steady client
+  say "no disturbance: $1"; where; $W write 45 out 0.2; $W check out
+  say "restart each satellite pod in turn: $1"
+  $W write 150 out 0.2 & P=$!; sleep 5
+  for n in n1 n2 n3; do
+    echo "  delete satellite on $n $(date -u +%T)"; k -n piraeus-datastore delete pod "$(k -n piraeus-datastore get pods -o wide --no-headers | grep "satellite.$n" | awk '{print $1}')" >/dev/null
+    sleep 35
+  done
+  wait $P; $W check out; healthy
+  say "restart the CSI node pods and controllers: $1"
+  $W write 60 out 0.2 & P=$!; sleep 5
+  k -n piraeus-datastore rollout restart ds/linstor-csi-node deploy/linstor-controller deploy/linstor-csi-controller >/dev/null; wait $P; $W check out; healthy
+}
 case $1 in
+  network)
+    full; tune; steady 'pod network'
+    say 'switch the satellites to the host network'; $W write 100 out 0.2 & P=$!; sleep 3; k apply -f "$D/hostnet.yaml"; wait $P; healthy
+    lin node list | cut -c1-120; steady 'host network'
+    drain 'host network'; reboot; power 'host network, FULL, 5 writes/s' 90 0.2; power 'host network, FULL, 1 write/s' 90 1 ;;
   planned) usage 'default settings, idle'; drain 1; drain 2; reboot; tune; drain 'with the proposed settings'; usage 'proposed settings, idle' ;;
   sqlite)
     power 'default SQLite setting, 5 writes/s' 90 0.2; power 'default SQLite setting, 1 write/s' 90 1
