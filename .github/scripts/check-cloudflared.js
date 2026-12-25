@@ -75,6 +75,7 @@ async function check({ dir, link: file, namespace: name, replicas, ports }) {
   // Only Kubelet may reach the connector. Never open egress to a whole entity.
   const policy = CiliumNetworkPolicy.spec;
   assert.deepEqual(policy.endpointSelector, {});
+  assert.equal(policy.enableDefaultDeny, undefined);
   assert.deepEqual(policy.ingress, [
     { fromEntities: ["host"], toPorts: [{ ports: [{ port: "2000", protocol: "TCP" }] }] },
   ]);
