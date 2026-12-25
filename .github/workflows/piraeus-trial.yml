@@ -8,7 +8,7 @@ name: Piraeus trial
       - claude/project-thread-ahxuvh
 
 concurrency:
-  group: piraeus-trial
+  group: piraeus-trial-migrate
   cancel-in-progress: true
 
 permissions: {}
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [planned, sqlite, controllers, split]
+        scenario: [migrate]
     permissions:
       contents: read
     env:

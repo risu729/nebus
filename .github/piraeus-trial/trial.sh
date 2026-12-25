@@ -63,5 +63,6 @@ case $1 in
     full; gather; power 'FULL, LINSTOR and CSI controllers on the same node, default tolerations' 420 0.5
     tune; gather; power 'FULL, controllers on the same node, proposed tolerations' 200 0.5; usage 'proposed settings, after the test' ;;
   split) full; tune; split; power 'FULL, as fast as possible' 90 0; power 'FULL, as fast as possible, again' 90 0; usage 'proposed settings, after the tests' ;;
+  migrate) full; tune; power 'after adding DRBD to running nodes' 90 0.2 ;;
 esac
 say 'restarts'; k get pods -A --no-headers | awk '$5!="0"{print "  "$2,$3,$4,$5,$6}'

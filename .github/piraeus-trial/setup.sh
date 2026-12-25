@@ -14,7 +14,9 @@ b3b9ca9069d32ef8b696e803e3a3988e00c7ae61c65a6f1c02d3a1271051f256  piraeus.yaml
 S
 chmod +x talosctl kubectl
 # siderolabs/drbd, dashboard off
-curl -sfL https://factory.talos.dev/image/813a1289fdea1f3409fc0c5ab1c3a69c572d40e4d319b41052388b590c7002d2/v1.14.9/metal-amd64.raw.zst | zstd -qdo base.raw
+SCH=813a1289fdea1f3409fc0c5ab1c3a69c572d40e4d319b41052388b590c7002d2
+[ "${SCENARIO:-}" != migrate ] || SCH=6d423353cba6ef7d56d5a818fff27caf23f32b90cf271eada90f706141a84ec0
+curl -sfL https://factory.talos.dev/image/$SCH/v1.14.9/metal-amd64.raw.zst | zstd -qdo base.raw
 sudo ip link add br9 type bridge; sudo ip addr add 10.9.0.1/24 dev br9; sudo ip link set br9 up
 sudo sysctl -qw net.ipv4.ip_forward=1
 sudo iptables -t nat -A POSTROUTING -s 10.9.0.0/24 ! -o br9 -j MASQUERADE
@@ -23,7 +25,8 @@ sudo dnsmasq --interface=br9 --bind-interfaces --dhcp-range=10.9.0.50,10.9.0.60,
   --dhcp-host=52:54:00:00:00:01,10.9.0.11,n1 --dhcp-host=52:54:00:00:00:02,10.9.0.12,n2 \
   --dhcp-host=52:54:00:00:00:03,10.9.0.13,n3 --dhcp-option=3,10.9.0.1 --dhcp-option=6,10.9.0.1
 ./talosctl gen config lab https://10.9.0.11:6443 --kubernetes-version 1.37.4 --with-docs=false --with-examples=false -o cfg 2>/dev/null
-./talosctl machineconfig patch cfg/controlplane.yaml --patch @"$D/patch.yaml" -o cp.yaml
+P0=$D/patch.yaml; [ "${SCENARIO:-}" != migrate ] || P0=$D/before.yaml
+./talosctl machineconfig patch cfg/controlplane.yaml --patch @"$P0" -o cp.yaml
 cp cfg/talosconfig talosconfig; ./talosctl config endpoint 10.9.0.11 10.9.0.12 10.9.0.13
 for n in 1 2 3; do vm start $n; done
 for n in 1 2 3; do until_ok 120 timeout 1 bash -c "</dev/tcp/10.9.0.1$n/50000"; done; sleep 3
@@ -31,6 +34,7 @@ for n in 1 2 3; do ./talosctl apply-config --insecure -n 10.9.0.1$n -f cp.yaml; 
 until_ok 240 ./talosctl -n 10.9.0.11 bootstrap
 until_ok 120 ./talosctl -n 10.9.0.11 kubeconfig kubeconfig --force
 until_ok 420 nodes_ready; k get nodes -o wide | cut -c1-140
+[ "${SCENARIO:-}" != migrate ] || . "$D/migrate.sh"
 say 'module and raw volume on each node'
 for n in 1 2 3; do ./talosctl -n 10.9.0.1$n read /sys/module/drbd/parameters/usermode_helper; ./talosctl -n 10.9.0.1$n get discoveredvolumes | grep -E 'linstor|EPHEMERAL'; done
 P=$(./talosctl -n 10.9.0.11 get discoveredvolumes -o json | python3 -c 'import sys,re;print(re.findall(r"vda\d+",[x for x in sys.stdin.read().split("\n}\n") if "r-linstor" in x][0])[0])'); echo "partition $P"
