@@ -5,3 +5,4 @@ resources:
   - quota.yaml
   - policy.yaml
   - deployment.yaml
+  - token.sops.yaml
