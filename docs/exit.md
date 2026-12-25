@@ -2,7 +2,8 @@
 
 A Cloudflare One Client that selects the virtual network `nebus-exit` reaches
 the internet from this cluster in OCI Osaka, over IPv4 and IPv6: client →
-Cloudflare → one `cloudflared` pod → the internet. On 2026-12-25 at 05:55 UTC
+Cloudflare → one `cloudflared` pod → the internet. A client on `tamia-exit` uses
+it for IPv6 only, because tamia has no IPv6 egress. On 2026-12-25 at 05:55 UTC
 (14:55 JST) the owner approved creating it, after
 [deferring it on 2026-12-20](https://github.com/risu729/nebus/issues/158).
 
@@ -20,8 +21,9 @@ There is one connector, so all traffic leaves from the public addresses of the
 node that runs it. They change when the pod moves to another node. Never put
 them on an allowlist. An update stops the old pod before the new one starts.
 When a node is drained or lost, two pods can run for a short time. Either way,
-open connections drop. While no connector runs, clients on this network have no
-internet connection and must select another one. Nothing switches them.
+open connections drop. While no connector runs, clients on `nebus-exit` have no
+internet connection and must select another network, and clients on `tamia-exit`
+have IPv4 only. Nothing switches them.
 
 ## Isolation
 
@@ -34,10 +36,10 @@ resolvers. Only Kubelet's probes may connect to the pod. The
 [check](../.github/scripts/check-cloudflared.js) tests sample addresses.
 
 No network policy covers a connection from the pod to its own address, where
-`cloudflared` serves its metrics and diagnostics. The Gateway rule
-`nebus_exit_private` in
+`cloudflared` serves its metrics and diagnostics. The Gateway rules
+`nebus_exit_private` and `tamia_exit_private_ipv6` in
 [infra](https://github.com/risu729/infra/blob/main/cloudflare/network-routing.tf)
-blocks private addresses on this virtual network before they reach the tunnel.
+block private addresses before they reach the tunnel.
 
 The pod has no API token and no Linux capability. `ping` through the exit needs
 none either: `cloudflared` uses
@@ -57,8 +59,8 @@ choose `nebus-exit`.
 
 ## Turn it off
 
-Switch clients back to their previous virtual network first. Then remove
-`exit.yaml` from the
+Switch clients on `nebus-exit` to another virtual network first, and remove the
+IPv6 route of `tamia-exit` in infra. Then remove `exit.yaml` from the
 [cluster root](../kubernetes/clusters/nebus/kustomization.yaml) and
 `token.sops.yaml` from the
 [exit's resources](../kubernetes/exit/kustomization.yaml) in one PR. Flux

@@ -43,10 +43,10 @@ owner's Bitwarden secure note `tamia age key (SOPS)`.
   turns on IP forwarding and its forward chain accepts by default, so the
   firewall drops new forwarded connections into `podman+` that do not come from
   it; otherwise a LAN host routing 10.88.0.0/16 through tamia would reach
-  Selkies. Traffic of virtual network `tamia-exit` leaves from `cloudflared`
-  itself, not through FORWARD; Gateway network policy `Block tamia containers`
-  (`net.dst.ip in {10.88.0.0/16}`, every virtual network, made by hand on
-  2026-12-11 13:38 UTC (22:38 JST), now in
+  Selkies. IPv4 traffic of virtual network `tamia-exit` leaves from
+  `cloudflared` itself, not through FORWARD; Gateway network policy
+  `Block tamia containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual
+  network, made by hand on 2026-12-11 13:38 UTC (22:38 JST), now in
   [infra](https://github.com/risu729/infra/blob/main/cloudflare/network-gateway-policy.tf))
   keeps WARP clients out of 10.88.0.0/16
   ([risu729/infra#283](https://github.com/risu729/infra/issues/283)). Chrome is
@@ -110,7 +110,7 @@ owner's Bitwarden secure note `tamia age key (SOPS)`.
 Chrome leaves through Cloudflare WARP like the owner's PC, and tamia itself does
 not (owner asked 2026-12-11 16:38 UTC (2026-12-12 01:38 JST); design approved
 and enrollment as the owner chosen 17:07 UTC (02:07 JST)). WARP on the host
-would also carry `cloudflared`, so tunnel `tamia` and the egress of virtual
+would also carry `cloudflared`, so tunnel `tamia` and the IPv4 egress of virtual
 network `tamia-exit` would leave through WARP.
 
 - Container `warp` runs `warp-svc` from nixpkgs' `cloudflare-warp` (headless),
@@ -437,8 +437,8 @@ root has none.
    Leave out what only the old system needed, such as `dm-snapshot` for its LVM.
    Then delete `$tamia_dir` on the Nix machine: the key is in Bitwarden.
 
-7. Check the Cloudflare dashboard: tunnel `tamia` healthy, and the exit IP
-   through `tamia-exit`.
+7. Check the Cloudflare dashboard: tunnel `tamia` healthy, and the IPv4 exit
+   address through `tamia-exit`. IPv6 leaves through [nebus](exit.md).
 
 ### Firmware
 
