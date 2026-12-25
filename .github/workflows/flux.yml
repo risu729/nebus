@@ -40,7 +40,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.7.0
         with:
-          version: 2026.12.16
+          version: 2026.12.17
       - name: Verify installation inputs
         if: ${{ inputs.operation == 'bootstrap' }}
         run: bun .github/scripts/check-flux.js
