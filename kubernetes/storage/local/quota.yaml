@@ -1,0 +1,15 @@
+# One controller and up to four concurrent helpers.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: local
+  namespace: local-path-storage
+spec:
+  hard:
+    pods: '5'
+    requests.cpu: 40m
+    requests.memory: 48Mi
+    requests.ephemeral-storage: 32Mi
+    limits.cpu: 300m
+    limits.memory: 160Mi
+    limits.ephemeral-storage: 128Mi

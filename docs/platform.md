@@ -94,7 +94,9 @@ runners can be placed while a node is unavailable.
 
 The initial memory estimate was about 8 GB across 24 GB, excluding CI peaks.
 Check scheduling on the remaining two nodes during a drain. Aggregate free
-memory cannot move a node-local volume to another node.
+memory cannot move a node-local volume to another node. The
+[storage rehearsal](../kubernetes/storage/README.md) keeps its volume proposal
+and test resources outside Flux until the layout and headroom are verified.
 
 - [Vaultwarden](https://github.com/risu729/nebus/issues/155) needs separate
   recovery of attachments and the database. Verify the same synthetic vault

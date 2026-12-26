@@ -1,0 +1,31 @@
+# This is a template read by the controller, never a standalone pod.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper
+  labels:
+    app: helper
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: helper
+      image: >-
+        busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 5m
+          memory: 4Mi
+          ephemeral-storage: 4Mi
+        limits:
+          cpu: 50m
+          memory: 16Mi
+          ephemeral-storage: 16Mi
