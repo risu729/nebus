@@ -69,7 +69,6 @@ matching faces and for transcoding video remains unknown.
   a superuser had created the `vchord` and `earthdistance` extensions. Its
   documentation says updates then often need manual steps, and that its own
   automatic database backup needs a superuser.
-- A library preloaded for one application affects every database on the
-  [shared cluster](https://github.com/risu729/nebus/issues/199). Prefer a
-  separate PostgreSQL cluster if this is taken up again.
+- A library preloaded for one application affects every database on the same
+  PostgreSQL cluster. Prefer a separate one if this is taken up again.
 - Valkey ran with its default settings. Recovery of its queue was not tested.

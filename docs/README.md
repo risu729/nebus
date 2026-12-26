@@ -10,7 +10,7 @@
 | [Workload design and evidence](platform.md) | Recovery, authentication boundaries and capacity assumptions |
 | [Application tunnel](tunnel.md) | How HTTP traffic from the internet reaches applications, and the connector's token |
 | [Internet exit](exit.md) | How clients reach the internet from OCI Osaka, and what the connector may reach |
-| [Vaultwarden research](vaultwarden.md) | Findings and open points before a design is chosen |
+| [Vaultwarden](vaultwarden.md) | Design, trial results, recovery and the order of work |
 | [Immich feasibility](immich.md) | Why Immich is not planned for now |
 | [Flux delivery](flux.md) | Ownership, bootstrap, reconciliation and recovery through Omni |
 | [Pod isolation](isolation.md) | Metadata deny, namespace policy and dual-stack checks |
@@ -57,14 +57,12 @@ deployed and verified.
   authorized operations. Public nebus workflows stay on GitHub-hosted
   runners for recovery.
 - **Ingress and storage.** The
-  [application tunnel](https://github.com/risu729/nebus/issues/196),
-  [persistent storage](https://github.com/risu729/nebus/issues/198) and
-  [database restore](https://github.com/risu729/nebus/issues/199) are tracked
-  alongside the
-  [recovery rehearsal](https://github.com/risu729/nebus/issues/200) before
-  [Vaultwarden](https://github.com/risu729/nebus/issues/155) and
-  [Infisical](https://github.com/risu729/nebus/issues/156).
-  [Preparation](platform.md#scope) is offline.
+  [application tunnel](https://github.com/risu729/nebus/issues/196) and the
+  [recovery rehearsal](https://github.com/risu729/nebus/issues/200) come before
+  [Vaultwarden](vaultwarden.md#order-of-work), which stores its data on
+  [Piraeus](adr/0003-vaultwarden-on-replicated-storage.md). Nothing of it is
+  installed yet. [Infisical](https://github.com/risu729/nebus/issues/156) is on
+  hold.
 - **Internet exit.** Clients can select [an exit in OCI Osaka](exit.md).
 - **Other candidates.** [Immich](immich.md) is not planned for now.
 
@@ -76,3 +74,5 @@ Accepted decisions are ADRs under [`adr/`](adr/):
   Omni, infrastructure in Terraform, `cloudflared` as an in-cluster Deployment.
 - [ADR 0002](adr/0002-tamia-on-nixos.md): the home server tamia on NixOS,
   deployed by comin from `hosts/tamia/`.
+- [ADR 0003](adr/0003-vaultwarden-on-replicated-storage.md): Vaultwarden with
+  SQLite on Piraeus, backed up to R2.

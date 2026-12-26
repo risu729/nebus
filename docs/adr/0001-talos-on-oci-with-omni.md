@@ -108,7 +108,7 @@ Where to start:
     application that needs its own version or schedule. Redis is one Valkey
     without a volume, and there is no MongoDB. Both follow the applications
     listed in issue 11 (Vaultwarden, Docmost and Matrix), which the owner is
-    choosing again before any is deployed.
+    choosing again before any is deployed. (Changed on 2026-12-26; see below.)
 - Also at 2026-12-09 14:42 UTC (23:42 JST), the owner asked for PRs from outside
   contributors to be turned off: only collaborators can open PRs in this
   repository ([delivery](../delivery.md#repository-configuration)). This does
@@ -222,6 +222,12 @@ Where to start:
   exchange, publishing an application needs a change in infra as well as here.
   Reconsider it if that becomes a burden, or if requests must be split between
   versions of an application ([application tunnel](../tunnel.md)).
+- 2026-12-26 21:14 UTC (12-27 06:14 JST): Vaultwarden uses SQLite on storage
+  replicated by Piraeus instead of the shared PostgreSQL cluster. Piraeus takes
+  the disk space planned for Local Path Provisioner and needs the DRBD system
+  extension ([ADR 0003](0003-vaultwarden-on-replicated-storage.md)). Infisical
+  is on hold, so its database and Valkey's volume are decided again if it is
+  taken up.
 
 The details (the IAM policy, the cluster template, storage, the phases) are in
 [issue 11](https://github.com/risu729/nebus/issues/11) until the files that
@@ -241,7 +247,8 @@ implement them land.
   cluster updates wait for review. The instances ignore changes to their user
   data and boot image after creation, so that running nodes are not replaced
   ([infrastructure](../infrastructure.md#nodes)).
-- The Talos boot image needs no extensions.
+- The Talos image needs no extensions until Piraeus adds DRBD
+  ([ADR 0003](0003-vaultwarden-on-replicated-storage.md)).
 
 ## Verification
 

@@ -10,11 +10,10 @@ empty cluster. Application sizing and authentication are still to be tested.
 ## Scope
 
 On 2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST), the owner prioritized
-[ARC](arc.md) and planned to host Vaultwarden and Infisical later. Prepare
-offline proposals for node-local storage and PostgreSQL recovery. Vaultwarden
-needs a separate attachment restore. Infisical also needs a durable queue and a
-compatibility check. Neither application is part of this rollout. Provisioning
-disks, backup buckets or application routes needs a separate decision.
+[ARC](arc.md) and planned to host Vaultwarden and Infisical later.
+[Vaultwarden](vaultwarden.md) has an accepted design. Infisical is on hold and
+needs a durable queue and a compatibility check. Provisioning disks, backup
+buckets or application routes needs the owner's approval for each change.
 
 The [internet exit](exit.md) serves selected clients' outbound traffic. The
 [application tunnel](tunnel.md) for inbound HTTP is independent. ARC needs
@@ -56,7 +55,7 @@ can check Access tokens only.
 | --- | --- |
 | Omni, kubectl and talosctl | The [Omni SAML guide](https://docs.siderolabs.com/omni/security-and-authentication/using-saml-with-omni/overview) placed SAML outside the Hobby tier reviewed. Keep management on Omni. A second public API path would bypass that access policy. |
 | Flux and Hubble UIs | Gate any exposed hostname with Access and verify the [Access token at the connector](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/). For [Flux OIDC](https://fluxoperator.dev/docs/web-ui/web-config-api/), verify issuer, scopes and identity claims separately from Kubernetes RBAC. Test a read-only user and an unauthorized reconciliation. Do not assume every login method supplies groups. |
-| Vaultwarden | Test an Access rule for the admin path ahead of the general route. Retain admin authentication. Keep native clients working without an interactive proxy challenge. Before considering [OIDC](https://github.com/dani-garcia/vaultwarden/wiki/Enabling-SSO-support-using-OpenId-Connect), verify the email verification claim and mobile redirects. |
+| Vaultwarden | The admin page stays closed. If it is ever opened, put an Access rule on its path ahead of the general route and keep admin authentication. Keep native clients working without an interactive proxy challenge. Before considering [OIDC](https://github.com/dani-garcia/vaultwarden/wiki/Enabling-SSO-support-using-OpenId-Connect), verify the email verification claim and mobile redirects. |
 | Infisical | Check [SSO licensing](https://infisical.com/docs/documentation/platform/sso/overview). An Access session alone does not authenticate a caller to Infisical. Check the [CLI header support](https://infisical.com/docs/cli/faq) and the operator's in-cluster path separately. |
 
 For applications that trust `CF-Connecting-IP`, block direct requests from other
@@ -96,9 +95,8 @@ The initial memory estimate was about 8 GB across 24 GB, excluding CI peaks.
 Check scheduling on the remaining two nodes during a drain. Aggregate free
 memory cannot move a node-local volume to another node.
 
-- [Vaultwarden](https://github.com/risu729/nebus/issues/155) needs separate
-  recovery of attachments and the database. Verify the same synthetic vault
-  and attachment after both restores.
+- [Vaultwarden](vaultwarden.md) needs separate recovery of attachments and the
+  database. Verify the same synthetic vault and attachment after both restores.
 - [Infisical](https://github.com/risu729/nebus/issues/156) needs durable queue
   state. Check
   [Redis requirements](https://infisical.com/docs/self-hosting/configuration/requirements)
