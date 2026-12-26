@@ -40,8 +40,8 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`),
 - [`omni.yml`](../.github/workflows/omni.yml) syncs the cluster template to Omni
   after a merge ([cluster](cluster.md#delivery)).
 - [Cluster check](../.github/workflows/cluster-check.yml) reads
-  [readiness and enrollment](cluster.md#cluster-check) on manual dispatch
-  and on changes to the check on `main`.
+  [readiness, enrollment and disk layout](cluster.md#cluster-check) on manual
+  dispatch and on changes to the check on `main`.
 - [ARC check](../.github/workflows/arc-check.yml) runs the
   [placement and isolation checks](arc.md#activate-the-pilot) or a bounded
   [resource observation](arc.md#measure-and-drain) on manual
