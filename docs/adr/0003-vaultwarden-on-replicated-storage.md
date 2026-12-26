@@ -29,7 +29,7 @@ The owner's conditions, from 2026-12-24 to 2026-12-26:
 | SQLite on a [node-local volume](https://github.com/risu729/nebus/pull/234) | Tied to one node |
 | [Three PostgreSQL instances](https://github.com/risu729/nebus/pull/236) | Requests 1.5 GiB of memory, adds WAL writes to every etcd disk and still needs storage for files |
 | SQLite on an OCI block volume | Uses the whole free 200 GB, is billed during a node replacement and needs more OCI permissions |
-| Longhorn V1 | Requests [12% of each node's CPU](https://longhorn.io/docs/1.13.0/references/settings/) by default, about twice Piraeus. Not tried |
+| Longhorn V1 | Requests [12% of each node's CPU](https://longhorn.io/docs/1.13.0/references/settings/) by default, two to four times Piraeus. Not tried |
 | Longhorn V2 | Needs two dedicated cores and 2 GiB per node. Two nodes have one core |
 
 ## Decision
@@ -40,10 +40,12 @@ The owner's conditions, from 2026-12-24 to 2026-12-26:
 - **Application.** One Vaultwarden pod in a StatefulSet with SQLite on that
   volume. It moves to another node without manual work.
 - **Backup.** [Litestream](https://litestream.io/) sends database changes to
-  Cloudflare R2 about every second, and rclone copies attachments every minute.
-  A nightly Job restores the backup and checks it. A
+  Cloudflare R2 about every second, and rclone copies attachments and file Sends
+  every minute. A nightly Job restores the backup and checks it. A
   [bucket lock](https://developers.cloudflare.com/r2/buckets/bucket-locks/)
-  prevents deleting or overwriting objects for 30 days.
+  prevents deleting or overwriting objects for 30 days. Old objects do not
+  expire automatically until the
+  [conditions for that](../vaultwarden.md#backup-expiry) are met.
 - **R2 is the only backup outside the cluster.** The owner dropped the second
   copy in Google Drive on 2026-12-26 15:06 UTC (12-27 00:06 JST). It would help
   only if the cluster and R2 were lost together, and it needs another OAuth
@@ -71,8 +73,8 @@ is approved on its own PR.
   CiliumNetworkPolicy and the [metadata deny](../isolation.md).
 - Replication between nodes is not encrypted. It stays inside the VCN.
 - With `nebus-1` down, CI runners must give way to the remaining workloads.
-- The new partition stays until a node is recreated. Removing the extension
-  takes one restart per node.
+- Removing the extension takes one restart per node. Removing the new partition
+  is a separate step that was not tried.
 
 ## Verification
 

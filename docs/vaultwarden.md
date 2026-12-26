@@ -13,7 +13,7 @@ client -> vault.risunosu.com -> Cloudflare -> cloudflared (2) -> Vaultwarden (1 
 
 volume   Piraeus: the same data on two nodes, the third only votes
 backup   Litestream: database changes to R2 about every second, 30 days
-         rclone: attachments to R2 every minute
+         rclone: attachments and file Sends to R2 every minute
 nightly  Job: restore from R2 and check the database
 ```
 
@@ -23,6 +23,8 @@ nightly  Job: restore from R2 and check the database
 - The pod always uses the database on its volume. If the database is missing,
   the pod does not start. An automatic restore could start with an empty
   database and overwrite the backup.
+- The signing key comes from a SOPS secret in Git, so it is the same after a
+  restore and needs no copy in R2.
 - Clients connect to the public hostname without WARP. Two-factor
   authentication and rate limits protect the login. Registration and the admin
   page stay closed.
@@ -44,11 +46,11 @@ nightly  Job: restore from R2 and check the database
 | --- | --- |
 | SQLite `synchronous = FULL`, in `DATABASE_CONN_INIT` | With Vaultwarden's default, all five power losses lost the last 3 to 12 seconds |
 | Satellites on the host network | On the pod network, writes stopped for 6 to 17 seconds or more when a Piraeus pod was replaced. They did not in the one trial on the host network |
-| `ReadWriteOnce`, not `ReadWriteOncePod` | With `ReadWriteOncePod`, two moves to a node that had itself just failed took more than 12 minutes. The [kubelet check](https://github.com/kubernetes/kubernetes/blob/v1.37.4/pkg/volume/util/operationexecutor/operation_generator.go#L477) that refused them applies only to that mode. DRBD still prevents two nodes from using the volume |
-| Two CSI controllers | With one, a move could take 3 to 7 minutes even when the LINSTOR controller was on another node |
+| `ReadWriteOnce`, not `ReadWriteOncePod` | With `ReadWriteOncePod`, two moves to a node that had itself just failed took 11 minutes or more. The [kubelet check](https://github.com/kubernetes/kubernetes/blob/v1.37.4/pkg/volume/util/operationexecutor/operation_generator.go#L477) that refused them applies only to that mode. DRBD still prevents two nodes from using the volume |
+| Two CSI controllers | With one, moves took 1 to 7 minutes while the LINSTOR controller was on another node. With two they took 1 to 2.5. Few runs, and the cause was not isolated |
 | The two CoreDNS pods on different nodes | Losing both with the node took about 7 minutes. How to ensure it here is open |
 | CPU and memory requests and limits | Required by [ADR 0001](adr/0001-talos-on-oci-with-omni.md). Most containers have none by default |
-| Litestream `retention.enabled: false` | The bucket lock refuses deletions. An R2 lifecycle rule removes objects after the lock ends. This combination is untested |
+| Litestream `retention.enabled: false` | The bucket lock refuses deletions. [Expiry](#backup-expiry) is a separate setting |
 
 ## Trial results
 
@@ -63,13 +65,16 @@ are kept at the commit that ran last.
 | --- | --- | --- | --- |
 | Drain | 4 | 19 to 41 s | 0 of 598 |
 | Talos restart | 2 | 13 s and 69 s, then one or two stops of 5 to 15 s | 0 of 865 |
-| Power loss, `synchronous = FULL` | 50 | 1 to 7.5 minutes in 48 runs, more than 12 in two | 0 of 5,479 |
+| Power loss, `synchronous = FULL` | 50 | 1 to 7.5 minutes in 48 runs. One took 13, one had not recovered after at least 11 | 0 of 5,479 |
 | Network split | 1 | About 70 s | 0 of 479. The cut-off side could not sign in |
 
-One power loss used a manual out-of-service taint for comparison. In another,
-one of the two above 12 minutes, the trial stopped waiting. The others recovered
-without manual work. Both long runs used `ReadWriteOncePod`. None of the eight
-runs with `ReadWriteOnce` took that long.
+One power loss used a manual out-of-service taint for comparison. In the run
+that had not recovered, the trial stopped waiting. The others recovered without
+manual work. Both long runs used `ReadWriteOncePod`. None of the eight runs with
+`ReadWriteOnce` took that long.
+
+Only 31 of the 50 power losses, with 2,470 of the 5,479 writes, used a disk
+setting that honours flushes. The others show failover, not durability.
 
 The time after a power loss depends on what else the failed node ran. These runs
 had two CSI controllers and a recorded placement.
@@ -101,9 +106,12 @@ Runs:
 
 - Power loss was a killed virtual machine. A disk that loses its own cache was
   not tried.
-- Early runs used a disk setting that ignored flushes. In one of them
-  Vaultwarden kept restarting, and the cause is unknown. It did not happen in
-  the 36 power losses after the setting was fixed.
+- Early runs used a disk setting that ignored flushes. On one such volume the
+  test account disappeared after a power loss with the default SQLite setting,
+  and Vaultwarden later kept restarting. The cause is unknown. Two more power
+  losses with `synchronous = FULL` on that damaged volume gave no result and are
+  not in the table. Neither problem appeared in the 36 power losses after the
+  setting was fixed, 31 with `FULL` and five with the default.
 - The network plugin was Flannel, not Cilium. Arm64 speed, TLS between the
   LINSTOR parts and Litestream together with Piraeus were not tried. The clients
   wrote notes, not attachments.
@@ -121,6 +129,24 @@ server. The database was 3.3 MB.
   seconds after it returned.
 - Restore and integrity check took about 0.7 s.
 
+### Backup expiry
+
+R2 lifecycle rules act on the age of an object, whether or not a newer backup
+exists. Litestream takes no new snapshot of a database that receives no writes
+and
+[warns about this combination](https://github.com/benbjohnson/litestream/blob/v0.5.21/cmd/litestream/replicate.go#L417-L420).
+If writes or Litestream stop for longer than the rule's age, the rule deletes
+the last good backup. Attachments are uploaded once and would expire while they
+are still in use.
+
+- Start without a lifecycle rule. Measure how fast the bucket grows.
+- A rule may later cover only the database prefix, with an age well above the
+  30-day lock. It never covers attachments or file Sends.
+- Before enabling it, the nightly check must report a newest snapshot that is
+  too old, and that report must reach the owner.
+- A lock based on age stops protecting an attachment 30 days after its upload.
+  Give attachments a longer or indefinite lock when the bucket is created.
+
 ## Headroom
 
 **Requests fit by calculation. The effect on etcd is not measured yet.** CPU in
@@ -137,7 +163,7 @@ after the pods fixed to each node and Piraeus's own 0.055 per node:
 Runners need a lower priority than Vaultwarden, so that they give way. An
 evicted job has to run again.
 
-- Piraeus used 220 to 610 MiB per node, and 600 MiB to 1 GiB on the node with
+- Piraeus used 220 to 770 MiB per node, and 600 MiB to 1 GiB on the node with
   the LINSTOR controller. Requests leave 2.9 to 3.2 GiB free on each node.
 - Piraeus used little CPU when idle. While a returned node caught up, one pod
   used about half a core.
@@ -199,8 +225,8 @@ Steps 1 to 4 come before Vaultwarden.
 3. Install Piraeus with Flux, in a privileged namespace of its own.
 4. Compare etcd latency before and after with CI running. Remove Piraeus if it
    gets clearly worse. Check where the CoreDNS pods run, and stop one node.
-5. Create the R2 bucket with its lock, and two tokens: read and write for the
-   pod, read only for the nightly Job.
+5. Create the R2 bucket with its [locks](#backup-expiry), and two tokens: read
+   and write for the pod, read only for the nightly Job.
 6. Get the push installation ID and key.
 7. Deploy Vaultwarden, publish the hostname and lower the runners' priority.
    Passkeys are bound to the hostname, so it is hard to change later.
@@ -215,7 +241,8 @@ Before the owner's data goes in, verify on this cluster:
 - that attachments survive a power loss
 - that a stopped backup, nightly check or replication is noticed
 - that a change reaches browser, desktop and mobile clients at once
-- the bucket lock and lifecycle rule together with Litestream and rclone
+- the bucket locks together with Litestream and rclone
+- the [recovery rehearsal](https://github.com/risu729/nebus/issues/200)
 
 ## Server
 
