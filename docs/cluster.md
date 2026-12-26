@@ -222,6 +222,10 @@ concurrent rollout to finish before interpreting a transient failure.
   per-machine credentials. It reports the shared token's state from status
   resources only. Follow the [enrollment review](bootstrap.md#enrollment-review)
   for a warning or mismatch.
+- [Disk layout](../.github/scripts/check-disks.sh) prints the size and end of
+  every partition on each node's boot volume and the space outside them, from
+  Talos's `discoveredvolumes`. It logs no node addresses, and the job removes
+  its `talosconfig` on exit.
 
 On 2026-12-20 18:46 UTC (2026-12-21 03:46 JST) the owner approved retiring
 the empty-cluster tests. The former

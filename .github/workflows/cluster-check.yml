@@ -9,6 +9,8 @@ name: Cluster check
       - .github/workflows/cluster-check.yml
       - .github/scripts/check-cluster.sh
       - .github/scripts/check-enrollment.sh
+      - .github/scripts/check-disks.sh
+      - .github/scripts/disk-layout.jq
 
 concurrency:
   group: cluster-check
@@ -54,3 +56,14 @@ jobs:
           OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
           OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
         run: bash .github/scripts/check-enrollment.sh
+      - name: Read disk layout
+        if: ${{ !cancelled() }}
+        env:
+          OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
+          OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
+        run: |-
+          export TALOSCONFIG="${RUNNER_TEMP}/talosconfig"
+          trap 'rm -f "${TALOSCONFIG}"' EXIT
+          omnictl talosconfig "${TALOSCONFIG}" --cluster nebus \
+            --merge=false > /dev/null
+          bash .github/scripts/check-disks.sh
