@@ -12,6 +12,9 @@ kubernetes:
       mode: full
 talos:
   version: v1.14.9
+# The kernel module that replicates Piraeus volumes between nodes (ADR 0003).
+systemExtensions:
+  - siderolabs/drbd
 patches:
   # Cilium replaces Flannel and kube-proxy (Talos 1.14 multi-document form).
   - name: no-flannel
@@ -55,8 +58,7 @@ patches:
           extraArgs:
             listen-metrics-urls: http://127.0.0.1:2381
   # EPHEMERAL stops at 20 GB, leaving the rest of the 50 GB boot volume for the
-  # Local Path Provisioner volume of phase 5. It must exist before EPHEMERAL is
-  # made.
+  # volume below. This patch must exist before EPHEMERAL is made.
   - name: ephemeral-size
     inline:
       apiVersion: v1alpha1
@@ -64,6 +66,30 @@ patches:
       name: EPHEMERAL
       provisioning:
         maxSize: 20GB
+  # The partition for Piraeus, /dev/disk/by-partlabel/r-linstor. Talos leaves it
+  # without a file system.
+  - name: linstor-volume
+    inline:
+      apiVersion: v1alpha1
+      kind: RawVolumeConfig
+      name: linstor
+      provisioning:
+        diskSelector:
+          match: system_disk
+        minSize: 20GB
+        maxSize: 20GB
+  # DRBD must not call helper programs, which Talos does not have. LINSTOR's
+  # thin volumes need dm-thin-pool.
+  - name: drbd-modules
+    inline:
+      machine:
+        kernel:
+          modules:
+            - name: drbd
+              parameters:
+                - usermode_helper=disabled
+            - name: drbd_transport_tcp
+            - name: dm-thin-pool
 # A template is one file of several YAML documents, hence the separator.
 ---  # ryl disable-line rule:document-start
 # No Machine documents: Omni installs to the system disk, the boot volume.
