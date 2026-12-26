@@ -10,11 +10,10 @@ empty cluster. Application sizing and authentication are still to be tested.
 ## Scope
 
 On 2026-12-20 at 20:15 UTC (2026-12-21 05:15 JST), the owner prioritized
-[ARC](arc.md) and planned to host Vaultwarden and Infisical later. Prepare
-offline proposals for node-local storage and PostgreSQL recovery. Vaultwarden
-needs a separate attachment restore. Infisical also needs a durable queue and a
-compatibility check. Neither application is part of this rollout. Provisioning
-disks, backup buckets or application routes needs a separate decision.
+[ARC](arc.md) and planned to host Vaultwarden and Infisical later.
+[Vaultwarden](vaultwarden.md) has an accepted design. Infisical is on hold and
+needs a durable queue and a compatibility check. Provisioning disks, backup
+buckets or application routes needs the owner's approval for each change.
 
 The [internet exit](exit.md) serves selected clients' outbound traffic. The
 [application tunnel](tunnel.md) for inbound HTTP is independent. ARC needs
@@ -96,9 +95,8 @@ The initial memory estimate was about 8 GB across 24 GB, excluding CI peaks.
 Check scheduling on the remaining two nodes during a drain. Aggregate free
 memory cannot move a node-local volume to another node.
 
-- [Vaultwarden](https://github.com/risu729/nebus/issues/155) needs separate
-  recovery of attachments and the database. Verify the same synthetic vault
-  and attachment after both restores.
+- [Vaultwarden](vaultwarden.md) needs separate recovery of attachments and the
+  database. Verify the same synthetic vault and attachment after both restores.
 - [Infisical](https://github.com/risu729/nebus/issues/156) needs durable queue
   state. Check
   [Redis requirements](https://infisical.com/docs/self-hosting/configuration/requirements)

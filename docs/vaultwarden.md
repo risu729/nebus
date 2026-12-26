@@ -1,24 +1,221 @@
-# Vaultwarden research
+# Vaultwarden
 
-Findings for [the deployment](https://github.com/risu729/nebus/issues/155),
-collected on 2026-12-24 from source code, official documentation and records in
-this repository. **No design is chosen here.** Nothing was deployed or tested.
-Verify each finding on this cluster before relying on it.
+Design and evidence for
+[the deployment](https://github.com/risu729/nebus/issues/155). The decision and
+the options are in [ADR 0003](adr/0003-vaultwarden-on-replicated-storage.md).
+**Nothing is deployed yet.** The trials ran in virtual machines and containers
+with synthetic data, not on this cluster.
 
-## What the owner asked for
+## Design
 
-On 2026-12-24 between 07:47 and 08:05 UTC (16:47 to 17:05 JST) the owner set
-these conditions.
+```text
+client -> vault.risunosu.com -> Cloudflare -> cloudflared (2) -> Vaultwarden (1 pod)
 
-- [Infisical](https://github.com/risu729/nebus/issues/156) comes later.
-- Plan for losing access to nebus. Clients must not depend on WARP. An OCI
-  outage is acceptable.
-- Keep a second backup copy in Google Drive.
-- Establish that the hardware has enough headroom.
-- A design that ties the data to one node defeats the purpose of Kubernetes.
+volume   Piraeus: the same data on two nodes, the third only votes
+backup   Litestream: database changes to R2 about every second, 30 days
+         rclone: attachments to R2 every minute
+nightly  Job: restore from R2 and check the database
+```
 
-Spending, new permissions, live changes and the move of personal data each need
-the owner's approval.
+- Vaultwarden is a StatefulSet with one replica, a volume claim template and a
+  Service. LINSTOR, the CSI driver and the storage pool are Piraeus resources
+  (`LinstorCluster`, `LinstorSatelliteConfiguration`) and a StorageClass.
+- The pod always uses the database on its volume. If the database is missing,
+  the pod does not start. An automatic restore could start with an empty
+  database and overwrite the backup.
+- Clients connect to the public hostname without WARP. Two-factor
+  authentication and rate limits protect the login. Registration and the admin
+  page stay closed.
+- Browser and desktop clients keep a WebSocket open. Mobile clients get changes
+  through Bitwarden's push service, which needs an installation ID and key from
+  [bitwarden.com/host](https://bitwarden.com/host).
+- Only `cloudflared` may connect to the pod. Its egress is limited to what it
+  needs, such as R2 and the push service. It cannot reach the nodes, where the
+  Piraeus ports listen.
+- Objects in R2 are not encrypted by this setup. Vault contents are encrypted by
+  the clients, but email addresses and device names are readable. The bucket is
+  private.
+- Cloudflare terminates TLS. Someone who takes over the Cloudflare account could
+  serve a false web vault.
+
+### Settings that differ from the defaults
+
+| Setting | Reason |
+| --- | --- |
+| SQLite `synchronous = FULL`, in `DATABASE_CONN_INIT` | With Vaultwarden's default, all five power losses lost the last 3 to 12 seconds |
+| Satellites on the host network | On the pod network, writes stopped for 6 to 17 seconds or more when a Piraeus pod was replaced. They did not in the one trial on the host network |
+| `ReadWriteOnce`, not `ReadWriteOncePod` | With `ReadWriteOncePod`, two moves to a node that had itself just failed took more than 12 minutes. The [kubelet check](https://github.com/kubernetes/kubernetes/blob/v1.37.4/pkg/volume/util/operationexecutor/operation_generator.go#L477) that refused them applies only to that mode. DRBD still prevents two nodes from using the volume |
+| Two CSI controllers | With one, a move could take 3 to 7 minutes even when the LINSTOR controller was on another node |
+| The two CoreDNS pods on different nodes | Losing both with the node took about 7 minutes. How to ensure it here is open |
+| CPU and memory requests and limits | Required by [ADR 0001](adr/0001-talos-on-oci-with-omni.md). Most containers have none by default |
+| Litestream `retention.enabled: false` | The bucket lock refuses deletions. An R2 lifecycle rule removes objects after the lock ends. This combination is untested |
+
+## Trial results
+
+The trials of 2026-12-25 and 2026-12-26 ran three Talos v1.14.9 virtual machines
+with Kubernetes v1.37.4 and Piraeus v2.12.1 on GitHub's x86 runners. Each had
+two cores and 4 GB. A client kept writing while a fault was injected. Every
+write that the server had acknowledged was then looked up. The
+[scripts and manifests](https://github.com/risu729/nebus/tree/a058867/.github/piraeus-trial)
+are kept at the commit that ran last.
+
+| Fault | Runs | Time without service | Acknowledged writes lost |
+| --- | --- | --- | --- |
+| Drain | 4 | 19 to 41 s | 0 of 598 |
+| Talos restart | 2 | 13 s and 69 s, then one or two stops of 5 to 15 s | 0 of 865 |
+| Power loss, `synchronous = FULL` | 50 | 1 to 7.5 minutes in 48 runs, more than 12 in two | 0 of 5,479 |
+| Network split | 1 | About 70 s | 0 of 479. The cut-off side could not sign in |
+
+One power loss used a manual out-of-service taint for comparison. In another,
+one of the two above 12 minutes, the trial stopped waiting. The others recovered
+without manual work. Both long runs used `ReadWriteOncePod`. None of the eight
+runs with `ReadWriteOnce` took that long.
+
+The time after a power loss depends on what else the failed node ran. These runs
+had two CSI controllers and a recorded placement.
+
+| On the failed node beside Vaultwarden | Runs | Until Vaultwarden started |
+| --- | --- | --- |
+| No LINSTOR controller | 4 | 1 to 2.5 minutes |
+| LINSTOR controller, CoreDNS on different nodes | 11 | 2.5 to 4 minutes |
+| LINSTOR controller and both CoreDNS pods | 11 | 6 to 7 minutes, without the two long runs |
+
+Kubernetes needs the first 40 to 70 seconds to mark the node as failed. Shorter
+detach retries and a second LINSTOR controller did not help.
+
+Adding DRBD and the raw volume to running nodes one at a time
+[worked](https://github.com/risu729/nebus/actions/runs/51799267656) without
+recreating them.
+
+Runs:
+[drain, restart, split and controllers](https://github.com/risu729/nebus/actions/runs/51798815091),
+[host network](https://github.com/risu729/nebus/actions/runs/51800620240),
+[tracing](https://github.com/risu729/nebus/actions/runs/51802138041),
+[two CSI controllers](https://github.com/risu729/nebus/actions/runs/51804519637),
+[durability](https://github.com/risu729/nebus/actions/runs/51806305181),
+[retries](https://github.com/risu729/nebus/actions/runs/51809741871),
+[DNS placement](https://github.com/risu729/nebus/actions/runs/51814309668) and
+[access modes](https://github.com/risu729/nebus/actions/runs/51819294192).
+
+### Limits of the trials
+
+- Power loss was a killed virtual machine. A disk that loses its own cache was
+  not tried.
+- Early runs used a disk setting that ignored flushes. In one of them
+  Vaultwarden kept restarting, and the cause is unknown. It did not happen in
+  the 36 power losses after the setting was fixed.
+- The network plugin was Flannel, not Cilium. Arm64 speed, TLS between the
+  LINSTOR parts and Litestream together with Piraeus were not tried. The clients
+  wrote notes, not attachments.
+
+### Backup and restore
+
+On 2026-12-24 a synthetic vault of about 2,000 items, with passkeys, TOTP,
+archived items and attachments, was backed up from a local cluster to a local S3
+server. The database was 3.3 MB.
+
+- A restored copy opened on a computer without this cluster. A new device signed
+  in and read every item, attachment and TOTP code.
+- The database could be restored to a chosen time.
+- Writes continued while the S3 server was down. The backup caught up two
+  seconds after it returned.
+- Restore and integrity check took about 0.7 s.
+
+## Headroom
+
+**Requests fit by calculation. The effect on etcd is not measured yet.** CPU in
+cores, from the
+[resource observation of 2026-12-25](https://github.com/risu729/nebus/actions/runs/51745855888),
+after the pods fixed to each node and Piraeus's own 0.055 per node:
+
+| State | Free on running nodes | Needed without CI | CI runners |
+| --- | --- | --- | --- |
+| All nodes running | 2.4 | 0.64 | All run |
+| `nebus-1` down | 0.97 | 0.64, about 0.84 with moved system pods | At most one, Terraform waits |
+| `nebus-2` or `nebus-3` down | 1.9 to 2.0 | 0.64, about 0.84 with moved system pods | Terraform and one more |
+
+Runners need a lower priority than Vaultwarden, so that they give way. An
+evicted job has to run again.
+
+- Piraeus used 220 to 610 MiB per node, and 600 MiB to 1 GiB on the node with
+  the LINSTOR controller. Requests leave 2.9 to 3.2 GiB free on each node.
+- Piraeus used little CPU when idle. While a returned node caught up, one pod
+  used about half a core.
+- Vaultwarden used 10 to 75 MiB, and about 410 MiB while five devices synced
+  everything. Its limit will be 1 GiB. With 0.25 cores, a login took 0.3 s and a
+  full sync 0.19 s.
+- etcd WAL fsync p99 on the slowest member was
+  [4.78 to 6.51 ms in idle windows](arc-trials.md) and up to 7.73 ms with 400m
+  runners. The target is 10 ms, which the [load test](cluster.md#load-test)
+  missed at 10.3 ms. Piraeus writes to the same disks.
+
+## When something is lost
+
+| Event | Result |
+| --- | --- |
+| A node restarts or fails | The pod moves. A returned node catches up by itself |
+| Two nodes fail | Kubernetes stops. Service continues when a node returns |
+| The cluster or OCI is unreachable | Signed-in clients read their own copy |
+| The cluster is lost | Restore from R2 on a computer. The web vault needs HTTPS |
+| A wrong deletion or a corrupt database | Restore the database to a chosen time within 30 days, and attachments from R2 |
+| No access to Cloudflare | Data stays in the cluster. Clients read their own copy until there is another way in |
+| The cluster and R2 are lost together | Only the copies on signed-in devices remain |
+
+Clients that remain signed in keep an encrypted copy. It is
+[read-only while offline](https://bitwarden.com/blog/configuring-bitwarden-clients-for-offline-access/)
+and Bitwarden documents a limit of 30 days, or 60 on mobile. A new device cannot
+sign in. Signing out deletes the copy.
+
+The browser, desktop, web and command line clients sign out when an
+authenticated request returns
+[401 or 403](https://github.com/bitwarden/clients/blob/ea437a3f39b3677fc1cf3f5fec6b974b867cb09e/libs/common/src/services/api.service.ts#L1632-L1642)
+or a refresh returns `invalid_grant`. A connection failure or a 5xx response
+does not trigger this. The mobile apps were not checked. The owner does not want
+extra work to prevent such responses. The backups cover that case.
+
+Keep these outside this Vaultwarden, because recovery needs them first:
+
+- the [cluster's recovery secrets](bootstrap.md) and the state passphrases
+- sign-ins and recovery codes for Omni, OCI, GitHub, Cloudflare and Google
+- the Vaultwarden recovery code. A passkey is bound to the hostname and does not
+  work with a copy opened elsewhere
+
+The proposal keeps them in a free Bitwarden account. The owner decides on that
+contract separately.
+
+## Order of work
+
+Every step that changes something live needs the owner's approval on its own PR.
+Steps 1 to 4 come before Vaultwarden.
+
+1. Read the free space on each node's boot volume. Done on 2026-12-26 21:22 UTC
+   (12-27 06:22 JST): the
+   [check](https://github.com/risu729/nebus/actions/runs/52010502747) found the
+   same layout on all three nodes. Of 51,200 MiB, 29,923 MiB (31.4 GB) are free
+   in one piece after `EPHEMERAL`.
+2. Add the DRBD extension, its kernel module settings and a raw volume for
+   Piraeus through Omni. The nodes restart one at a time. 20 GB per node is
+   planned, which leaves about 11 GB.
+3. Install Piraeus with Flux, in a privileged namespace of its own.
+4. Compare etcd latency before and after with CI running. Remove Piraeus if it
+   gets clearly worse. Check where the CoreDNS pods run, and stop one node.
+5. Create the R2 bucket with its lock, and two tokens: read and write for the
+   pod, read only for the nightly Job.
+6. Get the push installation ID and key.
+7. Deploy Vaultwarden, publish the hostname and lower the runners' priority.
+   Passkeys are bound to the hostname, so it is hard to change later.
+
+Before the owner's data goes in, verify on this cluster:
+
+- speed on Arm64 with real R2
+- a move after a node failure with Cilium
+- opening a backup with two-factor authentication on another computer
+- that mobile apps keep their copy while the server is down
+- that Litestream continues correctly after a power loss and a network failure
+- that attachments survive a power loss
+- that a stopped backup, nightly check or replication is noticed
+- that a change reaches browser, desktop and mobile clients at once
+- the bucket lock and lifecycle rule together with Litestream and rclone
 
 ## Server
 
@@ -26,7 +223,8 @@ the owner's approval.
 was the latest release, published on 2026-12-20 with two medium severity fixes.
 [1.37.5](https://github.com/dani-garcia/vaultwarden/discussions/7922) had two
 more on 2026-11-01. Plan for prompt updates. An official Arm64 image exists.
-Source links below use the 1.38.0 commit.
+Source links below use the 1.38.0 commit. Collected on 2026-12-24 from source
+code and official documentation.
 
 - New accounts on 1.38.0 use V2 encryption. Clients
   [older than 2026.10.1](https://github.com/dani-garcia/vaultwarden/blob/d9c15a57f626348db121e48341e2a4c6b56b5547/src/api/identity.rs#L646-L647),
@@ -59,82 +257,6 @@ connector's pod addresses change, so rely on the
 Native clients cannot complete an interactive Access login. Protect the general
 route with the application's own controls. A passkey used to sign in is bound to
 the hostname, so choose the name before enrolling one.
-
-## Where to keep the data
-
-The [shared PostgreSQL decision](adr/0001-talos-on-oci-with-omni.md) assumed two
-applications. Deferring Infisical leaves Vaultwarden as its only user.
-
-| Option | When a node changes | Open points |
-| --- | --- | --- |
-| SQLite on a [node-local volume](https://github.com/risu729/nebus/issues/198) | The pod waits for that node. If it is lost, restore a backup elsewhere | The owner objected to the node dependency |
-| SQLite on an OCI block volume | The volume can [move to another instance](https://docs.oracle.com/en-us/iaas/Content/Block/Concepts/overview.htm) in the same availability domain | CSI driver, OCI permissions and Talos support |
-| [Three PostgreSQL instances](https://github.com/risu729/nebus/issues/199) | The database fails over | Files still need storage. Disk latency is unmeasured |
-
-All three nodes are in one availability domain. The
-[OCI CSI driver](https://github.com/oracle/oci-cloud-controller-manager) builds
-for Arm64 and supports paravirtualized attachments. Its stock manifests use host
-networking, which the [metadata deny](isolation.md) does not cover. The node
-driver is also privileged and runs host binaries through `chroot`. Check that on
-Talos, and choose between instance principals and a separate API key.
-
-Block volumes start at
-[50 GB](https://www.oracle.com/cloud/storage/block-volumes/faq/). With the three
-boot volumes that uses all of the
-[200 GB free allowance](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm),
-and any overlap during a [node replacement](infrastructure.md#nodes) is billed.
-The time to move a volume after an abrupt node failure is not measured.
-
-## Headroom
-
-**Enough headroom is not established yet.** Vaultwarden itself looks small. The
-database, a backup and CI on the same disks are the open part. These figures
-come from [ARC capacity](arc.md#capacity) and
-[the runner trials](arc-trials.md). No new measurement was made.
-
-- On 2026-12-20, before ARC, 1240m, 490m and 590m of CPU were left after
-  requests. One 250m runner leaves 240m and 340m on the smaller two. The ARC
-  controller and two listeners request another 200m. If they share the smallest
-  node, 40m is left.
-- Each node has about 7.1 GiB of allocatable memory. A runner requests 3 GiB and
-  can use 4 GiB.
-- The [PostgreSQL draft](https://github.com/risu729/nebus/pull/236) requests
-  100m and 512 MiB per instance, plus sidecars and controllers.
-- The remaining capacity with one node down or draining is not worked out.
-- A hosting provider measured Vaultwarden at
-  [about 20 MB idle and 26 MB peak](https://zap-hosting.com/en/advice/vaultwarden-small-vps)
-  without users. That does not size a login or a backup.
-- etcd WAL fsync p99 on the slowest member was 4.78 to 6.51 ms in idle windows
-  and up to 7.73 ms with 400m runners. The target is 10 ms. The
-  [load test](cluster.md#load-test) reached 10.3 ms and missed it. The earlier
-  disk-backed runner load reached 235 ms and changed the leader. Three
-  PostgreSQL instances on the boot volumes would add WAL writes to every etcd
-  disk.
-- Runners now replace each other faster, so hosts stay busy for longer. Latency
-  in that state is not measured yet. Measure a backup and CI together.
-
-## Losing access to the cluster
-
-Clients that remain signed in keep an encrypted copy. It is
-[read-only while offline](https://bitwarden.com/blog/configuring-bitwarden-clients-for-offline-access/)
-and Bitwarden documents a limit of 30 days, or 60 on mobile. A new device cannot
-sign in. Signing out deletes the copy.
-
-The browser, desktop, web and command line clients sign out when an
-authenticated request returns
-[401 or 403](https://github.com/bitwarden/clients/blob/ea437a3f39b3677fc1cf3f5fec6b974b867cb09e/libs/common/src/services/api.service.ts#L1632-L1642)
-or a refresh returns `invalid_grant`. A connection failure or a 5xx response
-does not trigger this. The mobile apps were not checked. The owner does not want
-extra work to prevent such responses. The backups cover that case.
-
-- The tunnel, DNS and R2 are all at Cloudflare. A copy in Google Drive survives
-  losing that account. Encrypt it before upload. The upload method and its
-  Google permission are undecided.
-- Keep the backup key and the credentials needed to fetch the copy outside this
-  Vaultwarden. The [cluster's own recovery secrets](bootstrap.md) must not
-  depend on it either.
-- Rehearse opening a backup on another computer without nebus or Cloudflare. Use
-  a synthetic vault with attachments, passkeys, archived items and TOTP.
 
 ## Moving a Bitwarden vault
 
