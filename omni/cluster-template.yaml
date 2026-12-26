@@ -78,18 +78,25 @@ patches:
           match: system_disk
         minSize: 20GB
         maxSize: 20GB
-  # DRBD must not call helper programs, which Talos does not have. LINSTOR's
-  # thin volumes need dm-thin-pool.
-  - name: drbd-modules
+  # DRBD must not call helper programs, which Talos does not have.
+  - name: drbd-module
     inline:
-      machine:
-        kernel:
-          modules:
-            - name: drbd
-              parameters:
-                - usermode_helper=disabled
-            - name: drbd_transport_tcp
-            - name: dm-thin-pool
+      apiVersion: v1alpha1
+      kind: KernelModuleConfig
+      name: drbd
+      parameters:
+        - usermode_helper=disabled
+  - name: drbd-transport-module
+    inline:
+      apiVersion: v1alpha1
+      kind: KernelModuleConfig
+      name: drbd_transport_tcp
+  # For LINSTOR's thin volumes.
+  - name: thin-pool-module
+    inline:
+      apiVersion: v1alpha1
+      kind: KernelModuleConfig
+      name: dm-thin-pool
 # A template is one file of several YAML documents, hence the separator.
 ---  # ryl disable-line rule:document-start
 # No Machine documents: Omni installs to the system disk, the boot volume.

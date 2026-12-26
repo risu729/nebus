@@ -74,9 +74,9 @@ v1.14.2).
 | `KubeNodeConfig` | the `node-role.kubernetes.io/control-plane` taint deleted | Workloads run on the control planes |
 | etcd `extraArgs` | `listen-metrics-urls: http://127.0.0.1:2381` | etcd metrics for the [load test](#load-test), on loopback only; Talos sets no metrics URL by default |
 | `VolumeConfig` `EPHEMERAL` | `maxSize: 20GB` | Leaves [31.4 GB](https://github.com/risu729/nebus/actions/runs/52010502747) of the boot volume for other volumes. Talos creates EPHEMERAL once the node has a config (none in maintenance mode), so the cap must be in the first sync |
-| `systemExtensions` | `siderolabs/drbd` | The kernel module that replicates [Piraeus](adr/0003-vaultwarden-on-replicated-storage.md) volumes. Omni builds the image with it and restarts one node at a time. The [OCI image](infrastructure.md) has no extensions, so a new node gets it from Omni too |
+| `systemExtensions` | `siderolabs/drbd` | The kernel module that replicates [Piraeus](adr/0003-vaultwarden-on-replicated-storage.md) volumes. Omni installs the image with it and restarts one node at a time. The [OCI image](infrastructure.md) has no extensions, so a new node gets it from Omni too |
 | `RawVolumeConfig` `linstor` | 20 GB on the system disk | An unformatted partition, `/dev/disk/by-partlabel/r-linstor`, for Piraeus. About 11 GB stay free |
-| `machine.kernel.modules` | `drbd` with `usermode_helper=disabled`, `drbd_transport_tcp`, `dm-thin-pool` | [Piraeus on Talos](https://piraeus.io/docs/stable/how-to/talos/) needs DRBD without helper programs. Thin volumes need `dm-thin-pool` |
+| `KernelModuleConfig` | `drbd` with `usermode_helper=disabled`, `drbd_transport_tcp`, `dm-thin-pool` | [Piraeus on Talos](https://piraeus.io/docs/stable/how-to/talos/) needs DRBD without helper programs. Thin volumes need `dm-thin-pool` |
 
 The patches use Talos 1.14's documents for Kubernetes (`KubeNetworkConfig` and
 the rest), which Talos generates for a 1.14 cluster instead of the `cluster`
