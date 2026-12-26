@@ -36,7 +36,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.7.0
         with:
-          version: 2026.12.17
+          version: 2026.12.18
       - name: Check cluster readiness
         env:
           OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
