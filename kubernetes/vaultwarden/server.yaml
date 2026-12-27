@@ -1,0 +1,259 @@
+# Settings, trials and recovery: docs/vaultwarden.md
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  replicas: 1
+  # With the default, a pod that never became ready is not replaced after a fix.
+  podManagementPolicy: Parallel
+  serviceName: vaultwarden
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vaultwarden
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        # Moves after a node failure were slower with ReadWriteOncePod.
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: replicated
+        resources:
+          requests:
+            storage: 2Gi
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vaultwarden
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      priorityClassName: vaultwarden
+      # The other nodes have little CPU left beside a runner.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nebus-1
+      # The network policy allows a single name, so do not try search domains.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: '1'
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: first-start
+          image: >-
+            docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+          command:
+            - sh
+            - /backup/first-start.sh
+          envFrom:
+            - configMapRef:
+                name: backup
+          env:
+            - name: RCLONE_CONFIG_R2_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-vaultwarden-backup-write
+                  key: access-key-id
+            - name: RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-vaultwarden-backup-write
+                  key: secret-access-key
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: backup
+              mountPath: /backup
+            - name: tmp
+              mountPath: /tmp
+        # Sidecars start before the server and stop after it.
+        - name: litestream
+          image: >-
+            docker.io/litestream/litestream:0.5.21@sha256:6b1f965e3f8d6bc6b8b6664f956526b340e10b5f7ae04dc2b51c9cbce097d1a1
+          restartPolicy: Always
+          args:
+            - replicate
+          env:
+            - name: LITESTREAM_CONFIG
+              value: /backup/litestream.yml
+            - name: LITESTREAM_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-vaultwarden-backup-write
+                  key: access-key-id
+            - name: LITESTREAM_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-vaultwarden-backup-write
+                  key: secret-access-key
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: backup
+              mountPath: /backup
+        - name: files
+          image: >-
+            docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+          restartPolicy: Always
+          command:
+            - sh
+            - /backup/copy-files.sh
+          envFrom:
+            - configMapRef:
+                name: backup
+          env:
+            - name: RCLONE_CONFIG_R2_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-vaultwarden-backup-write
+                  key: access-key-id
+            - name: RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-vaultwarden-backup-write
+                  key: secret-access-key
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: backup
+              mountPath: /backup
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: vaultwarden
+          image: >-
+            docker.io/vaultwarden/server:1.38.0@sha256:56a42f2a8c00a9cdc4ba9e4bcbbe752799d2fa602544b380aa487ca1013ff950
+          env:
+            - name: DOMAIN
+              value: https://vault.risunosu.com
+            - name: ROCKET_PORT
+              value: '8080'
+            - name: RSA_KEY_FILENAME
+              value: /signing-key/rsa_key
+            - name: DATABASE_CONN_INIT
+              value: PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;
+            - name: SIGNUPS_ALLOWED
+              value: 'false'
+            - name: INVITATIONS_ALLOWED
+              value: 'false'
+            # Only the connector can reach the port (docs/tunnel.md).
+            - name: IP_HEADER
+              value: CF-Connecting-IP
+            # Clients fetch icons from Bitwarden, so the server needs no access
+            # to other sites.
+            - name: ICON_SERVICE
+              value: bitwarden
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 160Mi
+              ephemeral-storage: 32Mi
+            limits:
+              cpu: 1
+              memory: 1Gi
+              ephemeral-storage: 256Mi
+          ports:
+            - containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /alive
+              port: 8080
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /alive
+              port: 8080
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: signing-key
+              mountPath: /signing-key
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: backup
+          configMap:
+            name: backup
+        - name: signing-key
+          secret:
+            secretName: signing-key
+            defaultMode: 288  # 0440

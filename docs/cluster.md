@@ -218,8 +218,8 @@ continue when a second node returns, so expect a short stop, not lost data.
 That is DRBD's design and has not been tried here with two nodes.
 
 - Before merging a change that restarts nodes, run
-  [Storage check](vaultwarden.md#storage-check). It does not look at existing
-  volumes yet. Add that before the first application uses one.
+  [Storage check](vaultwarden.md#storage-check). It fails if an existing volume
+  lacks one of its two copies or the vote.
 - To be sure that each node is back before the next restarts, lock the other
   machines in the template with `kind: Machine`, `name: <machine ID>` and
   `locked: true`. Omni then

@@ -24,10 +24,18 @@ jq -e 'length == 3 and all(.total > 0 and .reports == 0)' <<<"${pools}" >/dev/nu
 	exit 1
 }
 
-# Nothing else reports a volume that an earlier run left behind.
-linstor resource list | jq -r '
-  [.. | objects | select(has("node_name") and has("volumes")).name] | unique |
-  "LINSTOR has \(length) volumes before this check."'
+# Every volume needs two current copies and a vote on the third node. The count
+# also shows a volume that an earlier run left behind.
+volumes=$(linstor resource list | jq '
+  [.. | objects | select(has("node_name") and has("volumes")) | {name, state:
+    (if any(.flags[]?; . == "DISKLESS") then "Diskless"
+     else .volumes[0].state.disk_state // "unknown" end)}] | group_by(.name) |
+  map([.[].state] | sort | join(", "))')
+jq -r '"LINSTOR has \(length) volumes before this check.", (.[] | "Existing volume: \(.)")' <<<"${volumes}"
+jq -e 'all(. == "Diskless, UpToDate, UpToDate")' <<<"${volumes}" >/dev/null || {
+	echo 'An existing volume lacks a current copy or a vote.'
+	exit 1
+}
 
 # The class keeps a volume after its claim is deleted. Reverse that for this
 # volume, then confirm that LINSTOR has removed it too.

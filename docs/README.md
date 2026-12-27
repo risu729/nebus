@@ -63,9 +63,9 @@ deployed and verified.
   [application tunnel](https://github.com/risu729/nebus/issues/196) and the
   [recovery rehearsal](https://github.com/risu729/nebus/issues/200) come before
   [Vaultwarden](vaultwarden.md#order-of-work), which stores its data on
-  [Piraeus](vaultwarden.md#piraeus-on-the-cluster). Vaultwarden is not deployed
-  yet. [Infisical](https://github.com/risu729/nebus/issues/156) is on
-  hold.
+  [Piraeus](vaultwarden.md#piraeus-on-the-cluster). Vaultwarden has no public
+  hostname and no real data yet.
+  [Infisical](https://github.com/risu729/nebus/issues/156) is on hold.
 - **Internet exit.** Clients can select [an exit in OCI Osaka](exit.md).
 - **Other candidates.** [Immich](immich.md) is not planned for now.
 

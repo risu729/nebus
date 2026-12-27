@@ -1,0 +1,38 @@
+# No rule admits the connector yet: the server is not published.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  endpointSelector: {}
+  ingress:
+    # Kubelet probes.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP
+  egress:
+    # Only the backup. Cilium's DNS proxy answers for this name alone.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: '53'
+              protocol: UDP
+            - port: '53'
+              protocol: TCP
+          rules:
+            dns:
+              - matchName: >-
+                  59ea63cc00914b30ca410b062ae2bb7f.r2.cloudflarestorage.com
+    - toFQDNs:
+        - matchName: 59ea63cc00914b30ca410b062ae2bb7f.r2.cloudflarestorage.com
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP

@@ -13,4 +13,6 @@ spec:
   dependsOn:
     - name: isolation
   prune: true
+  # Removing this file must not delete the vault's storage or protection.
+  deletionPolicy: Orphan
   wait: true

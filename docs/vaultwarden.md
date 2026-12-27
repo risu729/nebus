@@ -3,8 +3,8 @@
 Design and evidence for
 [the deployment](https://github.com/risu729/nebus/issues/155). The decision and
 the options are in [ADR 0003](adr/0003-vaultwarden-on-replicated-storage.md).
-**Vaultwarden is not deployed yet.** The trials ran in virtual machines and
-containers with synthetic data, not on this cluster.
+**Vaultwarden holds no real data yet** and has no public hostname. The trials
+ran in virtual machines and containers with synthetic data, not on this cluster.
 
 ## Design
 
@@ -20,9 +20,10 @@ nightly  Job: restore from R2 and check the database
 - Vaultwarden is a StatefulSet with one replica, a volume claim template and a
   Service. LINSTOR, the CSI driver and the storage pool are Piraeus resources
   (`LinstorCluster`, `LinstorSatelliteConfiguration`) and a StorageClass.
-- The pod always uses the database on its volume. If the database is missing,
-  the pod does not start. An automatic restore could start with an empty
-  database and overwrite the backup.
+- The pod always uses the database on its volume. If the database is missing and
+  R2 has a backup, or cannot be read, the pod does not start. An automatic
+  restore could start with an empty database and overwrite the backup. Only with
+  an empty backup does the pod create a new database.
 - The signing key comes from a SOPS secret in Git, so it is the same after a
   restore and needs no copy in R2.
 - Clients connect to the public hostname without WARP. Two-factor
@@ -31,9 +32,14 @@ nightly  Job: restore from R2 and check the database
 - Browser and desktop clients keep a WebSocket open. Mobile clients get changes
   through Bitwarden's push service, which needs an installation ID and key from
   [bitwarden.com/host](https://bitwarden.com/host).
-- Only `cloudflared` may connect to the pod. Its egress is limited to what it
-  needs, such as R2 and the push service. It cannot reach the nodes, where the
-  Piraeus ports listen.
+- Only `cloudflared` may connect to the pod, once the server is published. The
+  [network policy](../kubernetes/vaultwarden/policy.yaml) allows egress to R2's
+  hostname only, and the push service will be added. The pod cannot reach the
+  nodes, where the Piraeus ports listen. Clients fetch site icons from
+  Bitwarden instead of the server.
+- The pod has a [priority](../kubernetes/vaultwarden/priority.yaml) above the
+  CI runners, so that it can take the place of one after a node failure. The job
+  on that runner then has to run again.
 - Objects in R2 are not encrypted by this setup. Vault contents are encrypted by
   the clients, but email addresses and device names are readable. The bucket is
   private.
@@ -82,7 +88,11 @@ and logs a few refusals.
 The operator's image is pinned by digest. The other images come from version
 tags in the chart, which is pinned by digest. Update them only with the chart.
 
-To remove Piraeus, first remove `piraeus-cluster` from the
+Flux never deletes the namespace, the operator's release or the LINSTOR
+resources, because that would delete the storage under Vaultwarden. Removing a
+Flux Kustomization leaves everything it applied. To remove Piraeus, first delete
+the `prune: disabled` annotations and `deletionPolicy: Orphan`, and wait until
+Flux has applied that. Then remove `piraeus-cluster` from the
 [cluster root](../kubernetes/clusters/nebus/kustomization.yaml). When
 `kubectl get linstorsatellites` lists nothing, remove `piraeus`. The LVM volume
 group and LINSTOR's own `internal.linstor.linbit.com` resources stay.
@@ -98,7 +108,8 @@ JST).
 
 Run [Storage check](../.github/workflows/storage-check.yml) on `main` after
 changing Piraeus, Talos, the DRBD extension or Cilium. It fails if a node has no
-working pool. It then writes and syncs 64 MiB on a new 1 GiB volume, times 500
+working pool, or if an existing volume lacks one of its two current copies or
+the vote. It then writes and syncs 64 MiB on a new 1 GiB volume, times 500
 synced 4 KiB writes, confirms two copies and the vote on the third node, and
 compares the data on the node with the other copy. At the end it deletes the
 volume and confirms that LINSTOR did too.
@@ -117,6 +128,54 @@ single pods was frozen, the LINSTOR and CSI controllers had replacements within
 102 seconds, and the quota admitted them. That cluster had no DRBD
 or LVM, so it used a file pool and no replicated volume. LVM accepted a
 partition label as the device path in a separate test.
+
+## Vaultwarden on the cluster
+
+The [manifests](../kubernetes/vaultwarden/) hold the server, two sidecars and a
+nightly job:
+
+- `first-start` refuses to start an empty server while R2 has a backup.
+- `litestream` sends database changes, and `files` copies attachments and file
+  Sends every minute. It skips files younger than a minute.
+- `restore-check` restores the database at 18:17 UTC (03:17 JST) into a
+  temporary directory with the read-only token, checks its integrity, and fails
+  if R2 lacks a file or has one of another size.
+
+The restore check compares R2 with itself, so it passes even if the backup
+stopped weeks ago. The sidecars only log their errors. Nothing reports either to
+the owner yet. An upload that a client broke off can leave a row without a file.
+The check then fails until the item is deleted.
+
+The sidecars read their R2 key when they start. After
+[replacing a key](https://github.com/risu729/infra/blob/main/docs/token-management.md#replace-a-nebus-r2-token),
+merge the new Secret and restart the pod.
+
+The signing key was generated and encrypted in one step. No copy exists outside
+the cluster's Secret and the encrypted file in Git.
+
+### Local test of the manifests
+
+On 2026-12-27 the manifests ran on a local cluster of one x86 node with
+Kubernetes 1.37.0 and Cilium 1.20.6. An S3 server with a test certificate
+answered under R2's name. Images, network policy, quota and scripts were the
+ones in Git, with a local volume instead of Piraeus.
+
+| Check | Result |
+| --- | --- |
+| First start with an empty volume and an empty bucket | Ready, first backup in the bucket at once |
+| Restore check with an attachment and a file Send | Passed after 2 minutes 40 seconds |
+| Restore check with a missing file and a wrong size | Failed and named both files |
+| Database removed while the bucket has a backup | The pod did not start, and the log said why |
+| Database removed while the S3 server is down | The pod did not start |
+| Restart while the S3 server is down, database present | Ready within 8 seconds |
+| Connection from another namespace | Timeout |
+| Connection to the Kubernetes API, to a public address, to another hostname | Timeout, timeout, name refused |
+| A third pod in the namespace | Refused by the quota |
+| An image that cannot be pulled, then a corrected manifest | The pod was replaced without help |
+
+The attachment and the Send were rows and files written by hand.
+
+Not covered: Arm64, Piraeus, the real R2 with its locks, and a real client.
 
 ## Trial results
 
@@ -207,6 +266,11 @@ the last good backup. Attachments are uploaded once and would expire while they
 are still in use.
 
 - Start without a lifecycle rule. Measure how fast the bucket grows.
+- R2 allows
+  [one million listing and writing requests](https://developers.cloudflare.com/r2/pricing/)
+  a month for free. Litestream lists its newest level, `db/0000/`, after writes
+  and once an hour. Nothing is deleted there, so each listing needs one more
+  request per 1,000 files. Count them during the trial.
 - A rule may later cover only the database prefix, with an age well above the
   30-day lock. It never covers attachments or file Sends.
 - Before enabling it, the nightly check must report a newest snapshot that is
@@ -233,8 +297,8 @@ the older, higher requests of Flux and Piraeus:
 | `nebus-1` down | 0.97 | 0.64, about 0.84 with moved system pods | At most one, Terraform waits |
 | `nebus-2` or `nebus-3` down | 1.9 to 2.0 | 0.64, about 0.84 with moved system pods | Terraform and one more |
 
-Runners need a lower priority than Vaultwarden, so that they give way. An
-evicted job has to run again.
+Runners have no priority class, so they give way to Vaultwarden. An evicted job
+has to run again.
 
 - Piraeus used 220 to 770 MiB per node, and 600 MiB to 1 GiB on the node with
   the LINSTOR controller. Requests leave 2.9 to 3.2 GiB free on each node.
@@ -285,7 +349,8 @@ contract separately.
 ## Order of work
 
 Every step that changes something live needs the owner's approval on its own PR.
-Steps 1 to 4 come before Vaultwarden.
+Steps 1 to 4 come before Vaultwarden, except stopping a node. That is tested
+with Vaultwarden and synthetic data in step 8.
 
 1. Read the free space on each node's boot volume. Done on 2026-12-26 21:22 UTC
    (12-27 06:22 JST): the
@@ -346,12 +411,22 @@ Steps 1 to 4 come before Vaultwarden.
 
 6. Get the push installation ID and key.
 
-7. Set `kustomize.toolkit.fluxcd.io/prune: disabled` on the Piraeus namespace,
-   `HelmRelease`, `LinstorCluster` and `LinstorSatelliteConfiguration`, so that
-   no Git change can remove the storage under the data. Removing the release
-   would delete the CRDs and every Piraeus resource with them. Deploy
-   Vaultwarden, publish the hostname and lower the runners' priority. Passkeys
-   are bound to the hostname, so it is hard to change later.
+7. Deploy [Vaultwarden](../kubernetes/vaultwarden/) without a public hostname.
+   Its backup goes under `trial/` in the bucket, because bucket locks would keep
+   test files under `attachments/` forever. Run the Flux check, start the
+   restore check once by hand and look at the objects in R2.
+
+8. Publish `vault.risunosu.com` behind Access for the owner, open registration
+   for one synthetic account in the same change, and do the checks below.
+   Passkeys are bound to the hostname, so it is hard to change later.
+
+9. Switch to the real backup path without copying test data into it, because the
+   locks would keep it there and `first-start` would then refuse an empty
+   server. In this order: suspend the Flux Kustomization `vaultwarden`, scale
+   the server to zero, delete its claim, remove `trial/` from the
+   [backup settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
+   StorageClass keeps the test volume, so delete that too. Then close
+   registration again and open the hostname to the clients.
 
 Before the owner's data goes in, verify on this cluster:
 

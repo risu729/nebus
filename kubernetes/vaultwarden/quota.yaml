@@ -1,0 +1,18 @@
+# The server and one restore check. Kubernetes counts the larger of a pod's
+# setup containers and of its containers with the sidecars.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  hard:
+    pods: '2'
+    persistentvolumeclaims: '1'
+    requests.storage: 2Gi
+    requests.cpu: 75m
+    requests.memory: 288Mi
+    requests.ephemeral-storage: 128Mi
+    limits.cpu: 1900m
+    limits.memory: 1536Mi
+    limits.ephemeral-storage: 984Mi
