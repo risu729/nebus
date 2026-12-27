@@ -111,8 +111,13 @@ bootstrap)
 	;;
 check)
 	check_flux
-	# Ready includes the health of the connector pods.
-	for name in cloudflared exit; do
+	# Storage first: these lines help when the health check below fails.
+	kubectl --request-timeout=20s get linstorclusters.piraeus.io,linstorsatellites.piraeus.io -o json |
+		jq -r '.items[] | "\(.kind) \(.metadata.name) \(.status.capacity // "no capacity"): " +
+      ([.status.conditions[]? | "\(.type)=\(.status) (\(.reason))"] | join(", "))'
+	# Ready includes the health of the connector pods, the LINSTOR cluster and the
+	# storage pool on every node.
+	for name in cloudflared exit piraeus piraeus-cluster; do
 		wait_for "kustomizations.kustomize.toolkit.fluxcd.io/${name}" True \
 			'(.status.lastAppliedRevision | endswith(env.GITHUB_SHA))'
 	done
