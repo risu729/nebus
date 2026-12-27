@@ -3,7 +3,8 @@
 Design and evidence for
 [the deployment](https://github.com/risu729/nebus/issues/155). The decision and
 the options are in [ADR 0003](adr/0003-vaultwarden-on-replicated-storage.md).
-**Vaultwarden holds no real data yet** and has no public hostname. The trials
+**Vaultwarden holds no real data yet.** Only the owner can open its hostname,
+through Access. The trials
 ran in virtual machines and containers with synthetic data, not on this cluster.
 
 ## Design
@@ -27,12 +28,12 @@ nightly  Job: restore from R2 and check the database
 - The signing key comes from a SOPS secret in Git, so it is the same after a
   restore and needs no copy in R2.
 - Clients connect to the public hostname without WARP. Two-factor
-  authentication and rate limits protect the login. Registration and the admin
-  page stay closed.
+  authentication and rate limits protect the login. Registration stays closed
+  once the owner has an account, and the admin page always.
 - Browser and desktop clients keep a WebSocket open. Mobile clients get changes
   through Bitwarden's push service, which needs an installation ID and key from
   [bitwarden.com/host](https://bitwarden.com/host).
-- Only `cloudflared` may connect to the pod, once the server is published. The
+- Only `cloudflared` may connect to the pod. The
   [network policy](../kubernetes/vaultwarden/policy.yaml) allows egress to R2's
   hostname only, and the push service will be added. The pod cannot reach the
   nodes, where the Piraeus ports listen. Clients fetch site icons from
@@ -435,8 +436,11 @@ with Vaultwarden and synthetic data in step 8.
    was still empty, so this shows that the way back works, not that data
    survives.
 
-8. Publish `vault.risunosu.com` behind Access for the owner, open registration
-   for one synthetic account in the same change, and do the checks below.
+8. Publish `vault.risunosu.com` behind Access for the owner and open
+   registration for one synthetic account. First merge the change here: it
+   admits the connector, which answers 404 until infra adds the hostname. Then
+   do the checks below. Native clients cannot sign in through Access, so checks
+   with desktop and mobile apps wait for step 9.
    Passkeys are bound to the hostname, so it is hard to change later.
 
 9. Switch to the real backup path without copying test data into it, because the
@@ -444,8 +448,10 @@ with Vaultwarden and synthetic data in step 8.
    server. In this order: suspend the Flux Kustomization `vaultwarden`, scale
    the server to zero, delete its claim, remove `trial/` from the
    [backup settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
-   StorageClass keeps the test volume, so delete that too. Then close
-   registration again and open the hostname to the clients.
+   StorageClass keeps the test volume, so delete that too. The owner registers
+   through Access. Then set `SIGNUPS_ALLOWED` to `false`, make the
+   [static check](../.github/scripts/check-vaultwarden.js) require that, and
+   only then remove Access, so that the apps can connect.
 
 Before the owner's data goes in, verify on this cluster:
 

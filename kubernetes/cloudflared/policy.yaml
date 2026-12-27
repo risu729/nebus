@@ -25,6 +25,14 @@ spec:
               protocol: UDP
             - port: '53'
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: vaultwarden
+            k8s:app.kubernetes.io/name: vaultwarden
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP
     # 7844 reaches Cloudflare's edge. 443 fetches the keys that verify Access
     # tokens and serves cloudflared's own startup calls. Private, link-local,
     # special-use and VCN addresses are excluded.

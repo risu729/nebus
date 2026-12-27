@@ -198,8 +198,9 @@ spec:
               value: /signing-key/rsa_key
             - name: DATABASE_CONN_INIT
               value: PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;
+            # Open for a test account while Access admits only the owner.
             - name: SIGNUPS_ALLOWED
-              value: 'false'
+              value: 'true'
             - name: INVITATIONS_ALLOWED
               value: 'false'
             # Only the connector can reach the port (docs/tunnel.md).
