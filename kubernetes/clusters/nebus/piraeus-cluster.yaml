@@ -16,6 +16,8 @@ spec:
   dependsOn:
     - name: piraeus
   prune: true
+  # Removing this file must not delete the vault's storage or protection.
+  deletionPolicy: Orphan
   # The operator creates one satellite per node. Its `Configured` condition
   # covers the storage pool. `wait` would leave the satellites out.
   healthChecks:

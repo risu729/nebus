@@ -12,3 +12,6 @@ dbs:
 # The bucket lock refuses deletions (docs/vaultwarden.md, "Backup expiry").
 retention:
   enabled: false
+# Nothing is removed from level 0 in R2, and each check lists all of it. The
+# default is every 15 seconds.
+l0-retention-check-interval: 1h

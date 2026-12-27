@@ -89,8 +89,9 @@ The operator's image is pinned by digest. The other images come from version
 tags in the chart, which is pinned by digest. Update them only with the chart.
 
 Flux never deletes the namespace, the operator's release or the LINSTOR
-resources, because removing them would delete the storage under Vaultwarden. To
-remove Piraeus, first delete the `prune: disabled` annotations and wait until
+resources, because that would delete the storage under Vaultwarden. Removing a
+Flux Kustomization leaves everything it applied. To remove Piraeus, first delete
+the `prune: disabled` annotations and `deletionPolicy: Orphan`, and wait until
 Flux has applied that. Then remove `piraeus-cluster` from the
 [cluster root](../kubernetes/clusters/nebus/kustomization.yaml). When
 `kubectl get linstorsatellites` lists nothing, remove `piraeus`. The LVM volume
@@ -107,7 +108,8 @@ JST).
 
 Run [Storage check](../.github/workflows/storage-check.yml) on `main` after
 changing Piraeus, Talos, the DRBD extension or Cilium. It fails if a node has no
-working pool. It then writes and syncs 64 MiB on a new 1 GiB volume, times 500
+working pool, or if an existing volume lacks one of its two current copies or
+the vote. It then writes and syncs 64 MiB on a new 1 GiB volume, times 500
 synced 4 KiB writes, confirms two copies and the vote on the third node, and
 compares the data on the node with the other copy. At the end it deletes the
 volume and confirms that LINSTOR did too.
@@ -137,8 +139,16 @@ nightly job:
   Sends every minute. It skips files younger than a minute.
 - `restore-check` restores the database at 18:17 UTC (03:17 JST) into a
   temporary directory with the read-only token, checks its integrity, and fails
-  if R2 lacks a file or has one of another size. Nothing reports a failure to
-  the owner yet.
+  if R2 lacks a file or has one of another size.
+
+The restore check compares R2 with itself, so it passes even if the backup
+stopped weeks ago. The sidecars only log their errors. Nothing reports either to
+the owner yet. An upload that a client broke off can leave a row without a file.
+The check then fails until the item is deleted.
+
+The sidecars read their R2 key when they start. After
+[replacing a key](https://github.com/risu729/infra/blob/main/docs/token-management.md#replace-a-nebus-r2-token),
+merge the new Secret and restart the pod.
 
 The signing key was generated and encrypted in one step. No copy exists outside
 the cluster's Secret and the encrypted file in Git.
@@ -255,6 +265,11 @@ the last good backup. Attachments are uploaded once and would expire while they
 are still in use.
 
 - Start without a lifecycle rule. Measure how fast the bucket grows.
+- R2 allows
+  [one million listing and writing requests](https://developers.cloudflare.com/r2/pricing/)
+  a month for free. Litestream lists its newest level, `db/0000/`, after writes
+  and once an hour. Nothing is deleted there, so each listing needs one more
+  request per 1,000 files. Count them during the trial.
 - A rule may later cover only the database prefix, with an age well above the
   30-day lock. It never covers attachments or file Sends.
 - Before enabling it, the nightly check must report a newest snapshot that is
@@ -333,7 +348,8 @@ contract separately.
 ## Order of work
 
 Every step that changes something live needs the owner's approval on its own PR.
-Steps 1 to 4 come before Vaultwarden.
+Steps 1 to 4 come before Vaultwarden, except stopping a node. That is tested
+with Vaultwarden and synthetic data in step 8.
 
 1. Read the free space on each node's boot volume. Done on 2026-12-26 21:22 UTC
    (12-27 06:22 JST): the
@@ -399,13 +415,17 @@ Steps 1 to 4 come before Vaultwarden.
    test files under `attachments/` forever. Run the Flux check, start the
    restore check once by hand and look at the objects in R2.
 
-8. Publish `vault.risunosu.com` behind Access for the owner, and do the checks
-   below with synthetic data. Passkeys are bound to the hostname, so it is hard
-   to change later.
+8. Publish `vault.risunosu.com` behind Access for the owner, open registration
+   for one synthetic account in the same change, and do the checks below.
+   Passkeys are bound to the hostname, so it is hard to change later.
 
-9. Delete the test volume, remove `trial/` from the
-   [backup settings](../kubernetes/vaultwarden/backup/) and open the hostname to
-   the clients.
+9. Switch to the real backup path without copying test data into it, because the
+   locks would keep it there and `first-start` would then refuse an empty
+   server. In this order: suspend the Flux Kustomization `vaultwarden`, scale
+   the server to zero, delete its claim, remove `trial/` from the
+   [backup settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
+   StorageClass keeps the test volume, so delete that too. Then close
+   registration again and open the hostname to the clients.
 
 Before the owner's data goes in, verify on this cluster:
 

@@ -69,7 +69,8 @@ it.
 2. Use `check` for routine verification. It verifies all three controllers, the
    operator, the deployed Helm release, OCI digest, the source and the applied
    Git revision, that the pods of the [application tunnel](tunnel.md) and the
-   [internet exit](exit.md) are healthy, and that
+   [internet exit](exit.md) are healthy, that
+   [Vaultwarden](vaultwarden.md#vaultwarden-on-the-cluster) is ready, and that
    [Piraeus](vaultwarden.md#piraeus-on-the-cluster) has its storage pool on
    every node. It also checks that no temporary bootstrap privileges, public
    input volumes or disposable probes remain.

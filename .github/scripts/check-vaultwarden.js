@@ -15,7 +15,10 @@ const one = (kind) => {
 };
 
 assert.equal(link.spec.path, `./${dir}`);
-assert.deepEqual(link.spec.dependsOn, [{ name: "isolation" }, { name: "piraeus-cluster" }]);
+// Not on `piraeus-cluster`: it is unhealthy while a node is down, and a fix here
+// must not wait for that.
+assert.deepEqual(link.spec.dependsOn, [{ name: "isolation" }]);
+assert.equal(link.spec.deletionPolicy, "Orphan");
 assertInactive(dir, objects, () => {}, link);
 const cluster = new Set(["Namespace", "PriorityClass"]);
 for (const item of objects) {

@@ -12,10 +12,11 @@ spec:
   path: ./kubernetes/vaultwarden
   dependsOn:
     - name: isolation
-    - name: piraeus-cluster
   decryption:
     provider: sops
     secretRef:
       name: sops-age
   prune: true
+  # Removing this file must not delete the vault's storage or protection.
+  deletionPolicy: Orphan
   wait: true

@@ -8,6 +8,8 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   replicas: 1
+  # With the default, a pod that never became ready is not replaced after a fix.
+  podManagementPolicy: Parallel
   serviceName: vaultwarden
   selector:
     matchLabels:
