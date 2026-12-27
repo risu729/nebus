@@ -11,6 +11,9 @@
 | [Application tunnel](tunnel.md) | How HTTP traffic from the internet reaches applications, and the connector's token |
 | [Internet exit](exit.md) | How clients reach the internet from OCI Osaka, and what the connector may reach |
 | [Vaultwarden](vaultwarden.md) | Design, trial results, recovery and the order of work |
+| [Matrix bridges](matrix-bridges.md) | Study of reading LINE, Discord, LinkedIn and Slack through Matrix. Not deployed |
+| [Slack bridge trial](matrix-slack-trial.md) | Trial of the bridge with a stand-in for Slack, and the owner's decisions |
+| [LINE feasibility](matrix-line.md) | What unofficial LINE clients can do, and the account risk |
 | [Immich feasibility](immich.md) | Why Immich is not planned for now |
 | [Flux delivery](flux.md) | Ownership, bootstrap, reconciliation and recovery through Omni |
 | [Pod isolation](isolation.md) | Metadata deny, namespace policy and dual-stack checks |
