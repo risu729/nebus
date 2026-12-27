@@ -43,8 +43,9 @@ Track applied revisions and live checks in the
   on upgrade. The local CLI uses the corresponding
   [manifest artifact](../checks/flux.yaml) and renders controller tags. The live
   check separately requires deployed images to have digests. Four Pods reserve
-  250m CPU, 384 MiB memory and 112 MiB ephemeral storage in total. These
-  requests come before any runner budget.
+  40m CPU, 384 MiB memory and 112 MiB ephemeral storage in total. The CPU part
+  is small
+  [to leave room for the runners](arc.md#room-for-a-runner).
 
 ## Installation and verification
 

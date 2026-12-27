@@ -125,17 +125,8 @@ which is not measured yet. While a job runs on `nebus-1`, the ready runner waits
 for the host and starts when the job ends. Control plane latency with the hosts
 busy most of the time is not measured yet.
 
-The controller and both listeners run on `nebus-1`. After the
-[restart for Talos 1.14.9](https://github.com/risu729/nebus/actions/runs/51612718144)
-on 2026-12-24, `nebus-infra` ran only one job at a time. The
-[check at 15:44 UTC](https://github.com/risu729/nebus/actions/runs/51617067042)
-(2026-12-25 00:44 JST) showed 910m of 950m CPU requested on `nebus-2` without a
-runner. `nebus-3` had 710m including its 250m runner, so `nebus-2` carried 450m
-more of other pods. The controller, both listeners, the Flux Operator and the
-three Flux controllers requested exactly 450m together. Kubernetes does not move
-running pods back after a restart. The Flux pods can still gather on one of
-these hosts. At 50m for each of the four, a 250m runner fits beside them and one
-CoreDNS pod, but not beside both CoreDNS pods.
+The controller and both listeners run on `nebus-1`, to leave the other hosts to
+the runners.
 
 | Per pod | CPU request / limit | Memory request / limit | Ephemeral storage request / limit |
 | --- | --- | --- | --- |
@@ -159,6 +150,53 @@ before installing ARC. Two 250m requests would not fit on the smallest remaining
 CPU budget. A single 250m runner, the controller and both listeners would
 request 450m if they shared that node. Check actual usage and control plane
 latency before allowing more than one runner on a host.
+
+### Room for a runner
+
+Kubernetes does not move running pods back after a restart, so the pods without
+a fixed host can gather on `nebus-2` or `nebus-3`. `nebus-infra` then runs one
+job at a time, because the second runner does not fit. This happened twice:
+
+- After the
+  [restart for Talos 1.14.9](https://github.com/risu729/nebus/actions/runs/51612718144)
+  on 2026-12-24, `nebus-2` held the ARC controller, both listeners, the four
+  Flux pods and one CoreDNS pod. Since then the ARC pods stay on `nebus-1`.
+- After the
+  [restart for DRBD](https://github.com/risu729/nebus/actions/runs/52054516003)
+  on 2026-12-27, the
+  [check at 04:14 UTC](https://github.com/risu729/nebus/actions/runs/52055398025)
+  (13:14 JST) showed 780m of 950m CPU requested on `nebus-3`, which leaves
+  170m for a 250m runner. The totals match the four Flux pods at
+  50m each, both CoreDNS pods and two `cloudflared` pods. Two jobs
+  [created together at 04:18 UTC](https://github.com/risu729/infra/actions/runs/52055800118)
+  (13:18 JST) ran one after the other.
+
+The four Flux pods now request 10m each, so a runner fits even when all of these
+pods share its host:
+
+| Pods on a one-core host | CPU request |
+| --- | ---: |
+| Fixed to the host: static control plane pods and Cilium | 360m |
+| Four Flux pods, 10m each | 40m |
+| Both CoreDNS pods, 100m each | 200m |
+| One application tunnel pod and the internet exit, 10m each | 20m |
+| Runner | 250m |
+| **Total of 950m** | **870m** |
+
+The first row is what the checks above leave after subtracting the other pods.
+80m remain. Count new pods against that before adding them, including where they
+move when `nebus-1` is down. CoreDNS only prefers separate hosts, and
+[Talos sets its request](https://github.com/siderolabs/talos/blob/v1.14.9/internal/app/machined/pkg/controllers/k8s/internal/k8stemplates/coredns.go#L254-L303).
+
+A request only decides placement and the share of a busy CPU. The limit stays at
+500m. In the [trials at 400m](arc-trials.md#memory-backed-workspace-at-400m) no
+node used more than 257m in total when idle, or 652m in three of the four
+windows with jobs. The fourth reached 946m. The use of the Flux pods alone is
+not measured, nor is how fast they apply a change next to a busy runner.
+
+Two other ways were not taken. With the Flux pods fixed to `nebus-1`, no change
+from Git would reach the cluster while that host is down. If they only preferred
+it, they would leave it for its restart and stay away afterwards.
 
 ### Protecting the control planes
 

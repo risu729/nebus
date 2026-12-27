@@ -37,7 +37,9 @@ spec:
             path: /spec/template/spec/containers/0/resources
             value:
               requests:
-                cpu: 50m
+                # Small enough for a runner to fit on a one-core host wherever
+                # these pods land (docs/arc.md, "Room for a runner").
+                cpu: 10m
                 memory: 96Mi
                 ephemeral-storage: 32Mi
               limits:
