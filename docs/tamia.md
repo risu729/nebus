@@ -456,8 +456,11 @@ the firmware of its RTL8852BE stopped answering the driver.
   then [started by itself](#firmware), and the Wi-Fi worked again.
 
 Linux was 6.18.71 and the Wi-Fi firmware 0.29.29.15. It was the first boot on
-6.18.71, but no commit from 6.18.68 to it names `rtw89`, and none of the other
-21 boots in the journal has these errors. Why the firmware stopped is not known.
+6.18.71, but no commit from 6.18.68 to it names `rtw89`. Of the other 21 boots
+in the journal, one has a related error: on 2026-12-20 at 05:00:04 UTC (14:00
+JST), on 6.18.67, `firmware failed to ack for leaving ps mode` came once. That
+time the driver's own recovery ran to its end (`SER catches error: 0x1002`) and
+tamia stayed online. Why the firmware stopped is not known.
 
 The owner chose two measures on 2026-12-27 at 07:10 UTC (16:10 JST):
 
