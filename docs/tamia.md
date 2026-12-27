@@ -474,7 +474,9 @@ The owner chose two measures on 2026-12-27 at 07:10 UTC (16:10 JST):
   from that bug. If it does and neither the gateway nor 1.1.1.1 answers for 1 to
   2 minutes, it reboots. A router outage alone does not reboot tamia; one within
   20 minutes of such an error does, once. That a reboot, rather than a
-  power-off, revives the firmware has not been seen yet.
+  power-off, revives the firmware has not been seen yet. If the driver cannot
+  start the chip at all after it, tamia stays offline until the next daily
+  reboot.
 
 Not chosen:
 
