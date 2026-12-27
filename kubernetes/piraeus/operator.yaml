@@ -1,0 +1,47 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: piraeus-operator
+  namespace: flux-system
+spec:
+  serviceAccountName: helm-controller
+  releaseName: piraeus-operator
+  targetNamespace: piraeus-datastore
+  interval: 10m
+  chartRef:
+    kind: OCIRepository
+    name: piraeus-operator
+  values:
+    # The chart ships its CRDs as templates, so Helm also updates them.
+    installCRDs: true
+    operator:
+      image:
+        # Pin the repository for Renovate to read the image and digest together.
+        # The other images come from tags in the chart.
+        repository: quay.io/piraeusdatastore/piraeus-operator
+        tag: >-
+          v2.12.1@sha256:1ee785f74e247928f36899e8e41b1af552a0ea3b2df5ec5d2adfa3941247535c
+      resources:
+        requests:
+          cpu: 10m
+          memory: 128Mi
+          ephemeral-storage: 32Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+          ephemeral-storage: 128Mi
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    # The other hosts have little CPU left next to a runner (docs/arc.md, "Room
+    # for a runner"). It may still move there.
+    affinity:
+      nodeAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - nebus-1

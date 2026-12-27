@@ -1,0 +1,103 @@
+# The satellites and CSI node pods use the host network, so no policy covers
+# them. LINSTOR's API has no authentication. Admit only its clients.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: piraeus
+  namespace: piraeus-datastore
+specs:
+  - endpointSelector: {}
+    ingress:
+      # Kubelet probes.
+      - fromEntities:
+          - host
+        toPorts:
+          - ports:
+              - port: '8000'
+                protocol: TCP
+              - port: '8081'
+                protocol: TCP
+              - port: '9808'
+                endPort: 9812
+                protocol: TCP
+    egress:
+      - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: kube-system
+              k8s:k8s-app: kube-dns
+        toPorts:
+          - ports:
+              - port: '53'
+                protocol: UDP
+              - port: '53'
+                protocol: TCP
+      - toEntities:
+          - kube-apiserver
+        toPorts:
+          - ports:
+              - port: '6443'
+                protocol: TCP
+              - port: '443'
+                protocol: TCP
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/component: linstor-controller
+    ingress:
+      # The CSI node pods connect from every node's own address.
+      - fromEntities:
+          - host
+          - remote-node
+        toPorts:
+          - ports:
+              - port: '3370'
+                protocol: TCP
+      - fromEndpoints:
+          - matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  - piraeus-operator
+                  - linstor-csi-controller
+                  - linstor-affinity-controller
+        toPorts:
+          - ports:
+              - port: '3370'
+                protocol: TCP
+    egress:
+      # The satellites listen on the nodes.
+      - toEntities:
+          - host
+          - remote-node
+        toPorts:
+          - ports:
+              - port: '3366'
+                protocol: TCP
+  - endpointSelector:
+      matchExpressions:
+        - key: app.kubernetes.io/component
+          operator: In
+          values:
+            - piraeus-operator
+            - linstor-csi-controller
+            - linstor-affinity-controller
+    egress:
+      - toEndpoints:
+          - matchLabels:
+              app.kubernetes.io/component: linstor-controller
+        toPorts:
+          - ports:
+              - port: '3370'
+                protocol: TCP
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/component: piraeus-operator
+    ingress:
+      # The API server validates Piraeus resources through the operator.
+      - fromEntities:
+          - host
+          - remote-node
+          - kube-apiserver
+        toPorts:
+          - ports:
+              - port: '9443'
+                protocol: TCP

@@ -1,0 +1,228 @@
+# Settings and trials: docs/vaultwarden.md. The other hosts have little CPU left
+# next to a runner (docs/arc.md, "Room for a runner"), so single pods prefer
+# nebus-1. They can move.
+apiVersion: piraeus.io/v1
+kind: LinstorCluster
+metadata:
+  name: linstorcluster
+spec:
+  # Only for volumes that several pods mount.
+  nfsServer:
+    enabled: false
+  controller:
+    podTemplate:
+      spec:
+        affinity:
+          nodeAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                preference:
+                  matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values:
+                        - nebus-1
+        initContainers:
+          - name: run-migration
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+                ephemeral-storage: 128Mi
+        containers:
+          - name: linstor-controller
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+                ephemeral-storage: 64Mi
+              limits:
+                cpu: '1'
+                memory: 512Mi
+                ephemeral-storage: 1Gi
+  csiController:
+    # With one, moving a volume after a node failure took up to 7 minutes.
+    replicas: 2
+    podTemplate:
+      spec:
+        affinity:
+          podAntiAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              - topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/component: linstor-csi-controller
+        tolerations:
+          - key: node.kubernetes.io/unreachable
+            operator: Exists
+            effect: NoExecute
+            tolerationSeconds: 30
+          - key: node.kubernetes.io/not-ready
+            operator: Exists
+            effect: NoExecute
+            tolerationSeconds: 30
+          - key: drbd.linbit.com/force-io-error
+            operator: Exists
+            effect: NoSchedule
+          - key: drbd.linbit.com/lost-quorum
+            operator: Exists
+            effect: NoSchedule
+        initContainers:
+          - name: linstor-wait-api-online
+            resources:
+              requests:
+                cpu: 4m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+        containers:
+          - name: linstor-csi
+            resources:
+              requests:
+                cpu: 4m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 200m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+          - name: csi-attacher
+            resources:
+              requests:
+                cpu: 4m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+          - name: csi-livenessprobe
+            resources:
+              requests:
+                cpu: 4m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+          - name: csi-provisioner
+            resources:
+              requests:
+                cpu: 4m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+          - name: csi-snapshotter
+            resources:
+              requests:
+                cpu: 4m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+          - name: csi-resizer
+            resources:
+              requests:
+                cpu: 4m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+  csiNode:
+    podTemplate:
+      spec:
+        initContainers:
+          - name: linstor-wait-node-online
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+        containers:
+          - name: linstor-csi
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 200m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+          - name: csi-node-driver-registrar
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+          - name: csi-livenessprobe
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+  affinityController:
+    podTemplate:
+      spec:
+        affinity:
+          nodeAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                preference:
+                  matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values:
+                        - nebus-1
+        containers:
+          - name: linstor-affinity-controller
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
+  highAvailabilityController:
+    podTemplate:
+      spec:
+        containers:
+          - name: ha-controller
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+                ephemeral-storage: 16Mi
+              limits:
+                cpu: 200m
+                memory: 128Mi
+                ephemeral-storage: 128Mi

@@ -187,8 +187,14 @@ pods share its host:
 | **Total of 950m** | **870m** |
 
 The first row is what the checks above leave after subtracting the other pods.
-80m remain. Count new pods against that before adding them, including where they
-move when `nebus-1` is down. CoreDNS only prefers separate hosts, and
+80m remain without Piraeus. [Piraeus](vaultwarden.md#headroom) takes 55m on
+every node, and one CSI controller takes 24m on two of them. That leaves 1m.
+Three more of its pods, 65m together, prefer `nebus-1`. After a restart of that
+host they can stay on another one. A runner then does not fit if both CoreDNS
+pods are there too. Piraeus pods have a system priority, so they can evict a
+runner that takes their place. Count new pods against this before adding them,
+including where they move when `nebus-1` is down. CoreDNS only prefers separate
+hosts, and
 [Talos sets its request](https://github.com/siderolabs/talos/blob/v1.14.9/internal/app/machined/pkg/controllers/k8s/internal/k8stemplates/coredns.go#L254-L303).
 
 A request only decides placement and the share of a busy CPU. The limit stays at

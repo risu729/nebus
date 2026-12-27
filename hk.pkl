@@ -99,6 +99,15 @@ steps = (picked) {
       )
     check = "bun .github/scripts/check-cloudflared.js"
   }
+  ["piraeus"] = new Step {
+    glob =
+      List(
+        "kubernetes/piraeus/**",
+        "omni/cluster-template.yaml",
+        ".github/scripts/check-piraeus.js",
+      )
+    check = "bun .github/scripts/check-piraeus.js"
+  }
   ["arc-stats"] = new Step {
     glob =
       List(

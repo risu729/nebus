@@ -3,8 +3,8 @@
 Design and evidence for
 [the deployment](https://github.com/risu729/nebus/issues/155). The decision and
 the options are in [ADR 0003](adr/0003-vaultwarden-on-replicated-storage.md).
-**Nothing is deployed yet.** The trials ran in virtual machines and containers
-with synthetic data, not on this cluster.
+**Vaultwarden is not deployed yet.** The trials ran in virtual machines and
+containers with synthetic data, not on this cluster.
 
 ## Design
 
@@ -51,6 +51,48 @@ nightly  Job: restore from R2 and check the database
 | The two CoreDNS pods on different nodes | Losing both with the node took about 7 minutes. How to ensure it here is open |
 | CPU and memory requests and limits | Required by [ADR 0001](adr/0001-talos-on-oci-with-omni.md). Most containers have none by default |
 | Litestream `retention.enabled: false` | The bucket lock refuses deletions. [Expiry](#backup-expiry) is a separate setting |
+
+## Piraeus on the cluster
+
+Flux installs two parts:
+
+- [`piraeus`](../kubernetes/piraeus/): the namespace, quota, network policy and
+  operator, from the official chart.
+- [`piraeus-cluster`](../kubernetes/piraeus/cluster/): the LINSTOR cluster, the
+  storage pool on the `r-linstor` partition and the StorageClass `replicated`.
+  It is ready when LINSTOR answers and all three satellites have their pool.
+
+Every later application can use `replicated`. The usable total is one and a half
+times one node's pool, because each volume has two copies.
+`MaxOversubscriptionRatio` is 1, so LINSTOR refuses a volume that the pool could
+not hold when full.
+
+LINSTOR's API and the satellites have no authentication or encryption. The
+[network policy](../kubernetes/piraeus/network.yaml) admits only Piraeus's own
+pods and the nodes to the API. The satellites listen on the nodes, port 3366,
+where no policy applies to them. Every application namespace must therefore deny
+egress to the nodes. The runners, both tunnel connectors and ARC do. Only system
+pods in `flux-system` and `kube-system` can connect. The
+[network rules](infrastructure.md#network) admit nothing from outside the VCN.
+
+The quota also refuses satellites that still lack this repository's settings.
+The operator creates such pods for a moment when the cluster is first applied,
+and logs a few refusals.
+
+The operator's image is pinned by digest. The other images come from version
+tags in the chart, which is pinned by digest. Update them only with the chart.
+
+To remove Piraeus, first remove `piraeus-cluster` from the
+[cluster root](../kubernetes/clusters/nebus/kustomization.yaml). When
+`kubectl get linstorsatellites` lists nothing, remove `piraeus`. The LVM volume
+group and LINSTOR's own `internal.linstor.linbit.com` resources stay.
+
+On 2026-12-27 these manifests ran on a disposable local cluster of three x86
+nodes with Kubernetes 1.37.0 and Cilium 1.20.6. All pods started within the
+quota, the three satellites came online, a pod in another namespace could not
+reach the API, and removal finished within a minute. That cluster had no DRBD
+or LVM, so it used a file pool and no replicated volume. LVM accepted a
+partition label as the device path in a separate test.
 
 ## Trial results
 
@@ -112,7 +154,8 @@ Runs:
   losses with `synchronous = FULL` on that damaged volume gave no result and are
   not in the table. Neither problem appeared in the 36 power losses after the
   setting was fixed, 31 with `FULL` and five with the default.
-- The network plugin was Flannel, not Cilium. Arm64 speed, TLS between the
+- The network plugin was Flannel. Cilium was tried only
+  [without DRBD](#piraeus-on-the-cluster). Arm64 speed, TLS between the
   LINSTOR parts and Litestream together with Piraeus were not tried. The clients
   wrote notes, not attachments.
 
@@ -152,7 +195,8 @@ are still in use.
 **Requests fit by calculation. The effect on etcd is not measured yet.** CPU in
 cores, from the
 [resource observation of 2026-12-25](https://github.com/risu729/nebus/actions/runs/51745855888),
-after the pods fixed to each node and Piraeus's own 0.055 per node:
+after the pods fixed to each node and Piraeus's own 0.055 per node. It assumed
+the older, higher requests of Flux and Piraeus:
 
 | State | Free on running nodes | Needed without CI | CI runners |
 | --- | --- | --- | --- |
@@ -236,7 +280,8 @@ Steps 1 to 4 come before Vaultwarden.
    writes stop while two nodes are down together. Look for a way to make Omni
    wait before Vaultwarden is deployed.
 
-3. Install Piraeus with Flux, in a privileged namespace of its own.
+3. Install [Piraeus](#piraeus-on-the-cluster) with Flux, in a privileged
+   namespace of its own.
 
 4. Compare etcd latency before and after with CI running. Remove Piraeus if it
    gets clearly worse. Check where the CoreDNS pods run, and stop one node.
@@ -246,8 +291,11 @@ Steps 1 to 4 come before Vaultwarden.
 
 6. Get the push installation ID and key.
 
-7. Deploy Vaultwarden, publish the hostname and lower the runners' priority.
-   Passkeys are bound to the hostname, so it is hard to change later.
+7. Set `kustomize.toolkit.fluxcd.io/prune: disabled` on the Piraeus namespace,
+   `LinstorCluster` and `LinstorSatelliteConfiguration`, so that no Git change
+   can remove the storage under the data. Deploy Vaultwarden, publish the
+   hostname and lower the runners' priority. Passkeys are bound to the hostname,
+   so it is hard to change later.
 
 Before the owner's data goes in, verify on this cluster:
 

@@ -1,0 +1,15 @@
+# Room for an update of every Deployment while its old pods are still stopping.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: piraeus
+  namespace: piraeus-datastore
+spec:
+  hard:
+    pods: '18'
+    requests.cpu: 341m
+    limits.cpu: 10100m
+    requests.memory: 1792Mi
+    limits.memory: 4992Mi
+    requests.ephemeral-storage: 976Mi
+    limits.ephemeral-storage: 9600Mi

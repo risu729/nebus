@@ -1,0 +1,87 @@
+apiVersion: piraeus.io/v1
+kind: LinstorSatelliteConfiguration
+metadata:
+  name: nebus
+spec:
+  # The nodes' IPv6 addresses are public. Their IPv4 addresses are private.
+  ipFamilies:
+    - IPv4
+  storagePools:
+    - name: thin
+      lvmThinPool:
+        volumeGroup: linstor
+        thinPool: thin
+      source:
+        hostDevices:
+          # The raw volume in omni/cluster-template.yaml.
+          - /dev/disk/by-partlabel/r-linstor
+      properties:
+        # Never promise more space than the pool has. A full pool stops writes.
+        - name: MaxOversubscriptionRatio
+          value: '1'
+  podTemplate:
+    spec:
+      # On the pod network, writes stopped whenever a satellite was replaced.
+      hostNetwork: true
+      # Talos has no systemd and no module sources. Its extension loads DRBD.
+      # https://github.com/piraeusdatastore/piraeus-operator/blob/v2.12.1/docs/how-to/talos.md
+      initContainers:
+        - name: drbd-module-loader
+          $patch: delete
+        - name: drbd-shutdown-guard
+          $patch: delete
+        - name: setup-lvm-configuration
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ephemeral-storage: 128Mi
+      containers:
+        - name: linstor-satellite
+          resources:
+            requests:
+              cpu: 25m
+              memory: 192Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: '1'
+              memory: 384Mi
+              ephemeral-storage: 1Gi
+        - name: drbd-reactor
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ephemeral-storage: 128Mi
+      volumes:
+        - name: run-systemd-system
+          $patch: delete
+        - name: run-drbd-shutdown-guard
+          $patch: delete
+        - name: systemd-bus-socket
+          $patch: delete
+        - name: lib-modules
+          $patch: delete
+        - name: usr-src
+          $patch: delete
+        # The guide's `hostPath: null` is lost before it reaches the operator.
+        - name: etc-lvm
+          $patch: replace
+          configMap:
+            name: talos-lvm-config
+        - name: etc-lvm-backup
+          hostPath:
+            path: /var/etc/lvm/backup
+            type: DirectoryOrCreate
+        - name: etc-lvm-archive
+          hostPath:
+            path: /var/etc/lvm/archive
+            type: DirectoryOrCreate

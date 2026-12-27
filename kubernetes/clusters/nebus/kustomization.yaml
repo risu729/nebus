@@ -9,3 +9,5 @@ resources:
   - arc-runners.yaml
   - cloudflared.yaml
   - exit.yaml
+  - piraeus.yaml
+  - piraeus-cluster.yaml
