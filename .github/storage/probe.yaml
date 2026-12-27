@@ -32,7 +32,8 @@ spec:
             - ALL
       resources:
         requests:
-          cpu: 20m
+          # One-core hosts have about 25m free beside a runner.
+          cpu: 5m
           memory: 96Mi
           ephemeral-storage: 4Mi
         limits:

@@ -6,7 +6,7 @@ spec:
   hard:
     pods: '1'
     requests.storage: 1Gi
-    requests.cpu: 20m
+    requests.cpu: 5m
     requests.memory: 96Mi
     requests.ephemeral-storage: 4Mi
     limits.cpu: 200m
