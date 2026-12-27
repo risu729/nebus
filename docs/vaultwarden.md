@@ -171,6 +171,7 @@ ones in Git, with a local volume instead of Piraeus.
 | Connection from another namespace | Timeout |
 | Connection to the Kubernetes API, to a public address, to another hostname | Timeout, timeout, name refused |
 | A third pod in the namespace | Refused by the quota |
+| An image that cannot be pulled, then a corrected manifest | The pod was replaced without help |
 
 The attachment and the Send were rows and files written by hand.
 
