@@ -67,6 +67,9 @@ changing Cilium, Talos DNS or Flux. Changes to the policy, cluster root
 manifests or check trigger it automatically. The `omni` environment issues the
 same short-lived administrative kubeconfig as
 [Cluster check](cluster.md#cluster-check). The workflow removes it on exit.
+Its probes request 20m on every node, so a runner can wait until they are gone
+([25m are free](arc.md#room-for-a-runner) beside one on `nebus-3`). Run it when
+infra's CI is idle.
 Review changes to this workflow, the
 [script](../.github/scripts/check-isolation.sh) and
 [fixtures](../.github/isolation/) as cluster administration.

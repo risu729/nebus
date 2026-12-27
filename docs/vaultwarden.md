@@ -304,8 +304,12 @@ Steps 1 to 4 come before Vaultwarden.
    writes stop while two nodes are down together. Look for a way to make Omni
    wait before Vaultwarden is deployed.
 
-3. Install [Piraeus](#piraeus-on-the-cluster) with Flux, in a privileged
-   namespace of its own.
+3. Install [Piraeus](#piraeus-on-the-cluster) with Flux. Done on 2026-12-27:
+   the [merge](https://github.com/risu729/nebus/pull/329) at 06:56 UTC (15:56
+   JST) needed no restart. The
+   [storage check](https://github.com/risu729/nebus/actions/runs/52074617873)
+   wrote on `nebus-2` and read the same data on `nebus-1`. A synced 4 KiB write
+   took 10.6 ms at the median and 32.6 ms at p99, while infra's CI ran.
 
 4. Compare etcd latency before and after with CI running. Remove Piraeus if it
    gets clearly worse. Check where the CoreDNS pods run, and stop one node.
