@@ -219,17 +219,33 @@ Steps 1 to 4 come before Vaultwarden.
    [check](https://github.com/risu729/nebus/actions/runs/52010502747) found the
    same layout on all three nodes. Of 51,200 MiB, 29,923 MiB (31.4 GB) are free
    in one piece after `EPHEMERAL`.
+
 2. Add the DRBD extension, its kernel module settings and a 20 GB raw volume
-   for Piraeus through the [cluster template](cluster.md#template). Omni
-   restarts the nodes one at a time. Afterwards the
-   [cluster check](cluster.md#cluster-check) must show the `r-linstor`
-   partition on every node.
+   for Piraeus through the [cluster template](cluster.md#template). Done on
+   2026-12-27: the
+   [sync](https://github.com/risu729/nebus/actions/runs/52054516003) ran from
+   04:06 to 04:13 UTC (13:06 to 13:13 JST) and rebooted the nodes in turn. The
+   [cluster check](https://github.com/risu729/nebus/actions/runs/52055295918)
+   then showed the `r-linstor` partition on every node and 10,849 MiB (11.4 GB)
+   free after it. That run did not read the kernel modules. The check does so
+   since then.
+
+   Omni did not wait for one node to be ready before rebooting the next. At
+   04:12 UTC (13:12 JST) it rebooted `nebus-2` while `nebus-1` was still
+   starting, and only one node was healthy for a few seconds. With Piraeus,
+   writes stop while two nodes are down together. Look for a way to make Omni
+   wait before Vaultwarden is deployed.
+
 3. Install Piraeus with Flux, in a privileged namespace of its own.
+
 4. Compare etcd latency before and after with CI running. Remove Piraeus if it
    gets clearly worse. Check where the CoreDNS pods run, and stop one node.
+
 5. Create the R2 bucket with its [locks](#backup-expiry), and two tokens: read
    and write for the pod, read only for the nightly Job.
+
 6. Get the push installation ID and key.
+
 7. Deploy Vaultwarden, publish the hostname and lower the runners' priority.
    Passkeys are bound to the hostname, so it is hard to change later.
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Print the partitions on each node's boot volume and the space outside them.
+# Print the partitions on each node's boot volume, the space outside them and the
+# kernel modules that Piraeus needs.
 # Reads Talos through Omni and changes nothing.
 set -euo pipefail
 
@@ -15,6 +16,15 @@ for machine in ${machines}; do
 		jq -ers --arg machine "${machine}" -f .github/scripts/disk-layout.jq <<<"${volumes}" || status=1
 	else
 		echo "::error::Could not read the volumes of ${machine}"
+		status=1
+	fi
+	if modules=$(talosctl --nodes "${machine}" get kernelmodulestatuses --output json 2>/dev/null); then
+		if ! jq -ers -f .github/scripts/kernel-modules.jq <<<"${modules}"; then
+			echo "::error::Kernel modules are missing on ${machine}"
+			status=1
+		fi
+	else
+		echo "::error::Could not read the kernel modules of ${machine}"
 		status=1
 	fi
 done
