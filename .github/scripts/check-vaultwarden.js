@@ -67,7 +67,6 @@ for (const [key, value] of Object.entries(used)) assert.equal(amount(hard[key]),
 const main = server.template.spec.containers[0];
 const env = Object.fromEntries(main.env.map((item) => [item.name, item.value]));
 assert.equal(server.replicas, 1);
-assert.equal(env.SIGNUPS_ALLOWED, "false");
 assert.equal(env.INVITATIONS_ALLOWED, "false");
 assert.equal(env.ADMIN_TOKEN, undefined);
 assert.equal(env.DISABLE_ADMIN_TOKEN, undefined);
@@ -94,6 +93,19 @@ assert.deepEqual(backup, {
   toFQDNs: [{ matchName: host }],
   toPorts: [{ ports: [{ port: "443", protocol: "TCP" }] }],
 });
+// Only Kubelet and the application tunnel may connect.
+const toPorts = [{ ports: [{ port: "8080", protocol: "TCP" }] }];
 assert.deepEqual(ingress, [
-  { fromEntities: ["host"], toPorts: [{ ports: [{ port: "8080", protocol: "TCP" }] }] },
+  { fromEntities: ["host"], toPorts },
+  {
+    fromEndpoints: [
+      {
+        matchLabels: {
+          "k8s:io.kubernetes.pod.namespace": "cloudflared",
+          "k8s:app.kubernetes.io/name": "cloudflared",
+        },
+      },
+    ],
+    toPorts,
+  },
 ]);

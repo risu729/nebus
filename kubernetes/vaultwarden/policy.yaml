@@ -1,4 +1,3 @@
-# No rule admits the connector yet: the server is not published.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -10,6 +9,14 @@ spec:
     # Kubelet probes.
     - fromEntities:
         - host
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cloudflared
+            k8s:app.kubernetes.io/name: cloudflared
       toPorts:
         - ports:
             - port: '8080'
