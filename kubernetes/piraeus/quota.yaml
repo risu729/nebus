@@ -1,0 +1,16 @@
+# Room for a second copy of every Deployment. The old pods on a lost node count
+# until Kubernetes gives up on them, and their replacements must start before.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: piraeus
+  namespace: piraeus-datastore
+spec:
+  hard:
+    pods: '19'
+    requests.cpu: 391m
+    limits.cpu: 11100m
+    requests.memory: 2048Mi
+    limits.memory: 5504Mi
+    requests.ephemeral-storage: 1040Mi
+    limits.ephemeral-storage: 10624Mi

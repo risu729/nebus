@@ -1,0 +1,15 @@
+# Two copies on different nodes. LINSTOR adds a vote on the third by itself.
+# Without a majority, DRBD pauses writes instead of returning errors. The
+# operator sets the matching options for all volumes.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: replicated
+provisioner: linstor.csi.linbit.com
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+parameters:
+  linstor.csi.linbit.com/storagePool: thin
+  linstor.csi.linbit.com/placementCount: '2'
+  property.linstor.csi.linbit.com/DrbdOptions/auto-quorum: suspend-io

@@ -75,6 +75,14 @@
       "groupName": "Actions Runner Controller"
     },
     {
+      "description": "Keep the Piraeus chart and its operator image aligned. The chart sets the versions of all other Piraeus images.",
+      "matchPackageNames": [
+        "ghcr.io/piraeusdatastore/piraeus-operator/piraeus",
+        "quay.io/piraeusdatastore/piraeus-operator"
+      ],
+      "groupName": "Piraeus"
+    },
+    {
       "description": "The Flux manager already handles the runner image embedded in these HelmReleases.",
       "matchManagers": ["kubernetes"],
       "matchFileNames": [

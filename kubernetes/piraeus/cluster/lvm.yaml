@@ -1,0 +1,12 @@
+# Talos disables LVM's metadata backups. The satellites write them to /var.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: talos-lvm-config
+  namespace: piraeus-datastore
+data:
+  lvm.conf: |-
+    backup {
+      backup = 1
+      archive = 1
+    }
