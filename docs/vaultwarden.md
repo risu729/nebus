@@ -90,7 +90,9 @@ group and LINSTOR's own `internal.linstor.linbit.com` resources stay.
 On 2026-12-27 these manifests ran on a disposable local cluster of three x86
 nodes with Kubernetes 1.37.0 and Cilium 1.20.6. All pods started within the
 quota, the three satellites came online, a pod in another namespace could not
-reach the API, and removal finished within a minute. That cluster had no DRBD
+reach the API, and removal finished within a minute. After the node with all
+single pods was frozen, the LINSTOR and CSI controllers had replacements within
+102 seconds, and the quota admitted them. That cluster had no DRBD
 or LVM, so it used a file pool and no replicated volume. LVM accepted a
 partition label as the device path in a separate test.
 
@@ -292,10 +294,11 @@ Steps 1 to 4 come before Vaultwarden.
 6. Get the push installation ID and key.
 
 7. Set `kustomize.toolkit.fluxcd.io/prune: disabled` on the Piraeus namespace,
-   `LinstorCluster` and `LinstorSatelliteConfiguration`, so that no Git change
-   can remove the storage under the data. Deploy Vaultwarden, publish the
-   hostname and lower the runners' priority. Passkeys are bound to the hostname,
-   so it is hard to change later.
+   `HelmRelease`, `LinstorCluster` and `LinstorSatelliteConfiguration`, so that
+   no Git change can remove the storage under the data. Removing the release
+   would delete the CRDs and every Piraeus resource with them. Deploy
+   Vaultwarden, publish the hostname and lower the runners' priority. Passkeys
+   are bound to the hostname, so it is hard to change later.
 
 Before the owner's data goes in, verify on this cluster:
 

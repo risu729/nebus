@@ -53,17 +53,32 @@ const chart = docs(
 // One operator pod with a disruption budget could never be drained.
 assert(!chart.some((d) => d.kind === "PodDisruptionBudget"));
 
+// The CRDs let unknown fields pass, and the API server drops them. Reject them here.
+function close(schema) {
+  if (Array.isArray(schema)) return schema.forEach(close);
+  if (!schema || typeof schema !== "object") return;
+  if (
+    schema.type === "object" &&
+    schema.properties &&
+    !schema["x-kubernetes-preserve-unknown-fields"]
+  )
+    schema.additionalProperties ??= false;
+  Object.values(schema).forEach(close);
+}
+
 const cluster = build(`${dir}/cluster`);
 for (const item of cluster.filter((d) => d.metadata.namespace))
   assert.equal(item.metadata.namespace, namespace);
 const schemas = mkdtempSync(join(tmpdir(), "piraeus-schemas-"));
 try {
   for (const { spec } of chart.filter((d) => d.kind === "CustomResourceDefinition"))
-    for (const v of spec.versions.filter((x) => x.served))
+    for (const v of spec.versions.filter((x) => x.served)) {
+      close(v.schema.openAPIV3Schema);
       writeFileSync(
         join(schemas, `${spec.names.kind.toLowerCase()}-${v.name}.json`),
         JSON.stringify(v.schema.openAPIV3Schema),
       );
+    }
   const resources = cluster.filter((d) => d.apiVersion.startsWith("piraeus.io/"));
   assert.equal(resources.length, 2);
   const result = run(

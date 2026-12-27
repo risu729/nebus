@@ -1,6 +1,6 @@
 # Two copies on different nodes. LINSTOR adds a vote on the third by itself.
-# The DRBD options pause writes without a majority instead of returning errors,
-# and let a cut-off node rejoin (docs/vaultwarden.md, "Trial results").
+# Without a majority, DRBD pauses writes instead of returning errors. The
+# operator sets the matching options for all volumes.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
@@ -13,6 +13,3 @@ parameters:
   linstor.csi.linbit.com/storagePool: thin
   linstor.csi.linbit.com/placementCount: '2'
   property.linstor.csi.linbit.com/DrbdOptions/auto-quorum: suspend-io
-  property.linstor.csi.linbit.com/DrbdOptions/Resource/on-no-data-accessible: suspend-io  # ryl disable-line rule:line-length
-  property.linstor.csi.linbit.com/DrbdOptions/Resource/on-suspended-primary-outdated: force-secondary  # ryl disable-line rule:line-length
-  property.linstor.csi.linbit.com/DrbdOptions/Net/rr-conflict: retry-connect

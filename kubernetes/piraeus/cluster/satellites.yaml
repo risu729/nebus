@@ -72,9 +72,10 @@ spec:
           $patch: delete
         - name: usr-src
           $patch: delete
-        # The guide's `hostPath: null` is lost before it reaches the operator.
+        # Kustomize drops the guide's `hostPath: null`.
         - name: etc-lvm
-          $patch: replace
+          hostPath:
+            $patch: delete
           configMap:
             name: talos-lvm-config
         - name: etc-lvm-backup
