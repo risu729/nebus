@@ -87,6 +87,28 @@ To remove Piraeus, first remove `piraeus-cluster` from the
 `kubectl get linstorsatellites` lists nothing, remove `piraeus`. The LVM volume
 group and LINSTOR's own `internal.linstor.linbit.com` resources stay.
 
+LINSTOR reports a new pool as empty for its first minutes. On 2026-12-27 the
+satellites were ready by 07:03 UTC (16:03 JST), still showed `0/0GiB` at
+[07:04 UTC](https://github.com/risu729/nebus/actions/runs/52072591274) (16:04
+JST) and the right size at
+[07:09 UTC](https://github.com/risu729/nebus/actions/runs/52073132649) (16:09
+JST).
+
+### Storage check
+
+Run [Storage check](../.github/workflows/storage-check.yml) on `main` after
+changing Piraeus, Talos, the DRBD extension or Cilium. It fails if a node has no
+working pool. It then writes and syncs 64 MiB on a new 1 GiB volume, times 500
+synced 4 KiB writes, confirms two copies and the vote on the third node, and
+compares the data on the node with the other copy. At the end it deletes the
+volume and confirms that LINSTOR did too.
+
+If a run is interrupted, delete its `storage-check-<run ID>-<run attempt>`
+namespace. The StorageClass keeps volumes, so also set the reclaim policy of the
+released PersistentVolume to `Delete`.
+
+### Local test
+
 On 2026-12-27 these manifests ran on a disposable local cluster of three x86
 nodes with Kubernetes 1.37.0 and Cilium 1.20.6. All pods started within the
 quota, the three satellites came online, a pod in another namespace could not
