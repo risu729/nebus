@@ -44,6 +44,36 @@ outside the reviewed tree cannot silently replace a base.
   the available Omni recovery role and CA rotation requirements before
   relying on emergency access. An Omni outage has not been rehearsed here.
 
+### After losing a node or the cluster
+
+Rehearse this in a clean, isolated environment with synthetic data
+([recovery issue](https://github.com/risu729/nebus/issues/200)). The whole
+sequence has not been rehearsed.
+
+- **One node.** Make sure that the lost node cannot come back by itself. Check
+  the etcd quorum before replacing a machine. Follow
+  [new nodes and rebuilds](bootstrap.md#new-nodes-and-rebuilds) with a new
+  short-lived join token.
+- **The whole cluster.** Access to Git, OCI, the state backend, the keys, the
+  backups and Omni must work from outside the cluster. Provision the nodes and
+  check Omni, Talos and Cilium. Then bootstrap Flux, load the age identity and
+  check decryption and isolation. Restore volumes and application data last, and
+  keep applications stopped until the data is checked. Record the time to the
+  first usable data, the age of that data and the manual steps.
+- **etcd.** Omni can store
+  [etcd backups](https://docs.siderolabs.com/omni/cluster-management/etcd-backups)
+  in an S3 bucket that the owner supplies. The cluster template configures none.
+  The
+  [restore](https://docs.siderolabs.com/omni/cluster-management/restore-etcd-of-a-cluster-managed-by-cluster-templates)
+  needs the original cluster in Omni and removes its control planes first. An
+  etcd backup does not contain volume data.
+- **Omni is unavailable.** Leave healthy workloads running.
+  [Break glass](https://docs.siderolabs.com/omni/security-and-authentication/break-glass-emergency-access)
+  on the hosted service needs Sidero's support, and its operator role cannot
+  apply a new machine config. After using it, rotate the Talos and Kubernetes
+  CAs with the owner's approval. Without that access, rebuild separately
+  and switch over only when the old cluster can no longer act.
+
 ## Where to authenticate
 
 The December 9–10 review distinguished access to an HTTP endpoint from
@@ -101,6 +131,8 @@ memory cannot move a node-local volume to another node.
   state. Check
   [Redis requirements](https://infisical.com/docs/self-hosting/configuration/requirements)
   against Valkey before adoption. AOF with no eviction protects queued work
-  across a restart but cannot recover a lost disk.
+  across a restart but cannot recover a lost disk. Keep the
+  [encryption key](https://infisical.com/docs/self-hosting/configuration/envars)
+  outside the cluster. A new one cannot decrypt existing data.
 - [Immich](immich.md) is not planned for now. Storage and its cost are the
   main obstacle.
