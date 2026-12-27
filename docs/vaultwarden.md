@@ -311,8 +311,24 @@ Steps 1 to 4 come before Vaultwarden.
    wrote on `nebus-2` and read the same data on `nebus-1`. A synced 4 KiB write
    took 10.6 ms at the median and 32.6 ms at p99, while infra's CI ran.
 
-4. Compare etcd latency before and after with CI running. Remove Piraeus if it
-   gets clearly worse. Check where the CoreDNS pods run, and stop one node.
+4. Compare etcd latency before and after with CI running. Done on 2026-12-27:
+   it did not get worse, so Piraeus stays. Each run passed the
+   [limits](arc.md#measure-and-drain) without a leader change.
+
+   | Window | WAL fsync p99 by member (ms) | Mutating API p99 (ms) |
+   | --- | --- | ---: |
+   | [Idle, before](https://github.com/risu729/nebus/actions/runs/52071639048) | 2.37 / 5.10 / 3.76 | 24.8 |
+   | [Idle, after](https://github.com/risu729/nebus/actions/runs/52076281645) | 2.74 / 4.51 / 3.17 | 24.8 |
+   | [Up to three runners, before](arc-trials.md#memory-backed-workspace-at-400m) (2026-12-21) | at most 7.73 | at most 66.5 |
+   | [Up to three runners, after](https://github.com/risu729/nebus/actions/runs/52076537321) | 3.36 / 6.59 / 4.39 | 61.9 |
+
+   No application used a volume in these windows. Measure again with
+   Vaultwarden.
+
+   Still to do: stop one node. Both CoreDNS pods run on `nebus-3`, going by the
+   [CPU requests](https://github.com/risu729/nebus/actions/runs/52074858928)
+   there (675m without the runner). Losing that node would take
+   [longer](#trial-results) than losing another one.
 
 5. Create the R2 bucket with its [locks](#backup-expiry), and two tokens: read
    and write for the pod, read only for the nightly Job.
