@@ -335,8 +335,14 @@ Steps 1 to 4 come before Vaultwarden.
    there (675m without the runner). Losing that node would take
    [longer](#trial-results) than losing another one.
 
-5. Create the R2 bucket with its [locks](#backup-expiry), and two tokens: read
-   and write for the pod, read only for the nightly Job.
+5. **Done** on 2026-12-27, approved at 10:02 UTC (19:02 JST):
+   [infra](https://github.com/risu729/infra/pull/894) created the private R2
+   bucket `nebus-vaultwarden-backup` in APAC with its [locks](#backup-expiry):
+   30 days for everything and no end under `attachments/`. Two tokens are for
+   this bucket only: `nebus-vaultwarden-backup-write` for the pod and
+   `nebus-vaultwarden-backup-read` for the nightly Job. An infra workflow
+   encrypted their keys for this cluster. The two Secrets join this repository
+   with the deployment. Not tested yet: the keys and the locks from a pod.
 
 6. Get the push installation ID and key.
 
