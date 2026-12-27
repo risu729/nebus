@@ -113,8 +113,9 @@ check)
 	check_flux
 	# Storage first: these lines help when the health check below fails.
 	kubectl --request-timeout=20s get linstorclusters.piraeus.io,linstorsatellites.piraeus.io -o json |
-		jq -r '.items[] | "\(.kind) \(.metadata.name) \(.status.capacity // "no capacity"): " +
-      ([.status.conditions[]? | "\(.type)=\(.status) (\(.reason))"] | join(", "))'
+		jq -r '.items[] | "\(.kind) \(.metadata.name) \(.status.capacity // "" | if . == "" then "no capacity" else . end): " +
+      ([.status.conditions[]? | "\(.type)=\(.status) (\(.reason))"] | join(", "))' ||
+		echo 'The LINSTOR resources could not be read.'
 	# Ready includes the health of the connector pods, the LINSTOR cluster and the
 	# storage pool on every node.
 	for name in cloudflared exit piraeus piraeus-cluster; do
