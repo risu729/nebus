@@ -16,12 +16,12 @@ owner's Bitwarden secure note `tamia age key (SOPS)`.
 | [`configuration.nix`](../hosts/tamia/configuration.nix) | systemd-boot, sops-nix's file, comin |
 | [`hardware.nix`](../hosts/tamia/hardware.nix) | Kernel modules and CPU, from `nixos-generate-config` on tamia |
 | [`disko.nix`](../hosts/tamia/disko.nix) | `/dev/nvme0n1`: 1 GiB ESP on `/boot`, 4 GiB swap, ext4 root |
-| [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, resolved without LLMNR or mDNS, wpa_supplicant, 10.1.0.10/32 on `lo` |
+| [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, resolved without LLMNR or mDNS, wpa_supplicant, no deep power saving in the Wi-Fi driver, 10.1.0.10/32 on `lo` |
 | [`ssh.nix`](../hosts/tamia/ssh.nix) | sshd for Cloudflare's short-lived certificates only; user `risu` |
 | [`cloudflared.nix`](../hosts/tamia/cloudflared.nix) | Connector of tunnel `tamia`: Cloudflare's image in Podman, host network, `--token-file` |
 | [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman, in container `warp`'s network namespace, its extension folder and managed policy |
 | [`chrome-warp.nix`](../hosts/tamia/chrome-warp.nix) | Container `warp`: Cloudflare WARP for Chrome only, Selkies' publish on 127.0.0.1:3000, `chrome-warp` |
-| [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), hardware watchdog, Nix garbage collection |
+| [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), reboot on a [Wi-Fi hang](#wi-fi-hangs), hardware watchdog, Nix garbage collection |
 
 - SSH: only over WARP, through Access for Infrastructure target `tamia`
   (10.1.0.10). Policy `Owner SSH` allows the username `risu` (read from the
@@ -440,6 +440,57 @@ root has none.
 7. Check the Cloudflare dashboard: tunnel `tamia` healthy, and the IPv4 exit
    address through `tamia-exit`. IPv6 leaves through [nebus](exit.md).
 
+### Wi-Fi hangs
+
+On 2026-12-27 from 05:40 to 06:56 UTC (14:40 to 15:56 JST) tamia was offline:
+the firmware of its RTL8852BE stopped answering the driver.
+
+- 05:40:28 UTC: the first error,
+  `rtw89_8852be 0000:01:00.0: firmware failed to ack for entering ps mode`,
+  then about every 2 seconds.
+- 05:40:50 UTC: `no tx fwcmd resource` and `failed to send h2c` began, and the
+  tunnel's connections timed out. The driver's own recovery
+  (`SER catches error: 0x1` at 05:41:06 UTC) did not help. wpa_supplicant saw no
+  disconnect, so to the system the Wi-Fi looked connected.
+- 06:55:51 UTC: the owner pressed the power button. tamia shut down cleanly and
+  then [started by itself](#firmware), and the Wi-Fi worked again.
+
+Linux was 6.18.71 and the Wi-Fi firmware 0.29.29.15. It was the first boot on
+6.18.71, but no commit from 6.18.68 to it names `rtw89`, and none of the other
+21 boots in the journal has these errors. Why the firmware stopped is not known.
+
+The owner chose two measures on 2026-12-27 at 07:10 UTC (16:10 JST):
+
+- `disable_ps_mode=y` for `rtw89_core` in
+  [`network.nix`](../hosts/tamia/network.nix): the driver no longer asks the
+  firmware for the deep power saving that it failed to enter. Ordinary Wi-Fi
+  power saving stays on. It may not prevent the hang: in
+  [kernel bug 217978](https://bugzilla.kernel.org/show_bug.cgi?id=217978) it
+  helped on Linux 6.5 together with two PCIe options, but with the same options
+  the problem was back on 6.18.12.
+- `wifi-hang-reboot` in [`maintenance.nix`](../hosts/tamia/maintenance.nix):
+  from 15 minutes after boot it checks about every minute whether the kernel log
+  of the last 20 minutes has an error of a hung RTL8852BE, from this hang or
+  from that bug. If it does and neither the gateway nor 1.1.1.1 answers for 1 to
+  2 minutes, it reboots. A router outage alone does not reboot tamia; one within
+  20 minutes of such an error does, once. That a reboot, rather than a
+  power-off, revives the firmware has not been seen yet. If the driver cannot
+  start the chip at all after it, tamia stays offline until the next daily
+  reboot.
+
+Not chosen:
+
+- A LAN cable: the surest, and it needs no change here, because systemd-networkd
+  prefers the wired port when both are up.
+- A newer kernel. Linux 6.19 and later
+  [restart the Wi-Fi chip on this error](https://git.kernel.org/torvalds/c/e139b1c1f01a),
+  which 6.18 does not, but
+  [the same errors are reported on 7.4.0](https://github.com/CachyOS/linux-cachyos/issues/1278).
+  Linux 7.1 and later also load another firmware file, `rtw8852b_fw-2.bin`,
+  whose version in linux-firmware 20261124
+  [breaks some connections](https://github.com/CachyOS/CachyOS-PKGBUILDS/issues/2293);
+  20261224 reverts the cause.
+
 ### Firmware
 
 Deployments must not write EFI boot entries on tamia, so
@@ -468,6 +519,12 @@ The malformed entries, from `Boot0005` on, are left in place: tamia starts from
 A reinstall makes no entry for the new disk layout. The firmware should then
 start `\EFI\BOOT\BOOTX64.EFI`, for which it already lists an entry of its own,
 `UEFI OS`; this has not been tried.
+
+tamia does not stay off: both times it was shut down with the power button
+(2026-12-11 06:41 UTC (15:41 JST) and 2026-12-27 06:55 UTC (15:55 JST)), Linux
+powered off cleanly and the machine started again within seconds. A firmware
+setting is the likely reason; which one is not known. To cut the power, unplug
+it.
 
 ### Record of 2026-12-11
 

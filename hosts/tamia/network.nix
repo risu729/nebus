@@ -16,6 +16,10 @@
     Restart = "always";
     RestartSec = 5;
   };
+  # The first error of the Wi-Fi hang on 2026-12-27 was a failure to enter the driver's
+  # deep power saving; maintenance.nix reboots if it hangs anyway (docs/tamia.md, "Wi-Fi
+  # hangs"). The driver reads this when it starts, so a change needs a reboot.
+  boot.extraModprobeConfig = "options rtw89_core disable_ps_mode=y";
   sops.secrets.wireless-conf = {
     owner = "wpa_supplicant";
     restartUnits = [ "wpa_supplicant.service" ];
