@@ -36,6 +36,9 @@ workflows:
     '.github/workflows/omni.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.7.0'
+    '.github/workflows/storage-check.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'jdx/mise-action@v5.7.0'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
