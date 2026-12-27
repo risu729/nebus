@@ -288,7 +288,8 @@ are still in use.
 
 ## Headroom
 
-**Requests fit by calculation. The effect on etcd is not measured yet.** CPU in
+**With a node down, requests fit by calculation only.** The
+[effect on etcd](#order-of-work) stayed within the limits. CPU in
 cores, from the
 [resource observation of 2026-12-25](https://github.com/risu729/nebus/actions/runs/51745855888),
 after the pods fixed to each node and Piraeus's own 0.055 per node. It assumed
@@ -395,8 +396,9 @@ with Vaultwarden and synthetic data in step 8.
    | [Idle, with Vaultwarden](https://github.com/risu729/nebus/actions/runs/52098759905) | 3.45 / 3.92 / 3.81 | 24.7 |
    | [Up to three runners, before](arc-trials.md#memory-backed-workspace-at-400m) (2026-12-21) | at most 7.73 | at most 66.5 |
    | [Up to three runners, after](https://github.com/risu729/nebus/actions/runs/52076537321) | 3.36 / 6.59 / 4.39 | 61.9 |
+   | [Up to three runners, with Vaultwarden](https://github.com/risu729/nebus/actions/runs/52099457634) | 3.44 / 7.67 / 4.88 | 56.9 |
 
-   Only the row that names Vaultwarden had an application with a volume.
+   Only the rows that name Vaultwarden had an application with a volume.
 
    Still to do: stop one node. Both CoreDNS pods run on `nebus-3`, going by the
    [CPU requests](https://github.com/risu729/nebus/actions/runs/52074858928)
@@ -410,7 +412,8 @@ with Vaultwarden and synthetic data in step 8.
    this bucket only: `nebus-vaultwarden-backup-write` for the pod and
    `nebus-vaultwarden-backup-read` for the nightly Job. An infra workflow
    encrypted their keys for this cluster. The two Secrets join this repository
-   with the deployment. Not tested yet: the read key and the locks.
+   with the deployment. Both keys work from a pod. The locks are not
+   tested yet.
 
 6. Get the push installation ID and key.
 
@@ -426,7 +429,11 @@ with Vaultwarden and synthetic data in step 8.
    passed. The server's volume has two current copies and a vote. A synced 4 KiB
    write took 6.8 ms at the median and 22.2 ms at p99, without infra's CI.
 
-   Still to do: the restore check with the real R2.
+   The
+   [restore check](https://github.com/risu729/nebus/actions/runs/52100833141)
+   with the real R2 passed at 11:25 UTC (20:25 JST) in 163 seconds. The database
+   was still empty, so this shows that the way back works, not that data
+   survives.
 
 8. Publish `vault.risunosu.com` behind Access for the owner, open registration
    for one synthetic account in the same change, and do the checks below.
