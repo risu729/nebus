@@ -437,11 +437,18 @@ with Vaultwarden and synthetic data in step 8.
    survives.
 
 8. Publish `vault.risunosu.com` behind Access for the owner and open
-   registration for one synthetic account. First merge the change here: it
-   admits the connector, which answers 404 until infra adds the hostname. Then
-   do the checks below. Native clients cannot sign in through Access, so checks
-   with desktop and mobile apps wait for step 9.
-   Passkeys are bound to the hostname, so it is hard to change later.
+   registration for one synthetic account. Published on 2026-12-27, approved at
+   11:46 UTC (20:46 JST): the
+   [connector's access](https://github.com/risu729/nebus/pull/350) at 11:50 UTC
+   (20:50 JST) and the
+   [hostname](https://github.com/risu729/infra/pull/902) at 11:56 UTC (20:56
+   JST). Without an Access sign-in, every tried path led to the sign-in page,
+   also the registration API. With it, the web vault opened and a WebSocket
+   connected. Passkeys are bound to the hostname, so it is hard to change later.
+
+   Still to do: the checks below with a synthetic account. Native clients cannot
+   sign in through Access, so checks with desktop and mobile apps wait for
+   step 9.
 
 9. Switch to the real backup path without copying test data into it, because the
    locks would keep it there and `first-start` would then refuse an empty
