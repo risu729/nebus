@@ -159,8 +159,11 @@ job at a time, because the second runner does not fit. This happened twice:
 
 - After the
   [restart for Talos 1.14.9](https://github.com/risu729/nebus/actions/runs/51612718144)
-  on 2026-12-24, `nebus-2` held the ARC controller, both listeners, the four
-  Flux pods and one CoreDNS pod. Since then the ARC pods stay on `nebus-1`.
+  on 2026-12-24, the
+  [check at 15:44 UTC](https://github.com/risu729/nebus/actions/runs/51617067042)
+  (2026-12-25 00:44 JST) showed 910m of 950m CPU requested on `nebus-2`. The
+  totals match the ARC controller, both listeners, the four Flux pods and one
+  CoreDNS pod. Since then the ARC pods stay on `nebus-1`.
 - After the
   [restart for DRBD](https://github.com/risu729/nebus/actions/runs/52054516003)
   on 2026-12-27, the
@@ -196,7 +199,7 @@ not measured, nor is how fast they apply a change next to a busy runner.
 
 Two other ways were not taken. With the Flux pods fixed to `nebus-1`, no change
 from Git would reach the cluster while that host is down. If they only preferred
-it, they would leave it for its restart and stay away afterwards.
+it, they would leave it for its restart and could stay away afterwards.
 
 ### Protecting the control planes
 
