@@ -114,7 +114,8 @@ synced 4 KiB writes, confirms two copies and the vote on the third node, and
 compares the data on the node with the other copy. At the end it deletes the
 volume and confirms that LINSTOR did too. Last, it runs the
 [restore check](#vaultwarden-on-the-cluster) once. Only the result is printed,
-because the log is public.
+because the log is public. The Job keeps its own log until the next one with the
+same result, by hand or nightly.
 
 If a run is interrupted, delete its `storage-check-<run ID>-<run attempt>`
 namespace. The StorageClass keeps volumes, so also set the reclaim policy of the
@@ -409,7 +410,7 @@ with Vaultwarden and synthetic data in step 8.
    this bucket only: `nebus-vaultwarden-backup-write` for the pod and
    `nebus-vaultwarden-backup-read` for the nightly Job. An infra workflow
    encrypted their keys for this cluster. The two Secrets join this repository
-   with the deployment. Not tested yet: the keys and the locks from a pod.
+   with the deployment. Not tested yet: the read key and the locks.
 
 6. Get the push installation ID and key.
 
