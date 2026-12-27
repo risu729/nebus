@@ -213,6 +213,11 @@ are still in use.
   too old, and that report must reach the owner.
 - A lock based on age stops protecting an attachment 30 days after its upload.
   Give attachments a longer or indefinite lock when the bucket is created.
+- With that lock, a cut-off copy could never be replaced. Vaultwarden
+  [writes an attachment in place](https://github.com/dani-garcia/vaultwarden/blob/d9c15a57f626348db121e48341e2a4c6b56b5547/src/storage.rs#L69),
+  so a crash during an upload can leave a partial file. rclone must skip files
+  that changed recently (`--min-age`), and the nightly check must compare the
+  sizes in R2 with those in the database.
 
 ## Headroom
 
@@ -352,7 +357,8 @@ Before the owner's data goes in, verify on this cluster:
 - that attachments survive a power loss
 - that a stopped backup, nightly check or replication is noticed
 - that a change reaches browser, desktop and mobile clients at once
-- the bucket locks together with Litestream and rclone
+- the bucket locks together with Litestream and rclone, with an attachment
+  upload that is cut off
 - the [recovery rehearsal](https://github.com/risu729/nebus/issues/200)
 
 ## Server
