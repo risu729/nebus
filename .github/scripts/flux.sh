@@ -99,6 +99,30 @@ check_flux() {
 	echo 'The disposable decryption Secret and its Kustomization were pruned.'
 }
 
+# Print chosen LVM and LINSTOR fields: names, sizes and settings, no messages.
+# This only reads. It looks for the reason the pools report no capacity.
+show_storage() {
+	local storage=(timeout 30 kubectl -n piraeus-datastore --request-timeout=20s) pod device
+	"${storage[@]}" exec deploy/linstor-controller -c linstor-controller -- linstor -m storage-pool list 2>/dev/null |
+		jq -r '.. | objects | select(.storage_pool_name? == "thin") |
+      "LINSTOR pool \(.node_name) \(.provider_kind): \(.free_capacity) of \(.total_capacity) KiB free, \(.reports // [] | length) reports"' ||
+		echo 'The LINSTOR pools could not be read.'
+	for pod in $("${storage[@]}" get pods -l app.kubernetes.io/component=linstor-satellite -o name 2>/dev/null); do
+		echo "LVM in ${pod}"
+		device=$("${storage[@]}" exec "${pod}" -c linstor-satellite -- readlink -f /dev/disk/by-partlabel/r-linstor 2>/dev/null) || true
+		"${storage[@]}" exec "${pod}" -c linstor-satellite -- sh -c '
+      device=$1
+      lvmconfig --type full activation/udev_sync activation/udev_rules devices/obtain_device_list_from_udev devices/global_filter || echo "lvmconfig failed"
+      echo "partition: ${device}"
+      pvs --noheadings --units m -o pv_name,vg_name,pv_size || echo "pvs failed"
+      lvs --all --noheadings --units m -o vg_name,lv_name,lv_attr,lv_size,data_percent || echo "lvs failed"
+      for path in /dev/disk/by-partlabel/r-linstor "${device}"; do
+        echo "volumes seen through ${path}:"
+        lvs --noheadings --units m --config "devices { filter=[\"a|^${path}\$|\",\"r|.*|\"] }" -o vg_name,lv_name,lv_size || echo "lvs failed"
+      done' sh "${device}" 2>/dev/null || echo 'Some LVM fields could not be read.'
+	done
+}
+
 case "${1:?}" in
 bootstrap)
 	# A second invocation cannot take over an existing installation.
@@ -112,10 +136,11 @@ bootstrap)
 check)
 	check_flux
 	# Storage first: these lines help when the health check below fails.
-	kubectl --request-timeout=20s get linstorclusters.piraeus.io,linstorsatellites.piraeus.io -o json |
+	kubectl --request-timeout=20s get linstorclusters.piraeus.io,linstorsatellites.piraeus.io -o json 2>/dev/null |
 		jq -r '.items[] | "\(.kind) \(.metadata.name) \(.status.capacity // "" | if . == "" then "no capacity" else . end): " +
       ([.status.conditions[]? | "\(.type)=\(.status) (\(.reason))"] | join(", "))' ||
 		echo 'The LINSTOR resources could not be read.'
+	show_storage
 	# Ready includes the health of the connector pods, the LINSTOR cluster and the
 	# storage pool on every node.
 	for name in cloudflared exit piraeus piraeus-cluster; do
