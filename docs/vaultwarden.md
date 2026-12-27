@@ -219,9 +219,11 @@ Steps 1 to 4 come before Vaultwarden.
    [check](https://github.com/risu729/nebus/actions/runs/52010502747) found the
    same layout on all three nodes. Of 51,200 MiB, 29,923 MiB (31.4 GB) are free
    in one piece after `EPHEMERAL`.
-2. Add the DRBD extension, its kernel module settings and a raw volume for
-   Piraeus through Omni. The nodes restart one at a time. 20 GB per node is
-   planned, which leaves about 11 GB.
+2. Add the DRBD extension, its kernel module settings and a 20 GB raw volume
+   for Piraeus through the [cluster template](cluster.md#template). Omni
+   restarts the nodes one at a time. Afterwards the
+   [cluster check](cluster.md#cluster-check) must show the `r-linstor`
+   partition on every node.
 3. Install Piraeus with Flux, in a privileged namespace of its own.
 4. Compare etcd latency before and after with CI running. Remove Piraeus if it
    gets clearly worse. Check where the CoreDNS pods run, and stop one node.

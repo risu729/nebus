@@ -12,10 +12,10 @@ obstacle. Start again from the size of the photo library.
 
 Immich keeps originals and generated files on a filesystem and
 [expects 10–20% on top of the library](https://docs.immich.app/install/requirements/)
-for generated files. Each node has about 29 GB outside EPHEMERAL
-([cluster](cluster.md#template)). With that overhead, a library above about
-24 GB does not fit on a node, and one above about 41 GB does not fit in the 50
-GB of free block storage that remain. The library's size was not known.
+for generated files. About 11 GB per node stay free after
+[Piraeus](cluster.md#template). With that overhead, a library above about 9 GB
+does not fit on a node, and one above about 41 GB does not fit in the 50 GB of
+free block storage that remain. The library's size was not known.
 
 | Library | Block volume per month | R2 backup per month | Total |
 | --- | --- | --- | --- |
