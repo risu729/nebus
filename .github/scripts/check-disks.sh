@@ -19,7 +19,10 @@ for machine in ${machines}; do
 		status=1
 	fi
 	if modules=$(talosctl --nodes "${machine}" get kernelmodulestatuses --output json 2>/dev/null); then
-		jq -ers -f .github/scripts/kernel-modules.jq <<<"${modules}" || status=1
+		if ! jq -ers -f .github/scripts/kernel-modules.jq <<<"${modules}"; then
+			echo "::error::Kernel modules are missing on ${machine}"
+			status=1
+		fi
 	else
 		echo "::error::Could not read the kernel modules of ${machine}"
 		status=1
