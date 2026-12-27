@@ -24,6 +24,11 @@ jq -e 'length == 3 and all(.total > 0 and .reports == 0)' <<<"${pools}" >/dev/nu
 	exit 1
 }
 
+# Nothing else reports a volume that an earlier run left behind.
+linstor resource list | jq -r '
+  [.. | objects | select(has("node_name") and has("volumes")).name] | unique |
+  "LINSTOR has \(length) volumes before this check."'
+
 # The class keeps a volume after its claim is deleted. Reverse that for this
 # volume, then confirm that LINSTOR has removed it too.
 cleanup() {
@@ -48,9 +53,15 @@ cleanup() {
 	kubectl delete namespace "${namespace}" --timeout=90s >/dev/null || status=1
 	if [[ -n ${volume} ]]; then
 		kubectl wait --for=delete "persistentvolume/${volume}" --timeout=60s >/dev/null || status=1
-		left=$(replicas)
+		for _ in {1..6}; do
+			left=$(replicas)
+			if [[ ${left} == '[]' ]]; then
+				break
+			fi
+			sleep 5
+		done
 		if [[ ${left} != '[]' ]]; then
-			echo 'LINSTOR still has the volume, or did not answer.'
+			echo "LINSTOR still has the volume, or did not answer: ${left:-no answer}"
 			status=1
 		fi
 	fi

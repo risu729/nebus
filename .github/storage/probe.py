@@ -6,7 +6,8 @@ import sys
 import time
 
 DATA = "/data/check"
-SIZE = 64 * 1024 * 1024
+CHUNK = 1024 * 1024
+CHUNKS = 64
 WRITES = 500
 
 
@@ -18,11 +19,15 @@ def verify(expected: str) -> None:
 
 
 def write() -> None:
-    data = os.urandom(SIZE)
+    checksum = hashlib.sha256()
+    # Sync each part. Unwritten data counts towards the pod's memory limit.
     with open(DATA, "wb") as file:
-        file.write(data)
-        file.flush()
-        os.fsync(file.fileno())
+        for _ in range(CHUNKS):
+            data = os.urandom(CHUNK)
+            checksum.update(data)
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
     times = []
     # A database commit is a small write that waits for the disk.
     with open("/data/small", "wb", buffering=0) as file:
@@ -33,7 +38,7 @@ def write() -> None:
             times.append((time.perf_counter() - start) * 1000)
     times.sort()
     print(f"p50={times[WRITES // 2]:.1f} p99={times[WRITES * 99 // 100]:.1f}")
-    print(hashlib.sha256(data).hexdigest())
+    print(checksum.hexdigest())
 
 
 if len(sys.argv) > 1:
