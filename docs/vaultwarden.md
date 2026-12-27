@@ -446,16 +446,20 @@ with Vaultwarden and synthetic data in step 8.
 9. Switch to the real backup path without copying test data into it, because the
    locks would keep it there and `first-start` would then refuse an empty
    server. In this order: suspend the Flux Kustomization `vaultwarden`, scale
-   the server to zero, delete its claim, remove `trial/` from the
-   [backup settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
+   the server to zero, delete its claim, remove `trial/` from the [backup
+   settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
    StorageClass keeps the test volume, so delete that too. The owner registers
-   through Access. Then set `SIGNUPS_ALLOWED` to `false`, make the
-   [static check](../.github/scripts/check-vaultwarden.js) require that, and
-   only then remove Access, so that the apps can connect.
+   through Access. Then set `SIGNUPS_ALLOWED` to `false`, make the [static
+   check](../.github/scripts/check-vaultwarden.js) require that, and only then
+   remove Access, so that the apps can connect.
 
 Before the owner's data goes in, verify on this cluster:
 
 - speed on Arm64 with real R2
+- that Cloudflare adds no
+  [analytics script](https://github.com/risu729/infra/blob/main/docs/zone-common-settings.md#web-analytics-on-personal-takukme-hosts)
+  to the pages. It does so for every host of risunosu.com, and Vaultwarden's
+  content security policy blocks it on most pages only
 - a move after a node failure with Cilium
 - opening a backup with two-factor authentication on another computer
 - that mobile apps keep their copy while the server is down
