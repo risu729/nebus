@@ -112,7 +112,9 @@ working pool, or if an existing volume lacks one of its two current copies or
 the vote. It then writes and syncs 64 MiB on a new 1 GiB volume, times 500
 synced 4 KiB writes, confirms two copies and the vote on the third node, and
 compares the data on the node with the other copy. At the end it deletes the
-volume and confirms that LINSTOR did too.
+volume and confirms that LINSTOR did too. Last, it runs the
+[restore check](#vaultwarden-on-the-cluster) once. Only the result is printed,
+because the log is public.
 
 If a run is interrupted, delete its `storage-check-<run ID>-<run attempt>`
 namespace. The StorageClass keeps volumes, so also set the reclaim policy of the
@@ -389,11 +391,11 @@ with Vaultwarden and synthetic data in step 8.
    | --- | --- | ---: |
    | [Idle, before](https://github.com/risu729/nebus/actions/runs/52071639048) | 2.37 / 5.10 / 3.76 | 24.8 |
    | [Idle, after](https://github.com/risu729/nebus/actions/runs/52076281645) | 2.74 / 4.51 / 3.17 | 24.8 |
+   | [Idle, with Vaultwarden](https://github.com/risu729/nebus/actions/runs/52098759905) | 3.45 / 3.92 / 3.81 | 24.7 |
    | [Up to three runners, before](arc-trials.md#memory-backed-workspace-at-400m) (2026-12-21) | at most 7.73 | at most 66.5 |
    | [Up to three runners, after](https://github.com/risu729/nebus/actions/runs/52076537321) | 3.36 / 6.59 / 4.39 | 61.9 |
 
-   No application used a volume in these windows. Measure again with
-   Vaultwarden.
+   Only the row that names Vaultwarden had an application with a volume.
 
    Still to do: stop one node. Both CoreDNS pods run on `nebus-3`, going by the
    [CPU requests](https://github.com/risu729/nebus/actions/runs/52074858928)
@@ -413,8 +415,17 @@ with Vaultwarden and synthetic data in step 8.
 
 7. Deploy [Vaultwarden](../kubernetes/vaultwarden/) without a public hostname.
    Its backup goes under `trial/` in the bucket, because bucket locks would keep
-   test files under `attachments/` forever. Run the Flux check, start the
-   restore check once by hand and look at the objects in R2.
+   test files under `attachments/` forever. Done on 2026-12-27, approved at
+   10:55 UTC (19:55 JST): the [merge](https://github.com/risu729/nebus/pull/345)
+   at 10:58 UTC (19:58 JST) started the server, and the first backup reached R2
+   at 11:00 UTC (20:00 JST). The
+   [Flux check](https://github.com/risu729/nebus/actions/runs/52098336079) and
+   the
+   [storage check](https://github.com/risu729/nebus/actions/runs/52098514961)
+   passed. The server's volume has two current copies and a vote. A synced 4 KiB
+   write took 6.8 ms at the median and 22.2 ms at p99, without infra's CI.
+
+   Still to do: the restore check with the real R2.
 
 8. Publish `vault.risunosu.com` behind Access for the owner, open registration
    for one synthetic account in the same change, and do the checks below.

@@ -54,7 +54,8 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`),
   on manual dispatch and when the check, policy or cluster manifests change.
 - [Storage check](../.github/workflows/storage-check.yml) writes to a
   [disposable replicated volume](vaultwarden.md#storage-check) on one node and
-  reads it on another, on manual dispatch from `main`.
+  reads it on another, then restores the Vaultwarden backup, on manual dispatch
+  from `main`.
 
 Every workflow starts with `permissions: {}` and grants each job only what it
 needs; actions are referenced by release tag, `.github/workflows/actions.lock`
