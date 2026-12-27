@@ -516,16 +516,17 @@ async function observe(phase) {
     } while (Date.now() <= deadline);
     const report = tracker.report();
     console.log(JSON.stringify({ start, end: Date.now(), unscheduled: stuck, ...report }));
-    stage = "control plane continuity and ARC readiness";
-    const current = await state();
-    assert.deepEqual(current.servers, servers);
-    assert.deepEqual(current.addresses, addresses);
-    await validateClient(name, uid);
     stage = "final API and etcd coverage";
+    await validateClient(name, uid);
     const after = await boundary(servers, name, addresses);
     stage = "histogram deltas";
     const result = summarize(before, after);
     console.log(JSON.stringify(result));
+    // A merge during the window fails this, so print the measurements first.
+    stage = "control plane continuity and ARC readiness";
+    const current = await state();
+    assert.deepEqual(current.servers, servers);
+    assert.deepEqual(current.addresses, addresses);
     stage = "control plane thresholds";
     assert(result.pass);
     stage = "scheduling, resource coverage or runner health";

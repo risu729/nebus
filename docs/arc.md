@@ -193,7 +193,13 @@ Three more of its pods, 65m together, prefer `nebus-1`. After a restart of that
 host they can stay on another one. A runner then does not fit if both CoreDNS
 pods are there too. Piraeus pods have a system priority, so they can evict a
 runner that takes their place. Count new pods against this before adding them,
-including where they move when `nebus-1` is down. CoreDNS only prefers separate
+including where they move when `nebus-1` is down. At
+07:26 UTC (16:26 JST) on 2026-12-27, 25m were
+[free on `nebus-3`](https://github.com/risu729/nebus/actions/runs/52074858928)
+beside a runner. A
+runner then started 44 seconds after its job, once that check's probes were
+gone. They request 20m each, as does the pod of a running observation, and two
+of these on one host are enough to block a runner. CoreDNS only prefers separate
 hosts, and
 [Talos sets its request](https://github.com/siderolabs/talos/blob/v1.14.9/internal/app/machined/pkg/controllers/k8s/internal/k8stemplates/coredns.go#L254-L303).
 
