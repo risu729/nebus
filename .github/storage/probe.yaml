@@ -1,4 +1,4 @@
-# The script adds the name, the checksum and the node to avoid.
+# The script changes the name and adds the checksum and the node to read on.
 apiVersion: v1
 kind: Pod
 metadata:

@@ -38,6 +38,9 @@ cleanup() {
 	if [[ -z ${volume} ]]; then
 		volume=$(k get persistentvolumeclaim/data -o jsonpath='{.spec.volumeName}' 2>/dev/null)
 	fi
+	if [[ -z ${volume} ]]; then
+		echo 'No volume was bound. Check that none appears later.'
+	fi
 	if [[ -n ${volume} ]]; then
 		kubectl patch persistentvolume "${volume}" --type merge \
 			--patch '{"spec":{"persistentVolumeReclaimPolicy":"Delete"}}' >/dev/null || status=1
@@ -65,10 +68,21 @@ replicas() {
 }
 
 run() {
-	local started=${SECONDS}
+	local started=${SECONDS} phase=
 	k create -f - >/dev/null
-	k wait --for=jsonpath='{.status.phase}'=Succeeded "pod/$1" --timeout=150s >/dev/null
-	echo "The $1 pod finished after $((SECONDS - started)) s."
+	while ((SECONDS - started < 120)); do
+		phase=$(k get "pod/$1" -o jsonpath='{.status.phase}')
+		case "${phase}" in
+		Succeeded)
+			echo "The $1 pod finished after $((SECONDS - started)) s."
+			return
+			;;
+		Failed) break ;;
+		*) sleep 2 ;;
+		esac
+	done
+	echo "The $1 pod did not succeed."
+	return 1
 }
 
 # Never reuse or clean up a namespace created by another run.
@@ -93,7 +107,7 @@ sum=${BASH_REMATCH[3]}
 echo "Synced 4 KiB writes: p50 ${BASH_REMATCH[1]} ms, p99 ${BASH_REMATCH[2]} ms."
 
 # The second copy can still be catching up, and the third node joins last.
-for _ in {1..12}; do
+for _ in {1..6}; do
 	state=$(replicas)
 	if jq -e '[.[].state] | sort == ["Diskless", "UpToDate", "UpToDate"]' <<<"${state}" >/dev/null; then
 		break

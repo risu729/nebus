@@ -89,8 +89,10 @@ group and LINSTOR's own `internal.linstor.linbit.com` resources stay.
 
 LINSTOR reports a new pool as empty for its first minutes. On 2026-12-27 the
 satellites were ready by 07:03 UTC (16:03 JST), still showed `0/0GiB` at
-[07:04](https://github.com/risu729/nebus/actions/runs/52072591274) and the right
-size at [07:09](https://github.com/risu729/nebus/actions/runs/52073132649).
+[07:04 UTC](https://github.com/risu729/nebus/actions/runs/52072591274) (16:04
+JST) and the right size at
+[07:09 UTC](https://github.com/risu729/nebus/actions/runs/52073132649) (16:09
+JST).
 
 ### Storage check
 

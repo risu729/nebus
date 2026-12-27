@@ -154,7 +154,10 @@
     "managerFilePatterns": ["/^kubernetes/.*\\.ya?ml$/"]
   },
   "kubernetes": {
-    "managerFilePatterns": ["/^\\.github/isolation/.*\\.yaml$/", "/^kubernetes/.*\\.ya?ml$/"]
+    "managerFilePatterns": [
+      "/^\\.github/(isolation|storage)/.*\\.yaml$/",
+      "/^kubernetes/.*\\.ya?ml$/"
+    ]
   },
   "helm-values": {
     "managerFilePatterns": ["/^checks/flux\\.yaml$/"]
