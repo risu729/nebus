@@ -5,6 +5,9 @@ apiVersion: piraeus.io/v1
 kind: LinstorCluster
 metadata:
   name: linstorcluster
+  annotations:
+    # Vaultwarden's volume needs this. No change in Git may remove it.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   # Only for volumes that several pods mount.
   nfsServer:

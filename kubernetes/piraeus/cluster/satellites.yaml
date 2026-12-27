@@ -2,6 +2,9 @@ apiVersion: piraeus.io/v1
 kind: LinstorSatelliteConfiguration
 metadata:
   name: nebus
+  annotations:
+    # Vaultwarden's volume needs this. No change in Git may remove it.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   # The nodes' IPv6 addresses are public. Their IPv4 addresses are private.
   ipFamilies:

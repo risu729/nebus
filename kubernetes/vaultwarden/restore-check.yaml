@@ -1,0 +1,173 @@
+# Restore the backup from R2 every night into a temporary directory.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: restore-check
+  namespace: vaultwarden
+spec:
+  schedule: 17 18 * * *
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: restore-check
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: Never
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  preference:
+                    matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: In
+                        values:
+                          - nebus-1
+          dnsConfig:
+            options:
+              - name: ndots
+                value: '1'
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: restore
+              image: >-
+                docker.io/litestream/litestream:0.5.21@sha256:6b1f965e3f8d6bc6b8b6664f956526b340e10b5f7ae04dc2b51c9cbce097d1a1
+              args:
+                - restore
+                - -integrity-check
+                - full
+                - -o
+                - /restore/db.sqlite3
+                - /data/db.sqlite3
+              env:
+                - name: LITESTREAM_CONFIG
+                  value: /backup/litestream.yml
+                - name: LITESTREAM_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: nebus-vaultwarden-backup-read
+                      key: access-key-id
+                - name: LITESTREAM_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: nebus-vaultwarden-backup-read
+                      key: secret-access-key
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                  ephemeral-storage: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+                  ephemeral-storage: 600Mi
+              volumeMounts:
+                - name: restore
+                  mountPath: /restore
+                - name: backup
+                  mountPath: /backup
+            # Files reach R2 up to about two minutes after the database.
+            - name: list
+              image: >-
+                docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              command:
+                - sh
+                - -c
+                - >-
+                    sleep 150; rclone lsf --recursive --files-only --format sp
+                    --separator ' ' --include '/attachments/**' --include
+                    '/sends/**' "r2:$BACKUP" >/restore/files
+              envFrom:
+                - configMapRef:
+                    name: backup
+              env:
+                - name: RCLONE_CONFIG_R2_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: nebus-vaultwarden-backup-read
+                      key: access-key-id
+                - name: RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: nebus-vaultwarden-backup-read
+                      key: secret-access-key
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 5m
+                  memory: 32Mi
+                  ephemeral-storage: 16Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi
+                  ephemeral-storage: 64Mi
+              volumeMounts:
+                - name: restore
+                  mountPath: /restore
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: check
+              image: >-
+                python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+              command:
+                - python
+                - -I
+                - -B
+                - /backup/restore-check.py
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 5m
+                  memory: 32Mi
+                  ephemeral-storage: 16Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi
+                  ephemeral-storage: 64Mi
+              volumeMounts:
+                - name: restore
+                  mountPath: /restore
+                - name: backup
+                  mountPath: /backup
+          volumes:
+            - name: restore
+              emptyDir:
+                sizeLimit: 512Mi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 16Mi
+            - name: backup
+              configMap:
+                name: backup

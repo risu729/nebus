@@ -1,0 +1,96 @@
+// Validate Vaultwarden and its backup without a cluster or private key.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { assertInactive } from "./check-inactive.js";
+
+const dir = "kubernetes/vaultwarden";
+const name = "vaultwarden";
+const link = Bun.YAML.parse(await Bun.file("kubernetes/clusters/nebus/vaultwarden.yaml").text());
+const yaml = execFileSync("kubectl", ["kustomize", dir], { encoding: "utf8" });
+const objects = Bun.YAML.parse(yaml);
+const one = (kind) => {
+  const found = objects.filter((item) => item.kind === kind);
+  assert.equal(found.length, 1, `Expected one ${kind}`);
+  return found[0];
+};
+
+assert.equal(link.spec.path, `./${dir}`);
+assert.deepEqual(link.spec.dependsOn, [{ name: "isolation" }, { name: "piraeus-cluster" }]);
+assertInactive(dir, objects, () => {}, link);
+const cluster = new Set(["Namespace", "PriorityClass"]);
+for (const item of objects) {
+  if (!cluster.has(item.kind)) assert.equal(item.metadata.namespace, name);
+}
+
+// Deleting any of these could take the vault's volume with it.
+const prune = "kustomize.toolkit.fluxcd.io/prune";
+for (const kind of ["Namespace", "StatefulSet"]) {
+  assert.equal(one(kind).metadata.annotations[prune], "disabled");
+}
+assert.equal(one("Namespace").metadata.labels["pod-security.kubernetes.io/enforce"], "restricted");
+
+const { spec: server } = one("StatefulSet");
+const { spec: job } = one("CronJob");
+const pods = [server.template.spec, job.jobTemplate.spec.template.spec];
+const used = {};
+const unit = { m: 1, Mi: 1 };
+const amount = (value) => {
+  const [, number, suffix] = /^(\d+)(m|Mi|Gi)?$/.exec(value);
+  return Number(number) * (unit[suffix] ?? (suffix === "Gi" ? 1024 : 1000));
+};
+for (const pod of pods) {
+  assert.equal(pod.automountServiceAccountToken, false);
+  assert.equal(pod.securityContext.runAsNonRoot, true);
+  const all = [...pod.initContainers, ...pod.containers];
+  for (const { image, resources } of all) {
+    assert.match(image, /:\d+\.\d+\.\d+(-[a-z0-9.]+)?@sha256:[0-9a-f]{64}$/);
+    assert.ok(resources, image);
+  }
+  // Kubernetes counts the larger of the init phase and the running pod.
+  const sidecars = pod.initContainers.filter((c) => c.restartPolicy === "Always");
+  const setup = pod.initContainers.filter((c) => c.restartPolicy !== "Always");
+  for (const type of ["requests", "limits"]) {
+    for (const key of ["cpu", "memory", "ephemeral-storage"]) {
+      const get = (c) => amount(c.resources[type][key]);
+      const running = [...sidecars, ...pod.containers].reduce((sum, c) => sum + get(c), 0);
+      const quota = `${type}.${key}`;
+      used[quota] = (used[quota] ?? 0) + Math.max(running, ...setup.map(get));
+    }
+  }
+}
+const { hard } = one("ResourceQuota").spec;
+for (const [key, value] of Object.entries(used)) assert.equal(amount(hard[key]), value, key);
+
+const main = server.template.spec.containers[0];
+const env = Object.fromEntries(main.env.map((item) => [item.name, item.value]));
+assert.equal(server.replicas, 1);
+assert.equal(env.SIGNUPS_ALLOWED, "false");
+assert.equal(env.INVITATIONS_ALLOWED, "false");
+assert.equal(env.ADMIN_TOKEN, undefined);
+assert.equal(env.DISABLE_ADMIN_TOKEN, undefined);
+// With the default, a power loss took the last writes (docs/vaultwarden.md).
+assert.match(env.DATABASE_CONN_INIT, /synchronous = FULL/);
+
+// Both tools must write to the same place, and only the read token may restore.
+const { data } = one("ConfigMap");
+const [db] = Bun.YAML.parse(data["litestream.yml"]).dbs;
+assert.equal(`${db.replica.bucket}/${db.replica.path}`, `${data.BACKUP}/db`);
+assert.equal(db.replica.endpoint, data.RCLONE_CONFIG_R2_ENDPOINT);
+assert.equal(Bun.YAML.parse(data["litestream.yml"]).retention.enabled, false);
+assert.ok(!JSON.stringify(pods[1]).includes("backup-write"));
+
+// The pods reach R2 and nothing else.
+const host = new URL(data.RCLONE_CONFIG_R2_ENDPOINT).hostname;
+const { endpointSelector, egress, ingress } = one("CiliumNetworkPolicy").spec;
+assert.deepEqual(endpointSelector, {});
+assert.equal(egress.length, 2);
+const [dns, backup] = egress;
+assert.equal(dns.toEndpoints[0].matchLabels["k8s:io.kubernetes.pod.namespace"], "kube-system");
+assert.deepEqual(dns.toPorts[0].rules, { dns: [{ matchName: host }] });
+assert.deepEqual(backup, {
+  toFQDNs: [{ matchName: host }],
+  toPorts: [{ ports: [{ port: "443", protocol: "TCP" }] }],
+});
+assert.deepEqual(ingress, [
+  { fromEntities: ["host"], toPorts: [{ ports: [{ port: "8080", protocol: "TCP" }] }] },
+]);

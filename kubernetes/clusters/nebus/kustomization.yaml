@@ -11,3 +11,4 @@ resources:
   - exit.yaml
   - piraeus.yaml
   - piraeus-cluster.yaml
+  - vaultwarden.yaml

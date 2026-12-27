@@ -1,0 +1,21 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vaultwarden
+  namespace: flux-system
+spec:
+  interval: 10m
+  serviceAccountName: kustomize-controller
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./kubernetes/vaultwarden
+  dependsOn:
+    - name: isolation
+    - name: piraeus-cluster
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  prune: true
+  wait: true

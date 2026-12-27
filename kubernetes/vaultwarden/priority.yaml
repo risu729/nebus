@@ -1,0 +1,7 @@
+# The vault may take the place of a CI runner after a node failure.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: vaultwarden
+value: 1000
+description: Ahead of CI runners, which have no priority class.

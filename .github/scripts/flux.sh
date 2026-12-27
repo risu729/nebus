@@ -116,9 +116,9 @@ check)
 		jq -r '.items[] | "\(.kind) \(.metadata.name) \(.status.capacity // "" | if . == "" then "no capacity" else . end): " +
       ([.status.conditions[]? | "\(.type)=\(.status) (\(.reason))"] | join(", "))' ||
 		echo 'The LINSTOR resources could not be read.'
-	# Ready includes the health of the connector pods, the LINSTOR cluster and the
-	# storage pool on every node.
-	for name in cloudflared exit piraeus piraeus-cluster; do
+	# Ready includes the health of the connector pods, the LINSTOR cluster, the
+	# storage pool on every node and Vaultwarden.
+	for name in cloudflared exit piraeus piraeus-cluster vaultwarden; do
 		wait_for "kustomizations.kustomize.toolkit.fluxcd.io/${name}" True \
 			'(.status.lastAppliedRevision | endswith(env.GITHUB_SHA))'
 	done

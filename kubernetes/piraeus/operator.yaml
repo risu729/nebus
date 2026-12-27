@@ -3,6 +3,9 @@ kind: HelmRelease
 metadata:
   name: piraeus-operator
   namespace: flux-system
+  annotations:
+    # Vaultwarden's volume needs this. No change in Git may remove it.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   serviceAccountName: helm-controller
   releaseName: piraeus-operator
