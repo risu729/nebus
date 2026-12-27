@@ -301,8 +301,8 @@ Steps 1 to 4 come before Vaultwarden.
    Omni did not wait for one node to be ready before rebooting the next. At
    04:12 UTC (13:12 JST) it rebooted `nebus-2` while `nebus-1` was still
    starting, and only one node was healthy for a few seconds. With Piraeus,
-   writes stop while two nodes are down together. Look for a way to make Omni
-   wait before Vaultwarden is deployed.
+   writes stop while two nodes are down together. See
+   [how to restart one node at a time](cluster.md#restarting-nodes-one-at-a-time).
 
 3. Install [Piraeus](#piraeus-on-the-cluster) with Flux. Done on 2026-12-27:
    the [merge](https://github.com/risu729/nebus/pull/329) at 06:56 UTC (15:56

@@ -207,6 +207,35 @@ stale, so its `Check configuration and documentation` fails until an agent runs
 Renovate's `oci/` PRs ([merging](delivery.md#merging)). Omni upgrades Talos and
 Kubernetes one node at a time.
 
+### Restarting nodes one at a time
+
+Talos upgrades, extension changes and some machine configuration changes restart
+nodes. Omni takes one node at a time, but it can start the next one before the
+Kubernetes pods and storage of the last one are back. This
+[happened on 2026-12-27](vaultwarden.md#order-of-work). While two nodes are
+down, etcd has no majority and DRBD pauses writes to replicated volumes. Both
+continue when a second node returns, so expect a short stop, not lost data.
+That is DRBD's design and has not been tried here with two nodes.
+
+- Before merging a change that restarts nodes, run
+  [Storage check](vaultwarden.md#storage-check). It does not look at existing
+  volumes yet. Add that before the first application uses one.
+- To be sure that each node is back before the next restarts, lock the other
+  machines in the template with `kind: Machine`, `name: <machine ID>` and
+  `locked: true`. Omni then
+  [changes nothing on them](https://github.com/siderolabs/omni/blob/v1.15.2/client/pkg/omnictl/cluster/machine.go#L29-L45).
+  Unlock one at a time in later merges, with the Storage check in between. This
+  has not been tried here either.
+
+Omni also offers
+[health checks between nodes](https://docs.siderolabs.com/omni/cluster-management/gate-talos-upgrades-with-healthchecks).
+They are not used. They do not cover configuration changes, and in Omni 1.15.2
+they reliably hold only the first node. While a node upgrades, Omni
+[skips the checks](https://github.com/siderolabs/omni/blob/v1.15.2/internal/backend/runtime/omni/controllers/omni/talosupgrade/status.go#L396-L418)
+and still publishes a free slot, which the next node
+[can take](https://github.com/siderolabs/omni/blob/v1.15.2/internal/backend/runtime/omni/controllers/omni/machineconfig/status.go#L1729-L1797)
+before the checks run again. This was read from the source, not observed.
+
 ## Cluster check
 
 Run [Cluster check](../.github/workflows/cluster-check.yml) manually from
