@@ -1,0 +1,54 @@
+# The script adds the name, the checksum and the node to avoid.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: write
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  activeDeadlineSeconds: 240
+  terminationGracePeriodSeconds: 1
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    fsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: check
+      image: >-
+        python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+      command:
+        - python
+        - -I
+        - -B
+        - /check/probe.py
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 20m
+          memory: 96Mi
+          ephemeral-storage: 4Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+          ephemeral-storage: 16Mi
+      volumeMounts:
+        - name: check
+          mountPath: /check
+          readOnly: true
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: check
+      configMap:
+        name: check
+    - name: data
+      persistentVolumeClaim:
+        claimName: data
