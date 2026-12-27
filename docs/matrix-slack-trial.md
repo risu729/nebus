@@ -6,6 +6,10 @@ network without internet access. **No Slack account was used and nothing reached
 Slack.** The owner chose to use bridges and to start with Slack (2026-12-26
 14:02 UTC (23:02 JST)).
 
+The scripts of the trial, including the stand-in and the receiver, are not kept
+here. They were written for containers that were set up by hand, and that setup
+was not saved, so they do not run on their own.
+
 ## Result
 
 - The bridge works with [Tuwunel](https://github.com/matrix-construct/tuwunel),
@@ -196,12 +200,15 @@ and an address of a cloud provider. On Enterprise plans some events can
 person. Ending them for data scraping is on by default. That is a sign-out
 rather than a ban, but a workspace can also remove an account at any time.
 
-An address at home should stand out less than one of a cloud provider.
+This cluster runs at a cloud provider, OCI, so that event type may apply to it
+unless the traffic leaves another way. An address at home should stand out less.
+The owner was told this on 2026-12-26 at 14:03 UTC (23:03 JST), before choosing
+this cluster.
 
 ## Not checked
 
 - Real Slack, and how long a session lasts there.
-- Speed and memory on the home server itself.
+- Speed and memory on this cluster's nodes.
 - Tuwunel with the bridges for LINE, LinkedIn and Discord.
 - Attachments and threads.
 - Whether an open connection shows the person as active or changes the phone's

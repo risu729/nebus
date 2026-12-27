@@ -78,9 +78,9 @@ neither.
 
 | | Own server | Beeper as the server, own bridges |
 | --- | --- | --- |
-| Parts at home | Matrix server, database, bridges, MCP server | Bridges, Beeper Server with its MCP server |
-| Where sign-in sessions live | At home | At home |
-| Message text | At home | Passes Beeper encrypted between the own bridge and the own client |
+| Parts to run yourself | Matrix server, database, bridges, MCP server | Bridges, Beeper Server with its MCP server |
+| Where sign-in sessions live | Own server | Own server |
+| Message text | Own server | Passes Beeper encrypted between the own bridge and the own client |
 | What Beeper can see | Nothing | Room and member names, pictures, reactions, who wrote when. It also holds a key to the bridges' control API |
 | Keeping the agent from acting | Separate reader account | Beeper Server's token can [read and write](https://developers.beeper.com/desktop-api/), so only a filter in front of it helps |
 | Older history | Off by default, then 50 messages per chat | Loaded gradually by default |
@@ -116,7 +116,7 @@ below was the suggestion before that.
 
 ## Not checked
 
-- Memory use on the home server itself. The trial measured about 240 MiB for the
+- Memory use on this cluster's nodes. The trial measured about 240 MiB for the
   server and the Slack bridge elsewhere.
 - Whether an existing MCP server for Matrix is good enough. A small read-only
   one may be simpler.
