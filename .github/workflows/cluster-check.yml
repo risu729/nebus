@@ -11,6 +11,7 @@ name: Cluster check
       - .github/scripts/check-enrollment.sh
       - .github/scripts/check-disks.sh
       - .github/scripts/disk-layout.jq
+      - .github/scripts/kernel-modules.jq
 
 concurrency:
   group: cluster-check
@@ -56,7 +57,7 @@ jobs:
           OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
           OMNI_SERVICE_ACCOUNT_KEY: ${{ secrets.OMNI_SERVICE_ACCOUNT_KEY }}
         run: bash .github/scripts/check-enrollment.sh
-      - name: Read disk layout
+      - name: Read disk layout and kernel modules
         if: ${{ !cancelled() }}
         env:
           OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
