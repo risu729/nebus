@@ -6,9 +6,9 @@ network without internet access. **No Slack account was used and nothing reached
 Slack.** The owner chose to use bridges and to start with Slack (2026-12-26
 14:02 UTC (23:02 JST)).
 
-The scripts of the trial, including the stand-in and the receiver, are not kept
-here. They were written for containers that were set up by hand, and that setup
-was not saved, so they do not run on their own.
+The scripts of this first trial, including the stand-in and the receiver, are
+not kept here. They were written for containers that were set up by hand, and
+that setup was not saved, so they do not run on their own.
 
 ## Result
 
@@ -165,17 +165,8 @@ It was not run. It must be able to reach the bridge.
 ## Connecting agents
 
 [matrix-mcp](https://github.com/mindroom-ai/matrix-mcp) 0.13.1 has tools to list
-rooms, read history, show unread messages, search, send and mark as read.
-**It was read but not run.** Tuwunel has no MCP server of its own.
-
-Over HTTP it signs in each client through the Matrix server's browser sign-in
-([hosted.md](https://github.com/mindroom-ai/matrix-mcp/blob/f85f3f3/docs/hosted.md)).
-Tuwunel offers that once it has an
-[identity provider](https://github.com/matrix-construct/tuwunel/blob/72fdf30/docs/authentication/providers.md),
-which can be any OpenID Connect service. A provider marked `trusted`, with
-`registration` off, can sign in to the existing owner account. The sign-in page
-and the MCP server then need addresses that the owner's browser and the MCP
-client can reach. This has to be tested before use.
+rooms, read history, show unread messages, search, send and mark as read. The
+[second trial](#matrix-mcp) ran it. Tuwunel has no MCP server of its own.
 
 ## Search
 
@@ -205,11 +196,108 @@ unless the traffic leaves another way. An address at home should stand out less.
 The owner was told this on 2026-12-26 at 14:03 UTC (23:03 JST), before choosing
 this cluster.
 
+## Second trial
+
+Run on 2026-12-28 from 02:29 to 02:45 UTC (11:29 to 11:45 JST) in a cloud
+container with 4 x86 cores, to test the parts of the [design](matrix.md) that
+the first trial left out. Stand-ins replaced Slack, Access, the Worker, the mail
+and the vault, with invented accounts and secrets. The names of Slack's servers
+pointed to the stand-in. **No real account was used.**
+
+| Program | Version | Image digest (`sha256:`) |
+| --- | --- | --- |
+| Tuwunel | 2.1.1 | `9f6c4e472b63fb0be4c81ad346c32cd596adc9a4370e7b455a7d4c481d869c42` |
+| mautrix-slack | [a45ed0a](https://github.com/mautrix/slack/tree/a45ed0a) | `8e60f13bc33996542fdd565fc3ca61ff8ca02a2d5056b19b7168ffb7f9b46323` |
+| matrix-mcp | 0.13.1 | `94a9ec2c08312a8060a11cf6439a6e4310405c470a1a2a6b8985e7a4b4e1ad94` |
+| Caddy | 2.11.9 | `003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0` |
+
+All four images also exist for Arm64. Tuwunel, the bridge and Caddy shared one
+network like a pod and ran without root, without capabilities and with a
+read-only root filesystem.
+
+### Email sign-in
+
+A script did the Worker's part. It called the bridge's API and chose each answer
+by `step_id`.
+
+| Case | Result |
+| --- | --- |
+| Emailed code, workspace and TOTP | Signed in within 1 second |
+| Workspace without two-factor authentication | Signed in, no TOTP step |
+| Wrong emailed code or wrong TOTP | The same step again, so the script stopped |
+| CAPTCHA | A `cookies` step before the email is sent |
+| Workspace with single sign-on | A `cookies` step after the workspace is chosen |
+
+After a sign-out, a new sign-in kept the same login ID and rooms.
+
+### Report of a sign-out
+
+| Case | Result |
+| --- | --- |
+| Slack refuses the session | `BAD_CREDENTIALS` arrived through the proxy after 2 seconds |
+| The bridge restarts while signed out | It reports `BAD_CREDENTIALS` again, with `slack-not-logged-in` |
+| Proxy not running, wrong service token, or Worker answers 500 | The bridge repeats the report until it is accepted |
+| Wrong token, and the proxy passes Access's redirect on | **The bridge follows it to the login page and counts the report as sent** |
+| Connection open, but Slack refuses API calls | No report |
+
+The `as_token` never reached the stand-in for Access. The proxy's port was not
+reachable from another container. The second port passed `whoami` and `login/*`
+and answered 404 for `logout`, `contacts` and paths with `..`.
+
+### Backup and restore
+
+The bridge's database was copied first, then a Tuwunel checkpoint, then the
+media. The archive was encrypted with `age`. The containers were removed and
+started from the copy.
+
+- All rooms, the images and both Slack sessions were back without a new sign-in,
+  and a message could be sent.
+- A message that arrived after the backup was fetched again. One that arrived
+  between the first two copies appeared twice. None was missing.
+- The archive had 29 MB for 143 rooms and about 23,600 messages. The upload to
+  R2 was not tested.
+
+### matrix-mcp
+
+| Mode | Result |
+| --- | --- |
+| Its HTTP mode, with a stand-in as OpenID Connect provider for Tuwunel | Signed in to the existing account. An address without an account was refused. The browser passes two pages to confirm |
+| Its mode for one user, served over HTTP behind a check of the Access JWT | Worked. Requests without a JWT, or with a wrong audience, issuer, key or an expired one, got 401 |
+
+Both offered 43 tools. Listing rooms, reading and sending worked in both, and a
+sent message reached the stand-in for Slack. Two workspaces can have channels
+with the same name, and the list of rooms does not say which workspace a room is
+in.
+
+In the mode for one user, `matrix_send_message` can attach a file from the
+container, so an agent could read the Matrix token there. The token gives
+nothing that the agent does not already have.
+
+### CPU and memory of the second trial
+
+| | Idle for 25 s | Loading, limit 1 core each | Loading, limit 0.2 core each |
+| --- | --- | --- | --- |
+| Tuwunel | 2.2m, 46 MiB | 978m, 166 MiB | 195m, 73 MiB |
+| mautrix-slack | 0.1m, 15 MiB | 314m, 56 MiB | 76m, 43 MiB |
+| Caddy | 0m, 11 MiB | 0.2m, 11 MiB | 0.1m, 11 MiB |
+| matrix-mcp | 2.2m, 98 MiB | not running | not running |
+| Messages loaded | | 2,302 in 32 s | 376 in 42 s |
+
+CPU is the mean in thousandths of a core, memory the highest value seen. After a
+longer run Tuwunel's container used 443 MiB including file cache.
+
+### Hosts
+
+The bridge contacted `slack.com`, `app.slack.com`, `edgeapi.slack.com`,
+`files.slack.com` and `wss-primary.slack.com`. Its code also names
+`ca.slack-edge.com` and `emoji.slack-edge.com`. Caddy contacted only the
+Worker's address.
+
 ## Not checked
 
 - Real Slack, and how long a session lasts there.
 - Speed and memory on this cluster's nodes.
 - Tuwunel with the bridges for LINE, LinkedIn and Discord.
-- Attachments and threads.
+- Threads, and files sent to Slack. An image from Slack arrived.
 - Whether an open connection shows the person as active or changes the phone's
   notifications.

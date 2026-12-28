@@ -7,10 +7,10 @@ decision and the options are in [ADR 0004](adr/0004-slack-through-matrix.md).
 ## Design
 
 ```text
-agent -> MCP Portal -> tunnel nebus -> matrix-mcp -> Tuwunel <- mautrix-slack <-> Slack
-                                                     (one pod)
+agent -> MCP Portal -> Access -> tunnel nebus -> matrix-mcp -> Tuwunel <- mautrix-slack <-> Slack
+                                                               (one pod)
 
-sign-in Worker -> Workers VPC -> tunnel nebus -> sign-in API of mautrix-slack
+sign-in Worker -> Workers VPC -> tunnel nebus -> proxy in the pod -> mautrix-slack
   ^ mautrix-slack -> proxy in the pod -> Access: a session ended
   ^ vault (Recludat): email address and TOTP code
   ^ mail (fumi): Slack's code
@@ -22,55 +22,108 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> sign-in API of mautrix-slack
   the backup and the proxy. They share one 5 GB volume of the StorageClass
   [`replicated`](vaultwarden.md#piraeus-on-the-cluster), and each container sees
   only its own part. Only the backup sees all of it.
-- matrix-mcp runs outside the pod. It takes requests from outside, and inside
-  the pod it could reach the bridge's sign-in API on localhost.
+- All containers run without root, without capabilities and with a read-only
+  root filesystem. The bridge starts as `mautrix-slack -n -c <file>`, because
+  the image's own start script needs root and rewrites the configuration.
+- Tuwunel and the bridge talk over localhost. The bridge's port is not open to
+  other pods.
 - Federation and registration are off. Only the owner is under the bridge's
-  `permissions`, with `login: true` and `commands: false`. An agent uses the
-  owner's Matrix account and must not sign the bridge in or out through a chat
-  command.
+  `permissions`, with `commands: false`. An agent uses the owner's Matrix
+  account and must not sign the bridge in or out through a chat command.
 - Tuwunel has `grant_admin_to_first_user = false` and a separate administrator.
   Text from Slack is untrusted, so the agent's account gets no administrator
-  rights.
-- The bridge's API has `allow_matrix_auth: false`.
-- Only `cloudflared` may connect to the pod, and only to Tuwunel's sign-in and
-  the parts of the bridge's API that the Worker uses (`whoami` and `login/*`).
-  matrix-mcp may connect to Tuwunel.
-- Egress is limited to DNS, Slack, R2 and the Worker's hostname.
+  rights. A one-time start with `--execute "users create-user ..."` creates both
+  accounts. It writes their passwords to the log, so change them afterwards.
 - Secrets are SOPS files. The key that decrypts backups is not in the cluster.
 
 ### Proxy
 
-The bridge posts each change of its state to `homeserver.status_endpoint` and
-repeats it until it is accepted. The proxy listens on localhost only and
-forwards `POST` to one URL.
+[Caddy](https://caddyserver.com/) with a configuration file and no code of our
+own. It has two jobs.
+
+**Reports of the bridge.** The bridge posts each change of its state to
+`homeserver.status_endpoint` and repeats it until it is accepted. Caddy listens
+for it on localhost and forwards `POST` to one URL of the Worker.
 
 - It removes `Authorization`, which holds the bridge's `as_token`, and adds the
-  two headers of the Access service token. No other container sees that token.
-- It answers the bridge with an error for anything but a 2xx answer. With an
-  invalid token, Access can redirect to its login page. The bridge would follow
-  the redirect and could take the page as success.
+  two headers of the Access service token. Only this container mounts that
+  token.
+- It answers the bridge with 502 for anything but a 2xx answer. The bridge
+  follows redirects, and in the trial it took Access's login page as success.
+
+**The sign-in API.** Caddy passes only `/_matrix/provision/v3/whoami` and
+`/_matrix/provision/v3/login/*` to the bridge and answers 404 for the rest, such
+as `logout`. This is the only port of the bridge that `cloudflared` may reach.
+
+The API accepts one shared secret, because `allow_matrix_auth` is false. It is
+also the only lock on this path: Access does not cover Workers VPC, and other
+Workers of the account that may use this tunnel could reach the port. A workflow
+in infra creates the secret, stores it in the Worker and prints it encrypted for
+this cluster. It never enters OpenTofu's state. To rotate it, run the workflow
+again and merge the new file.
+
+### matrix-mcp
+
+It runs as its own Deployment, because it takes requests from outside. It uses
+its mode for one user, with the owner's Matrix token, and a short start script
+serves it over HTTP and accepts only requests with a valid Access JWT for its
+application.
+
+- Its whole hostname is behind Access with Managed OAuth, like the owner's other
+  MCP servers. The Portal signs in to Access, not to matrix-mcp.
+- Its own HTTP mode is not used. That mode signs in through the Matrix server,
+  so Tuwunel would need a public hostname and an OpenID Connect provider, and
+  matrix-mcp's endpoints could not be behind Access. It worked in the trial.
+- An init container signs in once with `matrix-mcp auth password` and keeps the
+  token on a small volume. The volume also keeps the numbers that matrix-mcp
+  gives to rooms. If they were lost, an old number could name another room.
+
+### Network
+
+A policy covers a whole pod, so every container in the pod can reach what one of
+them needs. Separate mounts protect the secrets.
+
+| From | To |
+| --- | --- |
+| `cloudflared` | Caddy's port for the sign-in API, matrix-mcp |
+| matrix-mcp | Tuwunel, the certificates of Access |
+| The node | Health checks |
+| The pod | DNS, the Worker's hostname, R2, `slack.com`, `*.slack.com`, `*.slack-edge.com` |
+
+Many customers share Cloudflare's addresses, so a rule by name alone does not
+limit traffic to the Worker. Cilium's `serverNames` can narrow it.
 
 ### Sign-in Worker
 
 It lives in infra. One Durable Object runs one sign-in at a time.
 
-| Path | Who may call it |
-| --- | --- |
-| The bridge's reports | Only the service token of the proxy |
-| `/mcp` | Only the owner, through the MCP Portal |
+| Path | Access application | Who may call it |
+| --- | --- | --- |
+| The whole hostname, for `/mcp` | One with Managed OAuth | Only the owner, through the MCP Portal |
+| The bridge's reports | A second one for this path, which answers 401 instead of redirecting | Only the proxy's service token |
 
-Each path has its own Access application, and the Worker checks the audience of
-each. No path is outside Access.
+The Worker checks the signature, issuer and audience on both. For reports it
+also compares `common_name` with the token's Client ID, and for `/mcp` it
+requires the owner's identity. `workers.dev` and preview URLs are off.
 
-1. A report of `BAD_CREDENTIALS` that a new sign-in can fix starts one. The
-   owner's agent starts the first sign-in of a workspace.
+It accepts every valid report, stores it and only then answers 2xx, because the
+bridge does not repeat a report after that. Before the first sign-in the bridge
+reports `UNCONFIGURED` and
+[does not finish starting](https://github.com/mautrix/go/blob/2c867a2/bridgev2/bridge.go#L449)
+until it gets a 2xx.
+
+1. A report of `BAD_CREDENTIALS` with `user_action: RELOGIN` starts a sign-in.
+   With `RESTART`, the account or the workspace is closed and a sign-in cannot
+   help. The owner's agent starts the first sign-in of a workspace.
 2. The Worker starts the bridge's email sign-in with the address from the vault.
 3. fumi hands over Slack's code. The Worker uses it only for the sign-in that it
    started, within 10 minutes and from Slack's authenticated domain. fumi offers
    the mail to the browser extension Pateat first, so that a fault here cannot
    stop the owner's own sign-ins.
 4. It picks the workspace whose domain matches exactly and sends the TOTP code
-   if the bridge asks for it.
+   if the bridge asks for it. If the address has only one workspace, the bridge
+   signs in to it without asking, so the Worker also compares the team ID in the
+   result.
 5. It stops and tells the owner after a CAPTCHA, single sign-on, an unknown step
    or the same step twice. It does not try again by itself, and signs in at most
    once a day per workspace.
@@ -84,7 +137,15 @@ It reaches this cluster like
 [the backup tokens of Vaultwarden](https://github.com/risu729/infra/blob/main/docs/adr/0018-nebus-r2-tokens.md):
 OpenTofu creates it, a workflow in infra replaces its secret and encrypts the
 new one for the cluster, and a PR adds the file here. It does not expire,
-because an expired token would silently stop the reports.
+because an expired token would silently stop the reports. For the same reason,
+Access's setting that disables unused service tokens stays off.
+
+- The first rotation ends the old secret at once, because that one is in
+  OpenTofu's state. Later ones can keep the old secret valid for a while.
+- After a rotation, change none of the token's settings in OpenTofu. The
+  provider would send the old `client_secret_version` again, and what Cloudflare
+  does then is not documented. A plan must show no change after the creation and
+  after the first rotation.
 
 ### Backup
 
@@ -93,32 +154,66 @@ checkpoint and the media in that order, encrypts them with a public key and
 sends them to R2. Copies are kept for 7 days. If new copies stop, the last good
 one must not expire.
 
+- The order matters. A message that arrives during a backup appears twice in
+  Matrix after a restore. In the opposite order it could be missing. Messages
+  that arrived after the backup are fetched from Slack again.
+- `SIGUSR2` makes Tuwunel write the checkpoint. The container that sends it
+  needs `shareProcessNamespace` and the same user ID as Tuwunel, so these two
+  can read each other's secrets. The bridge and the proxy have other user IDs.
+- A restore puts the files back and runs Tuwunel once with
+  `users clear-one-time-keys`. The Slack session continues without a new
+  sign-in.
+
+### CPU and memory
+
+Measured in the [trial](matrix-slack-trial.md#second-trial) on x86, not on this
+cluster:
+
+| Container | Idle | Loading 2 workspaces | Memory |
+| --- | --- | --- | --- |
+| Tuwunel | 2m | All it gets, 1 core | 46 MiB idle, 166 MiB loading |
+| mautrix-slack | under 1m | 0.3 core | 15 MiB idle, 56 MiB loading |
+| Caddy | under 1m | under 1m | 11 MiB |
+| matrix-mcp | 2m | not measured | about 100 MiB |
+
+Requests can stay low, but loading a workspace is slow with little CPU. Check
+the [free CPU](arc.md) on each node before choosing them.
+
 ## Changes in other repositories
 
 | Repository | Change |
 | --- | --- |
-| infra | The Worker, its hostname and Access applications, the service token and its workflow, the VPC service, matrix-mcp's hostname and Portal entry, the R2 bucket and its tokens |
+| infra | The Worker, its hostname and Access applications, the service token and the shared secret with their workflows, the VPC service, matrix-mcp's hostname, Access application and Portal entry, the R2 bucket and its tokens |
 | [recludat](https://github.com/risu729/recludat) | Allow the Worker to read the marked logins |
 | [fumi](https://github.com/risu729/fumi) | Register the Worker as a plugin after Pateat |
 
+### Permissions that the owner must approve
+
+- infra's token needs `Connectivity Directory Admin` to create the VPC service,
+  and its plan token `Connectivity Directory Read`. Admin covers every tunnel of
+  the account.
+- infra's token needs access to the new Worker, whose name the owner approves.
+- A separate permission to edit service tokens is probably not needed.
+  Cloudflare's API accepts `Zero Trust Write`, which infra's token has. This was
+  not tried.
+
 ## Order of work
 
-1. Test the email sign-in, the proxy, matrix-mcp and a restore with the stand-in
-   for Slack. The owner paused local tests on 2026-12-27 at 04:33 UTC (13:33
-   JST), so ask first.
-2. Prepare the PRs in each repository.
-3. Deploy, after the owner's approval.
-4. Sign in to one workspace, after the owner's approval. Watch it for a few days
+infra takes this over (owner, 2026-12-28 02:27 UTC (11:27 JST)), once the design
+and the trial results are merged.
+
+1. Prepare the PRs in each repository.
+2. Deploy, after the owner's approval. The Worker, Access and the service token
+   come before the pod, because the bridge waits for them.
+3. Sign in to one workspace, after the owner's approval. Watch it for a few days
    before adding others.
 
 LINE follows once Slack works.
 
 ## Open
 
-- How the owner signs in to matrix-mcp. Tuwunel would need an OpenID Connect
-  provider such as Access. Not tested.
 - How often Slack asks for a CAPTCHA from this cluster's addresses.
 - How the owner is told that a sign-in stopped.
-- Whether the Cloudflare provider's
-  [problem with existing service tokens](https://github.com/risu729/infra/blob/main/docs/deferred-adoption-options.md)
-  also affects a token that it created and a workflow rotated.
+- Which image runs the backup. It needs `sqlite3`, `age` and `rclone`.
+- The bridge reports a sign-out when its connection to Slack is refused. While
+  the connection stays open, refused API calls alone produce no report.

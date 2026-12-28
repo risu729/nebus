@@ -53,6 +53,8 @@ as a bearer token:
 - **Report of a sign-out.** The bridge sends it to a small proxy in its own pod.
   The proxy replaces the bearer token with an Access service token, so Access
   covers the whole hostname of the Worker.
+- **Agents.** They reach matrix-mcp through the MCP Portal. Its hostname is
+  behind Access, and the Matrix server has no public hostname.
 - **Backup.** A daily full copy to R2, encrypted before the upload.
 
 [Slack through Matrix](../matrix.md) holds the settings and the order of work.
@@ -67,11 +69,13 @@ to a real account. Each one is approved on its own.
 - Slack's tokens and the message text are readable in the volume.
 - A CAPTCHA or a workspace that requires single sign-on stops the automatic
   sign-in. The owner is told and decides what to do.
-- infra's Cloudflare token needs the permission to edit Access service tokens,
-  which covers every service token of the account.
+- infra's Cloudflare token needs `Connectivity Directory Admin`, which covers
+  every tunnel of the account. Creating and rotating the service token probably
+  works with the permissions it has.
 
 ## Verification
 
-The trial covered the bridge, Tuwunel and a sign-in with an invented token. The
-email sign-in, matrix-mcp, the proxy, the Worker and the backup are not tested
-yet.
+[Two trials](../matrix-slack-trial.md) with stand-ins for Slack, Access and the
+Worker covered the sign-in with an emailed code and TOTP, the reports,
+matrix-mcp, and a backup and restore. The real Slack, Access, Workers VPC, R2
+and this cluster were not used.
