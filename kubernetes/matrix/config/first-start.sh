@@ -28,7 +28,9 @@ chmod -R g+rwX "${new}"
 rm -rf /volume/tuwunel/* /volume/bridge/*
 mkdir -p /volume/tuwunel /volume/bridge
 mv "${new}/bridge/slack.db" /volume/bridge/
-# Last, because it marks the volume as in use.
+# Last, because it marks the volume as in use. A power loss must not keep only this.
+sync
 mv "${new}/tuwunel/db" /volume/tuwunel/
+sync
 rm -rf "${new}"
 echo "Restored ${RESTORE}"

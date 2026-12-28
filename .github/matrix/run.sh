@@ -51,10 +51,11 @@ start_tuwunel() {
 create_account() {
 	start_tuwunel "$1" --rm --env TUWUNEL_LOG=error \
 		--env TUWUNEL_ADMIN__EXECUTE_ERRORS_IGNORE=true "${tuwunel}" --maintenance \
-		--execute 'users create-user owner synthetic-owner' \
+		--execute "users create-user owner $2" \
+		--execute "users reset-password --no-logout-devices owner $2" \
 		--execute 'users clear-one-time-keys' --execute 'server shutdown' \
 		>"${work}/account.log" 2>&1
-	if grep -q synthetic-owner "${work}/account.log"; then
+	if grep -q "$2" "${work}/account.log"; then
 		echo 'Tuwunel printed the password' >&2
 		exit 1
 	fi
@@ -131,9 +132,9 @@ root --volume "${prefix}-data:/volumes/data" --volume "${prefix}-restored:/volum
 		chmod 0777 /shared /shared/bucket/nebus-matrix-backup
 		chown 10001:10001 /mcp
 		touch /shared/worker-down'
-create_account data
-# A later start must not fail or change the account.
-create_account data
+create_account data synthetic-first
+# A later start takes a changed password from the Secret.
+create_account data synthetic-owner
 
 checks keys
 aliases=()
@@ -219,7 +220,7 @@ root --volume "${prefix}-shared:/shared" "${caddy}" -c 'cat /shared/newest' >"${
 first_start "$(<"${work}/newest")"
 # The volume is in use now, so nothing happens.
 first_start ''
-create_account restored
+create_account restored synthetic-owner
 start_pod restored
 checks restored
 

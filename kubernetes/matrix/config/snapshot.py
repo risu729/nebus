@@ -1,7 +1,7 @@
 """Take a snapshot a day for upload.sh (docs/matrix.md#backup).
 
 A snapshot has the same folders as the volume. It lies on the volume, so Tuwunel's
-files are hard links and take no space of their own.
+files are hard links. They take space only once Tuwunel deletes its own.
 """
 
 import os
@@ -57,17 +57,19 @@ def copy_tuwunel(target):
 
 
 def snapshot(between=lambda: None):
-    new = SNAPSHOTS / ".new"
-    shutil.rmtree(new, ignore_errors=True)
+    new, old = SNAPSHOTS / ".new", SNAPSHOTS / ".old"
+    for folder in (new, old):
+        shutil.rmtree(folder, ignore_errors=True)
     new.mkdir(parents=True)
     # In this order no message can be missing after a restore.
     copy_bridge(new)
     between()
     copy_tuwunel(new)
-    old = list(SNAPSHOTS.glob("2*"))
+    before = list(SNAPSHOTS.glob("2*"))
     new.rename(SNAPSHOTS / time.strftime(NAME, time.gmtime()))
-    for folder in old:
-        shutil.rmtree(folder)
+    # upload.sh must never see a folder that is half deleted.
+    for folder in before:
+        shutil.rmtree(folder.rename(old))
 
 
 def is_due():

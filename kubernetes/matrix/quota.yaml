@@ -15,4 +15,4 @@ spec:
     requests.ephemeral-storage: 96Mi
     limits.cpu: 3700m
     limits.memory: 1472Mi
-    limits.ephemeral-storage: 384Mi
+    limits.ephemeral-storage: 896Mi

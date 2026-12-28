@@ -17,6 +17,19 @@ assertInactive(dir, objects, () => {});
 for (const { kind, metadata } of objects) {
   if (kind !== "Namespace") assert.equal(metadata.namespace, "matrix");
 }
+// Pods come only from the two workloads checked below.
+const count = (kind) => objects.filter((o) => o.kind === kind).length;
+assert.deepEqual([...new Set(objects.map((o) => o.kind))].sort(), [
+  "CiliumNetworkPolicy",
+  "ConfigMap",
+  "Deployment",
+  "Namespace",
+  "ResourceQuota",
+  "Secret",
+  "Service",
+  "StatefulSet",
+]);
+assert.deepEqual([count("StatefulSet"), count("Deployment")], [1, 1]);
 
 // Deleting either of these could take the volume with it.
 const server = find("StatefulSet", "matrix");
@@ -35,12 +48,14 @@ const amount = (value) => {
 };
 for (const { spec } of [server, mcp]) {
   assert.equal(spec.replicas, 1);
+  assert.deepEqual(spec.template.metadata.labels, spec.selector.matchLabels);
   const pod = spec.template.spec;
   assert.equal(pod.automountServiceAccountToken, false);
   assert.equal(pod.securityContext.runAsNonRoot, true);
-  for (const { image, securityContext } of [...pod.initContainers, ...pod.containers]) {
+  for (const { image, securityContext, envFrom } of [...pod.initContainers, ...pod.containers]) {
     assert.match(image, /@sha256:[0-9a-f]{64}$/);
     assert.equal(securityContext.readOnlyRootFilesystem, true);
+    assert.ok(!envFrom?.some((source) => source.secretRef));
   }
   // Kubernetes counts the larger of the init containers and the running pod.
   for (const type of ["requests", "limits"]) {
@@ -70,9 +85,38 @@ assert.equal(folders.upload.subPath, "snapshots");
 assert.equal(folders.upload.readOnly, true);
 assert.equal(folders.proxy, undefined);
 assert.equal(folders.snapshot.subPath, undefined);
-// Only the init container of matrix-mcp reads the password.
-assert.ok(JSON.stringify(mcp.spec.template.spec.initContainers).includes("/password"));
-assert.ok(!JSON.stringify(mcp.spec.template.spec.containers).includes("/password"));
+// Which container reads which Secret, from its environment or a volume.
+const secrets = {};
+for (const { metadata, spec } of [server, mcp]) {
+  const { initContainers, containers, volumes } = spec.template.spec;
+  for (const { name, env = [], volumeMounts } of [...initContainers, ...containers]) {
+    const mounted = volumeMounts.map((m) => {
+      const { secret } = volumes.find((v) => v.name === m.name) ?? {};
+      return secret && `${secret.secretName}/${m.subPath ?? secret.items?.[0].key ?? "*"}`;
+    });
+    const refs = env.map(({ valueFrom }) => valueFrom?.secretKeyRef);
+    const read = refs.map((ref) => ref && `${ref.name}/${ref.key}`);
+    const all = [...mounted, ...read].filter(Boolean).sort();
+    if (all.length) secrets[`${metadata.name}/${name}`] = all;
+  }
+}
+const backup = [
+  "backup-key/password",
+  "nebus-matrix-backup-write/access-key-id",
+  "nebus-matrix-backup-write/secret-access-key",
+];
+assert.deepEqual(secrets, {
+  "matrix/first-start": backup,
+  "matrix/account": ["matrix/owner-password", "matrix/registration.yaml"],
+  "matrix/tuwunel": ["matrix/registration.yaml"],
+  "matrix/slack": ["matrix/as-token", "matrix/hs-token", "nebus-matrix-sign-in/*"],
+  "matrix/proxy": ["nebus-matrix-report/client-id", "nebus-matrix-report/client-secret"],
+  "matrix/upload": backup,
+  "matrix-mcp/sign-in": ["matrix/owner-password"],
+});
+// At a lower level this container prints the password.
+const account = pod.initContainers.find((c) => c.name === "account");
+assert.equal(account.env.find((e) => e.name === "TUWUNEL_LOG").value, "error");
 
 // The owner's account must not control the bridge or the server.
 const config = objects.find((o) => o.kind === "ConfigMap" && o.data["slack.yaml"]).data;
@@ -92,64 +136,73 @@ assert.equal(bridge.appservice.hostname, "127.0.0.1");
 assert.equal(tuwunel.allow_federation, false);
 assert.equal(tuwunel.registration.grant_admin_to_first_user, false);
 assert.equal(config.RESTORE, "");
+assert.equal(config.RCLONE_CONFIG_BACKUP_TYPE, "crypt");
 assert.ok(Number(config.KEEP_DAYS) > 7, "The bucket refuses to delete newer files");
 
 // Who may connect, and where the pods may connect to.
-const ports = (rule) => rule.toPorts?.flatMap((p) => p.ports.map(({ port }) => port));
-const names = (list) => list.map((n) => n.matchName ?? n.matchPattern).sort();
-const cloudflared = {
+const toPorts = (...ports) => [
+  { ports: ports.map((port) => ({ port: String(port), protocol: "TCP" })) },
+];
+const endpoint = (matchLabels) => [{ matchLabels }];
+const app = (name) => ({ "app.kubernetes.io/name": name });
+const cloudflared = endpoint({
   "k8s:io.kubernetes.pod.namespace": "cloudflared",
   "k8s:app.kubernetes.io/name": "cloudflared",
-};
-const app = (name) => ({ "app.kubernetes.io/name": name });
-const origin = (rule) => rule.fromEntities ?? rule.fromEndpoints.map((e) => e.matchLabels);
-const policies = {
-  matrix: {
-    ingress: [
-      [["host"], ["8008", "29336"]],
-      [[app("matrix-mcp")], ["8008"]],
-      [[cloudflared], ["29336"]],
-    ],
-    hosts: [
-      "slack.com",
-      "*.slack.com",
-      "*.slack-edge.com",
-      new URL(pod.containers.find((c) => c.name === "proxy").env[0].value).hostname,
-      new URL(config.RCLONE_CONFIG_R2_ENDPOINT).hostname,
-    ],
-    inside: [],
-  },
-  "matrix-mcp": {
-    ingress: [
-      [["host"], ["8000"]],
-      [[cloudflared], ["8000"]],
-    ],
-    hosts: [
-      new URL(
-        mcp.spec.template.spec.containers[0].env.find((e) => e.name === "ACCESS_TEAM_URL").value,
-      ).hostname,
-    ],
-    inside: ["matrix.matrix.svc.cluster.local"],
-  },
-};
-assert.equal(objects.filter((o) => o.kind === "CiliumNetworkPolicy").length, 2);
-for (const [name, { ingress, hosts, inside }] of Object.entries(policies)) {
-  const { spec } = find("CiliumNetworkPolicy", name);
-  assert.deepEqual(spec.endpointSelector.matchLabels, app(name));
-  assert.deepEqual(
-    spec.ingress.map((rule) => [origin(rule), ports(rule)]),
-    ingress,
-  );
-  const [dns, ...rest] = spec.egress;
-  assert.equal(dns.toEndpoints[0].matchLabels["k8s:k8s-app"], "kube-dns");
-  assert.deepEqual(names(dns.toPorts[0].rules.dns), [...hosts, ...inside].sort());
-  const web = rest.filter((rule) => rule.toFQDNs);
-  assert.equal(web.length, 1);
-  assert.deepEqual(names(web[0].toFQDNs), [...hosts].sort());
-  assert.deepEqual(ports(web[0]), ["443"]);
-  const others = rest.filter((rule) => !rule.toFQDNs);
-  assert.deepEqual(
-    others.map((rule) => [rule.toEndpoints[0].matchLabels, ports(rule)]),
-    inside.length ? [[app("matrix"), ["8008"]]] : [],
-  );
-}
+});
+const names = (hosts) =>
+  hosts.map((host) => (host.includes("*") ? { matchPattern: host } : { matchName: host }));
+const dns = (hosts) => ({
+  toEndpoints: endpoint({
+    "k8s:io.kubernetes.pod.namespace": "kube-system",
+    "k8s:k8s-app": "kube-dns",
+  }),
+  toPorts: [
+    {
+      ports: ["UDP", "TCP"].map((protocol) => ({ port: "53", protocol })),
+      rules: { dns: names(hosts) },
+    },
+  ],
+});
+const web = (hosts) => ({ toFQDNs: names(hosts), toPorts: toPorts(443) });
+const value = (containers, name) =>
+  containers.flatMap((c) => c.env ?? []).find((e) => e.name === name).value;
+const host = (url) => new URL(url).hostname;
+
+assert.equal(count("CiliumNetworkPolicy"), 3);
+assert.deepEqual(find("CiliumNetworkPolicy", "default").spec, {
+  endpointSelector: {},
+  ingress: [{}],
+  egress: [{}],
+});
+const outside = [
+  "slack.com",
+  "*.slack.com",
+  "*.slack-edge.com",
+  host(value(pod.containers, "WORKER_ORIGIN")),
+  host(config.RCLONE_CONFIG_R2_ENDPOINT),
+];
+assert.deepEqual(find("CiliumNetworkPolicy", "matrix").spec, {
+  endpointSelector: { matchLabels: app("matrix") },
+  ingress: [
+    { fromEntities: ["host"], toPorts: toPorts(8008, 29336) },
+    { fromEndpoints: endpoint(app("matrix-mcp")), toPorts: toPorts(8008) },
+    { fromEndpoints: cloudflared, toPorts: toPorts(29336) },
+  ],
+  egress: [dns(outside), web(outside)],
+});
+const mcpContainers = mcp.spec.template.spec.containers;
+const team = host(value(mcpContainers, "ACCESS_TEAM_URL"));
+assert.deepEqual(find("CiliumNetworkPolicy", "matrix-mcp").spec, {
+  endpointSelector: { matchLabels: app("matrix-mcp") },
+  ingress: [
+    { fromEntities: ["host"], toPorts: toPorts(8000) },
+    { fromEndpoints: cloudflared, toPorts: toPorts(8000) },
+  ],
+  egress: [
+    dns(["matrix.matrix.svc.cluster.local", team]),
+    { toEndpoints: endpoint(app("matrix")), toPorts: toPorts(8008) },
+    web([team]),
+  ],
+});
+assert.deepEqual(server.spec.template.metadata.labels, app("matrix"));
+assert.deepEqual(mcp.spec.template.metadata.labels, app("matrix-mcp"));

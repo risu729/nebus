@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - quota.yaml
+  - default-policy.yaml
   - policy.yaml
   - matrix-mcp-policy.yaml
   - service.yaml

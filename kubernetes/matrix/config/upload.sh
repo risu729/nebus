@@ -15,6 +15,8 @@ send() {
 	tar -cf - -C "/snapshots/$1" . | tee /tmp/copy | rclone rcat "backup:${file}" || return 1
 	wait $!
 	rclone cat "backup:${file}" | sha256sum | cmp -s - /tmp/sum || return 1
+	# If a newer snapshot replaced this one, tar may have missed files.
+	[ -d "/snapshots/$1" ] || return 1
 	rclone rcat "backup:${file}.sha256" </tmp/sum || return 1
 	echo "Sent ${file}"
 }

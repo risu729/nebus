@@ -43,9 +43,13 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> proxy in the pod -> mautrix-sla
   from Slack is untrusted, so the agent's account gets no such rights. Tuwunel
   runs administrator commands at its start with `--execute` and at `SIGUSR2`
   without an account.
-- An init container creates the owner's account from the password in a Secret.
-  Later starts find the account and change nothing. Its log level is `error`,
-  because at `info` Tuwunel prints the password.
+- An init container creates the owner's account and gives it the password of the
+  Secret at every start. Its log level is `error`, because at `info` Tuwunel
+  prints the password. It ignores errors, because it cannot create the account
+  twice. If it fails for another reason, matrix-mcp cannot sign in.
+- To change a Secret, merge the new file and delete the pods that use it. They
+  read it only at their start. For the owner's password, delete the pod of
+  Tuwunel first and then the one of matrix-mcp.
 - The server name `matrix.risunosu.com` is part of every ID and cannot change
   later. It is only a name: nothing resolves it and it is not published.
 - Secrets are SOPS files.
@@ -75,7 +79,7 @@ also the only lock on this path: Access does not cover Workers VPC, and other
 Workers of the account that may use this tunnel could reach the port. A workflow
 in infra creates the secret, stores it in the Worker and prints it encrypted for
 this cluster. It never enters OpenTofu's state. To rotate it, run the workflow
-again and merge the new file.
+again, merge the new file and delete the pod. Sign-ins fail in between.
 
 ### matrix-mcp
 
@@ -166,6 +170,8 @@ new one for the cluster, and a PR adds the file here. It does not expire,
 because an expired token would silently stop the reports. For the same reason,
 Access's setting that disables unused service tokens stays off.
 
+- After the PR is merged, delete the pod so that the proxy reads the new secret.
+  The bridge repeats its reports until then.
 - The first rotation ends the old secret at once, because that one is in
   OpenTofu's state. Later ones can keep the old secret valid for a while.
 - After a rotation, change none of the token's settings in OpenTofu. The
@@ -182,11 +188,12 @@ not approved yet.
 
 1. [`snapshot.py`](../kubernetes/matrix/config/snapshot.py) copies the bridge's
    SQLite database, a Tuwunel checkpoint and the media, in that order, into a
-   folder of the volume. Tuwunel's files are hard links and need no space of
-   their own.
+   folder of the volume. Tuwunel's files are hard links. They take space only
+   for what Tuwunel replaces or deletes until the next day.
    - The order matters. A message that arrives during a backup appears twice in
      Matrix after a restore. In the opposite order it could be missing. Messages
-     that arrived after the backup are fetched from Slack again.
+     that arrived after the backup are fetched from Slack again, by default up
+     to 500 in each chat.
    - `SIGUSR2` makes Tuwunel write the checkpoint. The container that sends it
      needs `shareProcessNamespace` and the same user ID as Tuwunel, so these two
      can read each other's secrets. The others have user IDs of their own.
@@ -287,6 +294,12 @@ LINE follows once Slack works.
 
 - How often Slack asks for a CAPTCHA from this cluster's addresses.
 - How the owner is told that a sign-in stopped.
+- How full the 5 GB volume gets with a snapshot on it.
+- After a power loss, the bridge may remember a message that Tuwunel lost,
+  because neither writes every change to the disk at once. That message would
+  stay missing in Matrix.
+- The policy does not allow `slack-imgs.com`, so pictures that apps show inside
+  their messages may be missing.
 - Whether rclone's encryption and 7 days are right for the backup.
 - How the owner is told that backups stopped.
 - The bridge reports a sign-out when its connection to Slack is refused. While

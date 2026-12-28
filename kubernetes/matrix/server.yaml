@@ -107,8 +107,9 @@ spec:
             - name: tmp
               mountPath: /tmp
               subPath: first-start
-        # Create the owner's account. Later starts find it and change nothing.
-        # At this log level Tuwunel does not print the password.
+        # Create the owner's account and give it the password of the Secret.
+        # Later starts cannot create it again, so ignore errors. At this log
+        # level Tuwunel does not print the password.
         - name: account
           image: >-
             ghcr.io/matrix-construct/tuwunel:v2.1.1@sha256:9f6c4e472b63fb0be4c81ad346c32cd596adc9a4370e7b455a7d4c481d869c42
@@ -116,6 +117,8 @@ spec:
             - --maintenance
             - --execute
             - users create-user owner $(OWNER_PASSWORD)
+            - --execute
+            - users reset-password --no-logout-devices owner $(OWNER_PASSWORD)
             - --execute
             - users clear-one-time-keys
             - --execute
@@ -222,6 +225,9 @@ spec:
             - --config=/config/slack.yaml
           workingDir: /tmp
           env:
+            # Each larger file from Slack is stored here on its way to Tuwunel.
+            - name: TMPDIR
+              value: /files
             - name: BRIDGE_APPSERVICE__AS_TOKEN_FILE
               value: /matrix/as-token
             - name: BRIDGE_APPSERVICE__HS_TOKEN_FILE
@@ -243,7 +249,7 @@ spec:
             limits:
               cpu: 500m
               memory: 256Mi
-              ephemeral-storage: 64Mi
+              ephemeral-storage: 576Mi
           volumeMounts:
             - name: data
               mountPath: /data
@@ -264,6 +270,8 @@ spec:
             - name: tmp
               mountPath: /tmp
               subPath: slack
+            - name: files
+              mountPath: /files
         - name: proxy
           image: >-
             docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
@@ -399,6 +407,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: files
+          emptyDir:
+            sizeLimit: 512Mi
         - name: config
           configMap:
             name: config
