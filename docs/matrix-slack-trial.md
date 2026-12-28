@@ -274,12 +274,28 @@ started from the copy.
 
 Both offered 43 tools. Listing rooms, reading and sending worked in both, and a
 sent message reached the stand-in for Slack. Two workspaces can have channels
-with the same name, and the list of rooms does not say which workspace a room is
+with the same name, and the list of rooms did not say which workspace a room is
 in.
 
-In the mode for one user, `matrix_send_message` can attach a file from the
-container, so an agent could read the Matrix token there. The token gives
-nothing that the agent does not already have.
+**The mode for one user can send a message to the wrong room.** It gives each
+room a short number and keeps the numbers in a file. Every call reads that file
+at its start, and a call that returns rooms or messages overwrites it later. On
+2026-12-28 at about 03:07 UTC (12:07 JST) two calls at the same time, for two
+rooms without a number, both got the number 1. A message to room 1 then went to
+the second room, although the agent had been told that it was the first
+([id_state.py](https://github.com/mindroom-ai/matrix-mcp/blob/f85f3f3/src/matrix_mcp/id_state.py#L45-L78),
+version 0.13.1, with a stand-in for the Matrix server).
+
+[serve_matrix_mcp.py](../.github/matrix/serve_matrix_mcp.py) therefore uses the
+tools of the HTTP mode, which take only full room IDs, for the one account. They
+also cannot attach a file from the container. The trial was repeated with it on
+the same day:
+
+- It refuses a number and a file path.
+- Channels and direct messages with the same name in both workspaces have
+  different names in Matrix.
+- After a second sign-in the token of the first one is refused. Tuwunel 2.1.1
+  does not do this by itself, not even for the same device ID.
 
 ### CPU and memory of the second trial
 

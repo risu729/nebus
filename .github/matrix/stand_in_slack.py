@@ -367,7 +367,8 @@ class Handler(BaseHTTPRequestHandler):
         query = dict(urllib.parse.parse_qsl(url.query))
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         content_type = self.headers.get("Content-Type", "")
-        if "json" in content_type:
+        # The bridge sends some JSON without a content type.
+        if "json" in content_type or raw.startswith(b"{"):
             query |= json.loads(raw or b"{}")
         elif "multipart" in content_type:
             head = f"Content-Type: {content_type}\r\n\r\n".encode()

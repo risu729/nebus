@@ -10,6 +10,8 @@ import urllib.parse
 from pathlib import Path
 
 import httpx
+from fastmcp import Client
+from fastmcp.client.transports import StreamableHttpTransport
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 from shared import totp
@@ -96,14 +98,19 @@ def states():
     return {login["id"]: login.get("state", {}).get("state_event") for login in logins}
 
 
-def matrix(user="owner"):
-    body = {
-        "type": "m.login.password",
-        "identifier": {"type": "m.id.user", "user": user},
-        "password": f"synthetic-{user}",
-    }
-    token = httpx.post(f"{MATRIX}/v3/login", json=body).json()["access_token"]
-    return httpx.Client(headers={"Authorization": f"Bearer {token}"}, timeout=60)
+def matrix():
+    # Tuwunel limits how often an account signs in, so the steps share one session.
+    file = SHARED / "owner-token"
+    if not file.exists():
+        body = {
+            "type": "m.login.password",
+            "identifier": {"type": "m.id.user", "user": "owner"},
+            "password": Path("/work/owner-password").read_text().strip(),
+        }
+        answer = httpx.post(f"{MATRIX}/v3/login", json=body).raise_for_status()
+        file.write_text(answer.json()["access_token"])
+    headers = {"Authorization": f"Bearer {file.read_text()}"}
+    return httpx.Client(headers=headers, timeout=60)
 
 
 def messages(client):
@@ -135,7 +142,9 @@ def sent():
 def send(client, text):
     before = sent()
     room = next(
-        room for room, name in messages(client)[1].items() if name == "#channel-1"
+        room
+        for room, name in messages(client)[1].items()
+        if name == "#channel-1 (Team One)"
     )
     path = f"{MATRIX}/v3/rooms/{urllib.parse.quote(room)}/send/m.room.message"
     body = {"msgtype": "m.text", "body": text}
@@ -246,24 +255,30 @@ def step_keys():
     )
 
 
+def access_token(signer=None, **changes):
+    now = int(time.time())
+    claims = {
+        "iss": "http://access.test:8080",
+        "aud": ["trial"],
+        "sub": "owner",
+        "iat": now,
+        "exp": now + 300,
+    }
+    key = signer or RSAKey.import_key(json.loads((SHARED / "key.json").read_text()))
+    return jwt.encode({"alg": "RS256", "kid": "trial"}, claims | changes, key)
+
+
+def tools():
+    headers = {"Cf-Access-Jwt-Assertion": access_token()}
+    return Client(StreamableHttpTransport(MCP, headers=headers))
+
+
+async def list_rooms(client):
+    answer = await client.call_tool("matrix_list_rooms", {})
+    return answer.structured_content["result"]
+
+
 def step_mcp():
-    from fastmcp import Client
-    from fastmcp.client.transports import StreamableHttpTransport
-
-    key = RSAKey.import_key(json.loads((SHARED / "key.json").read_text()))
-    other = RSAKey.generate_key(2048)
-
-    def token(signer=key, **changes):
-        now = int(time.time())
-        claims = {
-            "iss": "http://access.test:8080",
-            "aud": ["trial"],
-            "sub": "owner",
-            "iat": now,
-            "exp": now + 300,
-        }
-        return jwt.encode({"alg": "RS256", "kid": "trial"}, claims | changes, signer)
-
     def status(**headers):
         initialize = {
             "jsonrpc": "2.0",
@@ -288,42 +303,78 @@ def step_mcp():
             return False
 
     wait("matrix-mcp refuses a request without a JWT", ready)
-    check("it accepts a valid JWT", status(Cf_Access_Jwt_Assertion=token()) == 200)
+    check(
+        "it accepts a valid JWT", status(Cf_Access_Jwt_Assertion=access_token()) == 200
+    )
     refused = {
-        "wrong audience": token(aud=["other"]),
-        "wrong issuer": token(iss="http://other.test"),
-        "expired": token(exp=int(time.time()) - 60),
-        "wrong key": token(other),
+        "wrong audience": access_token(aud=["other"]),
+        "wrong issuer": access_token(iss="http://other.test"),
+        "expired": access_token(exp=int(time.time()) - 60),
+        "wrong key": access_token(RSAKey.generate_key(2048)),
     }
     for name, value in refused.items():
         check(f"it refuses a JWT: {name}", status(Cf_Access_Jwt_Assertion=value) == 401)
     check(
         "it ignores the client's own header",
-        status(Authorization=f"Bearer {token()}") == 401,
+        status(Authorization=f"Bearer {access_token()}") == 401,
     )
 
     async def use_tools():
-        transport = StreamableHttpTransport(
-            MCP, headers={"Cf-Access-Jwt-Assertion": token()}
-        )
-        async with Client(transport) as client:
-            rooms = (
-                await client.call_tool("matrix_list_rooms", {})
-            ).structured_content["result"]
-            room = next(r for r in rooms if r["name"] == "#channel-1")
+        async with tools() as client:
+            start = time.monotonic()
+            # Direct messages get the person's name a little later.
+            rooms = await list_rooms(client)
+            while not all(room["name"] for room in rooms):
+                assert time.monotonic() - start < 30, "timed out: a room has no name"
+                await asyncio.sleep(0.5)
+                rooms = await list_rooms(client)
+            names = [room["name"] for room in rooms]
+            check("no two rooms have the same name", len(set(names)) == len(names))
+            for name in ("user1 (Team One)", "user1 (Team Two)"):
+                check(f"a direct message is called {name}", name in names)
+            check("rooms have no number", not any(room["id"] for room in rooms))
+            room = next(r for r in rooms if r["name"] == "#channel-1 (Team One)")
             read = await client.call_tool(
-                "matrix_read_room_recent", {"room_id": room["id"], "limit": 5}
+                "matrix_read_room_recent", {"room_id": room["room_id"], "limit": 50}
             )
             check(
-                "an agent reads messages", len(read.structured_content["result"]) == 5
+                "an agent reads messages", len(read.structured_content["result"]) >= 5
             )
-            await client.call_tool(
-                "matrix_send_message", {"room_id": room["id"], "body": "MCPからの投稿"}
-            )
+            message = {"room_id": room["room_id"], "body": "MCPからの投稿"}
+            for name, wrong in {
+                "a room number": {"room_id": 1},
+                "a file of the container": {"file_path": "/etc/hostname"},
+            }.items():
+                answer = await client.call_tool(
+                    "matrix_send_message", message | wrong, raise_on_error=False
+                )
+                check(f"it refuses {name}", answer.is_error)
+            await client.call_tool("matrix_send_message", message)
 
     before = sent()
     asyncio.run(use_tools())
     wait("a message from an agent reaches Slack", lambda: sent() == before + 1)
+
+
+def step_mcp_restarted():
+    def ready():
+        try:
+            return httpx.post(MCP).status_code == 401
+        except httpx.TransportError:
+            return False
+
+    wait("matrix-mcp starts again", ready)
+    old = json.loads((SHARED / "old-session.json").read_text())["access_token"]
+    answer = httpx.get(
+        f"{MATRIX}/v3/account/whoami", headers={"Authorization": f"Bearer {old}"}
+    )
+    check("the token of the start before is refused", answer.status_code == 401)
+
+    async def use_tools():
+        async with tools() as client:
+            check("the new one works", len(await list_rooms(client)) > 0)
+
+    asyncio.run(use_tools())
 
 
 def step_during_backup():

@@ -75,6 +75,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=slack.com \
 	-addext 'subjectAltName=DNS:slack.com,DNS:*.slack.com' \
 	-keyout "${work}/ca.key" -out "${work}/ca.pem" 2>/dev/null
 cp Caddyfile tuwunel.toml ./*.py backup.sh "${work}/"
+echo synthetic-owner >"${work}/owner-password"
 chmod -R a+rX "${work}"
 
 # The bridge's configuration, its registration and the two accounts.
@@ -113,18 +114,29 @@ run --detach --network-alias access.test --user 0 --volume "${prefix}-shared:/sh
 start_pod "${prefix}-tuwunel" "${prefix}-bridge"
 checks start sign_in api messages sign_out
 
-# matrix-mcp signs in once and keeps its token on the volume.
 matrix_mcp() {
 	run --user 10001:10001 "${restricted[@]}" --network-alias mcp.test \
-		--volume "${prefix}-mcp:/config" --env HOME=/tmp --env XDG_CONFIG_HOME=/config "$@"
+		--volume "${prefix}-mcp:/config" --env XDG_CONFIG_HOME=/config "$@"
 }
-matrix_mcp --rm --entrypoint matrix-mcp "${mcp}" auth password \
-	http://pod.test:8008 @owner:matrix.test --password synthetic-owner >/dev/null 2>&1
-matrix_mcp --detach --env ACCESS_TEAM_URL=http://access.test:8080 \
-	--env ACCESS_AUDIENCE=trial --entrypoint python "${mcp}" /work/serve_matrix_mcp.py >/dev/null
+sign_in_matrix_mcp() {
+	matrix_mcp --rm --env MATRIX_URL=http://pod.test:8008 --env MATRIX_USER=owner \
+		--env MATRIX_PASSWORD_FILE=/work/owner-password --entrypoint python \
+		"${mcp}" /work/sign_in_matrix_mcp.py
+}
+serve_matrix_mcp() {
+	matrix_mcp --detach --env ACCESS_TEAM_URL=http://access.test:8080 \
+		--env "ACCESS_AUDIENCE=$1" "${@:2}" --entrypoint python \
+		"${mcp}" /work/serve_matrix_mcp.py >/dev/null
+}
+sign_in_matrix_mcp
+serve_matrix_mcp trial --name "${prefix}-mcp"
 checks mcp
-matrix_mcp --detach --name "${prefix}-no-audience" --env ACCESS_TEAM_URL=http://access.test:8080 \
-	--env ACCESS_AUDIENCE= --entrypoint python "${mcp}" /work/serve_matrix_mcp.py >/dev/null
+root --volume "${prefix}-mcp:/config" --volume "${prefix}-shared:/shared" "${caddy}" -c \
+	'cp /config/matrix-mcp/config.json /shared/old-session.json'
+sign_in_matrix_mcp
+docker restart "${prefix}-mcp" >/dev/null
+checks mcp_restarted
+serve_matrix_mcp '' --name "${prefix}-no-audience"
 result=$(timeout 20 docker wait "${prefix}-no-audience")
 if [[ ${result} != 1 ]]; then
 	echo 'matrix-mcp must not start without an audience' >&2
