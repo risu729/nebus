@@ -38,8 +38,9 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> proxy in the pod -> mautrix-sla
 
 ### Proxy
 
-[Caddy](https://caddyserver.com/) with a configuration file and no code of our
-own. It has two jobs.
+[Caddy](https://caddyserver.com/) with a
+[configuration file](../.github/matrix/Caddyfile) and no code of our own. It has
+two jobs.
 
 **Reports of the bridge.** The bridge posts each change of its state to
 `homeserver.status_endpoint` and repeats it until it is accepted. Caddy listens
@@ -65,9 +66,9 @@ again and merge the new file.
 ### matrix-mcp
 
 It runs as its own Deployment, because it takes requests from outside. It uses
-its mode for one user, with the owner's Matrix token, and a short start script
-serves it over HTTP and accepts only requests with a valid Access JWT for its
-application.
+its mode for one user, with the owner's Matrix token, and a
+[short start script](../.github/matrix/serve_matrix_mcp.py) serves it over HTTP
+and accepts only requests with a valid Access JWT for its application.
 
 - Its whole hostname is behind Access with Managed OAuth, like the owner's other
   MCP servers. The Portal signs in to Access, not to matrix-mcp.

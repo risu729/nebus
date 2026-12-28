@@ -1,0 +1,44 @@
+# The proxy beside the bridge (docs/matrix.md#proxy).
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# Reports of the bridge, to the sign-in Worker.
+# No host name here: Caddy answers 200 to a host it does not know.
+http://:9100 {
+	bind 127.0.0.1
+	@report {
+		method POST
+		path /
+	}
+	handle @report {
+		rewrite * {$REPORT_PATH}
+		reverse_proxy {$WORKER_ORIGIN} {
+			header_up Host {upstream_hostport}
+			header_up -Authorization
+			header_up CF-Access-Client-Id {$CF_ACCESS_CLIENT_ID}
+			header_up CF-Access-Client-Secret {$CF_ACCESS_CLIENT_SECRET}
+			# The bridge follows redirects and would take a login page as success.
+			@refused status 1xx 3xx 4xx 5xx
+			handle_response @refused {
+				respond 502
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+
+# The part of the bridge's API that the sign-in Worker uses.
+http://:29336 {
+	@signin path /_matrix/provision/v3/whoami /_matrix/provision/v3/login/*
+	handle @signin {
+		reverse_proxy 127.0.0.1:29335
+	}
+	handle {
+		respond 404
+	}
+}
