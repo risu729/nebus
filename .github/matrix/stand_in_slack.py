@@ -1,6 +1,7 @@
 """Local stand-in for Slack with invented users, messages and codes."""
 
 import base64
+import contextlib
 import email
 import hashlib
 import json
@@ -146,7 +147,8 @@ def control(name, query):
                 revoked.add(token)
         for connection, token in list(sockets.items()):
             if token in revoked:
-                connection.shutdown(2)
+                with contextlib.suppress(OSError):  # It may have closed by itself.
+                    connection.shutdown(2)
     elif name == "message":
         push(
             {
