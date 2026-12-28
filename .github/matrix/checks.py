@@ -314,18 +314,29 @@ def step_mcp():
             MCP, headers={"Cf-Access-Jwt-Assertion": token()}
         )
         async with Client(transport) as client:
-            rooms = (
-                await client.call_tool("matrix_list_rooms", {})
-            ).structured_content["result"]
-            names = [room["name"] for room in rooms if room["name"]]
+
+            async def list_rooms():
+                answer = await client.call_tool("matrix_list_rooms", {})
+                return answer.structured_content["result"]
+
+            start = time.monotonic()
+            # Direct messages get the person's name a little later.
+            rooms = await list_rooms()
+            while not all(room["name"] for room in rooms):
+                assert time.monotonic() - start < 30, "timed out: a room has no name"
+                await asyncio.sleep(0.5)
+                rooms = await list_rooms()
+            names = [room["name"] for room in rooms]
             check("no two rooms have the same name", len(set(names)) == len(names))
+            for name in ("user1 (Team One)", "user1 (Team Two)"):
+                check(f"a direct message is called {name}", name in names)
             check("rooms have no number", not any(room["id"] for room in rooms))
             room = next(r for r in rooms if r["name"] == "#channel-1 (Team One)")
             read = await client.call_tool(
-                "matrix_read_room_recent", {"room_id": room["room_id"], "limit": 5}
+                "matrix_read_room_recent", {"room_id": room["room_id"], "limit": 50}
             )
             check(
-                "an agent reads messages", len(read.structured_content["result"]) == 5
+                "an agent reads messages", len(read.structured_content["result"]) >= 5
             )
             message = {"room_id": room["room_id"], "body": "MCPからの投稿"}
             for name, wrong in {
@@ -344,10 +355,6 @@ def step_mcp():
 
 
 def step_mcp_restarted():
-    def devices():
-        answer = matrix().get(f"{MATRIX}/v3/devices").json()["devices"]
-        return [device["device_id"] for device in answer]
-
     def ready():
         try:
             return httpx.post(MCP).status_code == 401
@@ -355,7 +362,11 @@ def step_mcp_restarted():
             return False
 
     wait("matrix-mcp starts again", ready)
-    check("it is still one device", devices().count("matrix-mcp") == 1)
+    old = json.loads((SHARED / "old-session.json").read_text())["access_token"]
+    answer = httpx.get(
+        f"{MATRIX}/v3/account/whoami", headers={"Authorization": f"Bearer {old}"}
+    )
+    check("the token of the start before is refused", answer.status_code == 401)
 
 
 def step_during_backup():

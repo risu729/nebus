@@ -1,11 +1,10 @@
 # Serve matrix-mcp for the owner's one Matrix account over HTTP and accept only
-# requests that carry a valid Access JWT for this application.
+# requests that carry a valid Access JWT for this application. sign_in_matrix_mcp.py
+# saves the token first.
 import os
 import sys
 from contextlib import asynccontextmanager
-from pathlib import Path
 
-import httpx
 import uvicorn
 from fastmcp import FastMCP
 from fastmcp.server.auth.providers.jwt import JWTVerifier
@@ -56,25 +55,6 @@ class OwnerTools(HostedMatrixTools):
             await driver.close()
 
 
-def sign_in():
-    """Signing in again with the same device ID replaces the token of the last start."""
-    homeserver = os.environ["MATRIX_URL"]
-    session = httpx.post(
-        f"{homeserver}/_matrix/client/v3/login",
-        json={
-            "type": "m.login.password",
-            "identifier": {"type": "m.id.user", "user": os.environ["MATRIX_USER"]},
-            "password": Path(os.environ["MATRIX_PASSWORD_FILE"]).read_text().strip(),
-            "device_id": "matrix-mcp",
-        },
-        timeout=30,
-    )
-    session.raise_for_status()
-    fields = ("user_id", "device_id", "access_token")
-    answer = session.json()
-    return MatrixMCPConfig(homeserver=homeserver, **{k: answer[k] for k in fields})
-
-
 team = os.environ["ACCESS_TEAM_URL"]
 audience = os.environ["ACCESS_AUDIENCE"]
 # JWTVerifier skips the check of an empty issuer or audience.
@@ -91,7 +71,7 @@ server = FastMCP(
         jwks_uri=f"{team}/cdn-cgi/access/certs", issuer=team, audience=audience
     ),
 )
-tools = OwnerTools(sign_in())
+tools = OwnerTools(MatrixMCPConfig.load())
 register_core_tools(server, tools)
 register_room_profile_tools(server, tools)
 register_conversation_tools(server, ConversationTools(tools.client))

@@ -25,9 +25,9 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> proxy in the pod -> mautrix-sla
 - All containers run without root, without capabilities and with a read-only
   root filesystem. The bridge starts as `mautrix-slack -n -c <file>`, because
   the image's own start script needs root and rewrites the configuration.
-- The name of each bridged room ends with its workspace
-  (`channel_name_template`), because two workspaces can have channels with the
-  same name.
+- The names of channels and people end with the workspace
+  (`channel_name_template` and `displayname_template`), because two workspaces
+  can have the same ones. A direct message takes the name of the person.
 - Tuwunel and the bridge talk over localhost. The bridge's port is not open to
   other pods.
 - Federation and registration are off. Only the owner is under the bridge's
@@ -69,9 +69,9 @@ again and merge the new file.
 ### matrix-mcp
 
 It runs as its own Deployment, because it takes requests from outside. A
-[short start script](../.github/matrix/serve_matrix_mcp.py) serves its tools
-over HTTP for the owner's Matrix account alone and accepts only requests with a
-valid Access JWT for its application.
+[short script](../.github/matrix/serve_matrix_mcp.py) serves its tools over HTTP
+for the owner's Matrix account alone and accepts only requests with a valid
+Access JWT for its application.
 
 - Its whole hostname is behind Access with Managed OAuth, like the owner's other
   MCP servers. The Portal signs in to Access, not to matrix-mcp.
@@ -83,11 +83,14 @@ valid Access JWT for its application.
   give each room a short number, and two calls at the same time can
   [give two rooms the same one](matrix-slack-trial.md#matrix-mcp). A message
   could then go to the wrong person.
-- It signs in with the password at every start, always as the device
-  `matrix-mcp`, and keeps the token in memory. It needs no volume. After Tuwunel
-  is restored from a backup, restart it.
+- An init container [signs in](../.github/matrix/sign_in_matrix_mcp.py) and
+  leaves the token on a volume in memory. Only this container mounts the
+  password, which can also remove devices. It signs out the devices of earlier
+  starts, because their tokens never expire.
+- One replica with `strategy: Recreate`, because a new pod signs the old one
+  out. After Tuwunel is restored from a backup, replace the pod.
 - Tuwunel allows an account five sign-ins at once and then one about every five
-  and a half minutes. Only many restarts in a row would reach that.
+  and a half minutes. Only many new pods in a row would reach that.
 
 ### Network
 

@@ -29,8 +29,10 @@ config["appservice"].update(
 config["provisioning"].update(
     shared_secret="synthetic-shared-secret", allow_matrix_auth=False
 )
-# Two workspaces can have channels with the same name.
-config["network"]["channel_name_template"] += " ({{.Team.Name}})"
+# Two workspaces can have channels or people with the same name. A direct message
+# takes the name of the person.
+for name in ("channel_name_template", "displayname_template"):
+    config["network"][name] += " ({{.Team.Name}})"
 config["backfill"]["enabled"] = True
 config["logging"] = {
     "min_level": "debug",
