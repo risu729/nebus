@@ -204,6 +204,13 @@ the first trial left out. Stand-ins replaced Slack, Access, the Worker, the mail
 and the vault, with invented accounts and secrets. The names of Slack's servers
 pointed to the stand-in. **No real account was used.**
 
+[`.github/matrix/run.sh`](../.github/matrix/run.sh) repeats the trial with
+Docker in under a minute and removes everything it created. It covers all
+results below except CPU, memory, encryption of the archive, following the
+redirect, refused API calls and matrix-mcp's own HTTP mode. These were checked
+by hand. It starts from a small history of 6 channels and 2 direct messages in
+each workspace.
+
 | Program | Version | Image digest (`sha256:`) |
 | --- | --- | --- |
 | Tuwunel | 2.1.1 | `9f6c4e472b63fb0be4c81ad346c32cd596adc9a4370e7b455a7d4c481d869c42` |

@@ -1,0 +1,376 @@
+"""Checks of the trial. `run.sh` calls each step by name."""
+
+import asyncio
+import json
+import re
+import ssl
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+
+import httpx
+from joserfc import jwt
+from joserfc.jwk import RSAKey
+from shared import totp
+
+SHARED = Path("/shared")
+OWNER = "@owner:matrix.test"
+API = "http://pod.test:29336/_matrix/provision/v3"
+MATRIX = "http://pod.test:8008/_matrix/client"
+MCP = "http://mcp.test:8000/mcp"
+bridge = httpx.Client(
+    headers={"Authorization": "Bearer synthetic-shared-secret"},
+    params={"user_id": OWNER},
+    timeout=60,
+)
+slack = httpx.Client(verify=ssl.create_default_context(cafile="/work/ca.pem"))
+
+
+def control(name, **query):
+    slack.get(f"https://slack.com/_control/{name}", params=query).raise_for_status()
+
+
+def wait(description, condition, seconds=30):
+    start = time.monotonic()
+    while not (result := condition()):
+        assert time.monotonic() - start < seconds, f"timed out: {description}"
+        time.sleep(0.2)
+    print(f"ok  {description} ({time.monotonic() - start:.1f} s)", flush=True)
+    return result
+
+
+def check(description, condition):
+    assert condition, description
+    print(f"ok  {description}", flush=True)
+
+
+def reports():
+    file = SHARED / "reports.jsonl"
+    return (
+        [json.loads(line) for line in file.read_text().splitlines()]
+        if file.exists()
+        else []
+    )
+
+
+def sign_in(domain, code=None, pin=None):
+    """Do the Worker's part. Returns the login ID, or why it stopped."""
+    step = bridge.post(f"{API}/login/start/email", json={}).json()
+    seen = set()
+    while step["type"] == "user_input":
+        name = step["step_id"].rsplit(".", 1)[1]
+        if name in seen:
+            return f"repeated {name}"
+        seen.add(name)
+        match name:
+            case "enter_email":
+                answer = {"email": "owner@example.test"}
+            case "enter_email_code":
+                answer = {"code": code or (SHARED / "mail").read_text()}
+            case "select_workspace":
+                options = step["user_input"]["fields"][0]["options"]
+                [workspace] = [
+                    o for o in options if o.endswith(f"({domain}.slack.com)")
+                ]
+                answer = {"workspace": workspace}
+            case "two_factor":
+                answer = {"two_factor_code": pin or totp()}
+            case _:
+                return f"unknown {name}"
+        path = f"{API}/login/step/{step['login_id']}/{step['step_id']}/user_input"
+        step = bridge.post(path, json=answer).raise_for_status().json()
+    if step["type"] == "complete":
+        return step["complete"]["user_login_id"]
+    return step["step_id"].rsplit(".", 1)[1]
+
+
+def states():
+    logins = bridge.get(f"{API}/whoami").json().get("logins") or []
+    return {login["id"]: login.get("state", {}).get("state_event") for login in logins}
+
+
+def matrix(user="owner"):
+    body = {
+        "type": "m.login.password",
+        "identifier": {"type": "m.id.user", "user": user},
+        "password": f"synthetic-{user}",
+    }
+    token = httpx.post(f"{MATRIX}/v3/login", json=body).json()["access_token"]
+    return httpx.Client(headers={"Authorization": f"Bearer {token}"}, timeout=60)
+
+
+def messages(client):
+    """Return the text and room of every message, and the name of each room."""
+    limit = json.dumps({"room": {"timeline": {"limit": 100}}})
+    sync = client.get(
+        f"{MATRIX}/v3/sync", params={"timeout": 0, "filter": limit}
+    ).json()
+    found, names = [], {}
+    for room, data in sync.get("rooms", {}).get("join", {}).items():
+        parts = (data.get("state", {}), data.get("timeline", {}))
+        for event in (e for part in parts for e in part.get("events", [])):
+            if event["type"] == "m.room.name":
+                names[room] = event["content"].get("name")
+            if event["type"] == "m.room.message":
+                found.append((room, event["content"]))
+    return found, names
+
+
+def count(client, text):
+    return sum(content.get("body") == text for _, content in messages(client)[0])
+
+
+def sent():
+    lines = (SHARED / "slack.jsonl").read_text().splitlines()
+    return sum(json.loads(line)["method"] == "chat.postMessage" for line in lines)
+
+
+def send(client, text):
+    before = sent()
+    room = next(
+        room for room, name in messages(client)[1].items() if name == "#channel-1"
+    )
+    path = f"{MATRIX}/v3/rooms/{urllib.parse.quote(room)}/send/m.room.message"
+    body = {"msgtype": "m.text", "body": text}
+    client.put(f"{path}/{time.time()}", json=body).raise_for_status()
+    wait("a message from Matrix reaches Slack", lambda: sent() == before + 1)
+
+
+def step_start():
+    """The bridge waits for the first accepted report before it finishes starting."""
+    wait("the bridge reports while the Worker is down", reports)
+    check("the report is not accepted", not reports()[-1]["accepted"])
+    (SHARED / "worker-down").unlink()
+    first = wait(
+        "it repeats the report", lambda: [r for r in reports() if r["accepted"]]
+    )
+    check("the first state is UNCONFIGURED", first[0]["state"] == "UNCONFIGURED")
+
+
+def step_sign_in():
+    check(
+        "a wrong emailed code stops",
+        sign_in("team-one", code="AAA-AAA") == "repeated enter_email_code",
+    )
+    check(
+        "a wrong TOTP stops", sign_in("team-one", pin="000000") == "repeated two_factor"
+    )
+    check(
+        "single sign-on needs a browser", sign_in("team-three") == "workspace_browser"
+    )
+    control("captcha", on="1")
+    check("a CAPTCHA needs a browser", sign_in("team-one") == "email_captcha")
+    control("captcha", on="0")
+    check("a workspace with TOTP signs in", sign_in("team-one") == "T1-U0")
+    check("a workspace without TOTP signs in", sign_in("team-two") == "T2-U0")
+    wait("both are connected", lambda: set(states().values()) == {"CONNECTED"})
+
+
+def step_api():
+    def status(method, path, **kwargs):
+        return bridge.request(method, f"{API}/{path}", **kwargs).status_code
+
+    check("whoami is open", status("GET", "whoami") == 200)
+    wrong = {"Authorization": "Bearer wrong"}
+    check("it needs the shared secret", status("GET", "whoami", headers=wrong) == 401)
+    for path in ("logout/T1-U0", "create_dm/U1", "login%2f..%2flogout/T1-U0"):
+        check(f"{path} is closed", status("POST", path) == 404)
+    check("both are still signed in", len(states()) == 2)
+    for port in (9100, 29335):
+        try:
+            httpx.get(f"http://pod.test:{port}/")
+        except httpx.ConnectError:
+            print(f"ok  port {port} is closed to other pods")
+        else:
+            raise AssertionError(f"port {port} is open")
+
+
+def step_messages():
+    client = matrix()
+    wait("the history arrives", lambda: count(client, "履歴 C1 59") == 2)
+    control("image", team="T1", channel="C1")
+    images = wait(
+        "an image arrives",
+        lambda: [c for _, c in messages(client)[0] if c["msgtype"] == "m.image"],
+    )
+    media = images[0]["url"].removeprefix("mxc://")
+    check(
+        "it can be downloaded",
+        client.get(f"{MATRIX}/v1/media/download/{media}").content.startswith(
+            b"\x89PNG"
+        ),
+    )
+    send(client, "Matrixからの返信")
+
+
+def step_sign_out():
+    before = len(reports())
+    control("revoke", team="T1")
+    bad = wait(
+        "a sign-out is reported",
+        lambda: [r for r in reports()[before:] if r["state"] == "BAD_CREDENTIALS"],
+    )
+    check(
+        "it names the login and the action",
+        (bad[0]["login"], bad[0]["action"]) == ("T1-U0", "RELOGIN"),
+    )
+    check(
+        "the as_token stays in the pod",
+        all(r["authorization"] is None for r in reports()),
+    )
+    check("a new sign-in keeps the login", sign_in("team-one") == "T1-U0")
+    wait("it is connected again", lambda: states()["T1-U0"] == "CONNECTED")
+
+
+def step_wrong_token():
+    before = len(reports())
+    wait(
+        "reports with a wrong service token are repeated",
+        lambda: len(reports()) >= before + 2,
+    )
+    check("none is accepted", not any(r["accepted"] for r in reports()[before:]))
+
+
+def step_keys():
+    key = RSAKey.generate_key(2048, {"kid": "trial", "alg": "RS256", "use": "sig"})
+    (SHARED / "key.json").write_text(json.dumps(key.as_dict(private=True)))
+    (SHARED / "jwks.json").write_text(
+        json.dumps({"keys": [key.as_dict(private=False)]})
+    )
+
+
+def step_mcp():
+    from fastmcp import Client
+    from fastmcp.client.transports import StreamableHttpTransport
+
+    key = RSAKey.import_key(json.loads((SHARED / "key.json").read_text()))
+    other = RSAKey.generate_key(2048)
+
+    def token(signer=key, **changes):
+        now = int(time.time())
+        claims = {
+            "iss": "http://access.test:8080",
+            "aud": ["trial"],
+            "sub": "owner",
+            "iat": now,
+            "exp": now + 300,
+        }
+        return jwt.encode({"alg": "RS256", "kid": "trial"}, claims | changes, signer)
+
+    def status(**headers):
+        initialize = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "trial", "version": "1"},
+            },
+        }
+        accept = {"Accept": "application/json, text/event-stream"}
+        headers = {name.replace("_", "-"): value for name, value in headers.items()}
+        return httpx.post(
+            MCP, json=initialize, headers=accept | headers, timeout=30
+        ).status_code
+
+    def ready():
+        try:
+            return status() == 401
+        except httpx.TransportError:
+            return False
+
+    wait("matrix-mcp refuses a request without a JWT", ready)
+    check("it accepts a valid JWT", status(Cf_Access_Jwt_Assertion=token()) == 200)
+    refused = {
+        "wrong audience": token(aud=["other"]),
+        "wrong issuer": token(iss="http://other.test"),
+        "expired": token(exp=int(time.time()) - 60),
+        "wrong key": token(other),
+    }
+    for name, value in refused.items():
+        check(f"it refuses a JWT: {name}", status(Cf_Access_Jwt_Assertion=value) == 401)
+    check(
+        "it ignores the client's own header",
+        status(Authorization=f"Bearer {token()}") == 401,
+    )
+
+    async def use_tools():
+        transport = StreamableHttpTransport(
+            MCP, headers={"Cf-Access-Jwt-Assertion": token()}
+        )
+        async with Client(transport) as client:
+            rooms = (
+                await client.call_tool("matrix_list_rooms", {})
+            ).structured_content["result"]
+            room = next(r for r in rooms if r["name"] == "#channel-1")
+            read = await client.call_tool(
+                "matrix_read_room_recent", {"room_id": room["id"], "limit": 5}
+            )
+            check(
+                "an agent reads messages", len(read.structured_content["result"]) == 5
+            )
+            await client.call_tool(
+                "matrix_send_message", {"room_id": room["id"], "body": "MCPからの投稿"}
+            )
+
+    before = sent()
+    asyncio.run(use_tools())
+    wait("a message from an agent reaches Slack", lambda: sent() == before + 1)
+
+
+def step_during_backup():
+    wait("the first copy is done", (SHARED / "first-copy-done").exists)
+    client = matrix()
+    control("message", team="T1", channel="C1", text="between the copies")
+    wait(
+        "a message arrives between the copies",
+        lambda: count(client, "between the copies") == 1,
+    )
+    (SHARED / "first-copy-done").unlink()
+
+
+def step_after_backup():
+    client = matrix()
+    control("message", team="T1", channel="C1", text="after the backup")
+    wait(
+        "a message arrives after the backup",
+        lambda: count(client, "after the backup") == 1,
+    )
+
+
+def step_restored():
+    wait(
+        "both sessions continue",
+        lambda: states() == {"T1-U0": "CONNECTED", "T2-U0": "CONNECTED"},
+    )
+    client = matrix()
+    wait(
+        "the later message is fetched again",
+        lambda: count(client, "after the backup") == 1,
+    )
+    check(
+        "the one between the copies is there twice",
+        count(client, "between the copies") == 2,
+    )
+    media = next(
+        c["url"] for _, c in messages(client)[0] if c["msgtype"] == "m.image"
+    ).removeprefix("mxc://")
+    check(
+        "the image is back",
+        client.get(f"{MATRIX}/v1/media/download/{media}").content.startswith(
+            b"\x89PNG"
+        ),
+    )
+    send(client, "復元後の返信")
+
+
+def step_hosts():
+    lines = (SHARED / "slack.jsonl").read_text().splitlines()
+    print("hosts:", *sorted({json.loads(line)["host"] for line in lines}))
+
+
+for step in sys.argv[1:]:
+    print(f"\n{re.sub('_', ' ', step)}", flush=True)
+    globals()[f"step_{step}"]()
