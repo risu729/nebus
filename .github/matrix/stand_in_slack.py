@@ -1,11 +1,11 @@
 """Local stand-in for Slack with invented users, messages and codes."""
 
 import base64
+import email
 import hashlib
 import json
 import os
 import random
-import re
 import ssl
 import string
 import struct
@@ -370,12 +370,16 @@ class Handler(BaseHTTPRequestHandler):
         if "json" in content_type:
             query |= json.loads(raw or b"{}")
         elif "multipart" in content_type:
-            for name, value in re.findall(
-                rb'name="([^"]+)"\r\n\r\n(.*?)\r\n--', raw, re.S
-            ):
-                query[name.decode()] = value.decode()
+            head = f"Content-Type: {content_type}\r\n\r\n".encode()
+            for part in email.message_from_bytes(head + raw).get_payload():
+                name = part.get_param("name", header="content-disposition")
+                query[name] = part.get_payload(decode=True).decode()
         else:
             query |= dict(urllib.parse.parse_qsl(raw.decode(errors="replace")))
+        method = url.path.removeprefix("/api/")
+        host = self.headers["Host"]
+        if not url.path.startswith("/_control/"):
+            log(method=method, host=host, channel=query.get("channel"))
         if self.headers.get("Upgrade", "").lower() == "websocket":
             return self.websocket(query.get("token"))
         if url.path.startswith("/_control/"):
@@ -383,9 +387,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(b"{}")
         if url.path.startswith("/files/"):
             return self.answer(PNG, "image/png")
-        method = url.path.removeprefix("/api/")
-        host = self.headers["Host"]
-        log(method=method, host=host, channel=query.get("channel"))
         body, cookie = sign_in(method, query)
         if body is None and host == "app.slack.com":
             page = b'<html data-version-ts="1" data-version-hash="x" data-min-version-ts="1"></html>'
@@ -405,6 +406,7 @@ class Handler(BaseHTTPRequestHandler):
 
 server = ThreadingHTTPServer(("0.0.0.0", 443), Handler)
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+context.minimum_version = ssl.TLSVersion.TLSv1_2
 context.load_cert_chain("/work/ca.pem", "/work/ca.key")
 server.socket = context.wrap_socket(
     server.socket, server_side=True, do_handshake_on_connect=False

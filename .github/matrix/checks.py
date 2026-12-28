@@ -86,7 +86,13 @@ def sign_in(domain, code=None, pin=None):
 
 
 def states():
-    logins = bridge.get(f"{API}/whoami").json().get("logins") or []
+    try:
+        answer = bridge.get(f"{API}/whoami")
+    except httpx.TransportError:
+        return {}
+    if answer.status_code != 200:  # The bridge is still starting.
+        return {}
+    logins = answer.json().get("logins") or []
     return {login["id"]: login.get("state", {}).get("state_event") for login in logins}
 
 

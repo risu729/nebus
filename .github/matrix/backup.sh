@@ -30,6 +30,7 @@ until [ -d "${checkpoint}" ]; do
 	fi
 	sleep 0.2
 done
+rm -rf /stage/db
 cp -R "${checkpoint}" /stage/db
 rm -rf "${checkpoint}"
 cp -R /tuwunel/db/media /stage/db/media

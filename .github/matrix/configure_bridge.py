@@ -21,7 +21,7 @@ config["database"].update(
 config["homeserver"].update(
     address="http://127.0.0.1:8008",
     domain="matrix.test",
-    status_endpoint="http://127.0.0.1:9100/",
+    status_endpoint="http://localhost:9100/",
 )
 config["appservice"].update(
     address="http://127.0.0.1:29335", hostname="127.0.0.1", port=29335

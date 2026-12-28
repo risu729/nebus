@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the Slack bridge with stand-ins and check the design (README.md).
+# Run the Slack bridge with stand-ins and check the design (docs/matrix.md).
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -8,7 +8,7 @@ tuwunel=ghcr.io/matrix-construct/tuwunel:v2.1.1@sha256:9f6c4e472b63fb0be4c81ad34
 slack=dock.mau.dev/mautrix/slack@sha256:8e60f13bc33996542fdd565fc3ca61ff8ca02a2d5056b19b7168ffb7f9b46323
 mcp=ghcr.io/mindroom-ai/matrix-mcp:v0.13.1@sha256:94a9ec2c08312a8060a11cf6439a6e4310405c470a1a2a6b8985e7a4b4e1ad94
 caddy=docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-prefix=matrix-trial
+prefix=matrix-trial-$$
 work=$(mktemp -d)
 
 cleanup() {
@@ -123,6 +123,13 @@ matrix_mcp --rm --entrypoint matrix-mcp "${mcp}" auth password \
 matrix_mcp --detach --env ACCESS_TEAM_URL=http://access.test:8080 \
 	--env ACCESS_AUDIENCE=trial --entrypoint python "${mcp}" /work/serve_matrix_mcp.py >/dev/null
 checks mcp
+matrix_mcp --detach --name "${prefix}-no-audience" --env ACCESS_TEAM_URL=http://access.test:8080 \
+	--env ACCESS_AUDIENCE= --entrypoint python "${mcp}" /work/serve_matrix_mcp.py >/dev/null
+result=$(timeout 20 docker wait "${prefix}-no-audience")
+if [[ ${result} != 1 ]]; then
+	echo 'matrix-mcp must not start without an audience' >&2
+	exit 1
+fi
 
 run --user 1000:2000 "${restricted[@]}" --detach --name "${prefix}-backup" \
 	--pid "container:${prefix}-tuwunel" --volume "${prefix}-bridge:/bridge" \

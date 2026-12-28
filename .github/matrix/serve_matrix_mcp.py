@@ -1,6 +1,7 @@
 # Serve matrix-mcp's single-user server over HTTP and accept only requests that
 # carry a valid Access JWT for this application.
 import os
+import sys
 
 import uvicorn
 from fastmcp.server.auth.providers.jwt import JWTVerifier
@@ -26,9 +27,13 @@ class AccessJwt:
 
 
 team = os.environ["ACCESS_TEAM_URL"]
+audience = os.environ["ACCESS_AUDIENCE"]
+# JWTVerifier skips the check of an empty issuer or audience.
+if not team or not audience:
+    sys.exit("ACCESS_TEAM_URL and ACCESS_AUDIENCE must not be empty")
 mcp.auth = JWTVerifier(
     jwks_uri=os.environ.get("ACCESS_JWKS_URL", f"{team}/cdn-cgi/access/certs"),
     issuer=team,
-    audience=os.environ["ACCESS_AUDIENCE"],
+    audience=audience,
 )
 uvicorn.run(AccessJwt(mcp.http_app(stateless_http=True)), host="0.0.0.0", port=8000)

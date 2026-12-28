@@ -205,11 +205,12 @@ and the vault, with invented accounts and secrets. The names of Slack's servers
 pointed to the stand-in. **No real account was used.**
 
 [`.github/matrix/run.sh`](../.github/matrix/run.sh) repeats the trial with
-Docker in under a minute and removes everything it created. It covers all
-results below except CPU, memory, encryption of the archive, following the
-redirect, refused API calls and matrix-mcp's own HTTP mode. These were checked
-by hand. It starts from a small history of 6 channels and 2 direct messages in
-each workspace.
+Docker in under a minute and removes everything it created. It checks the
+sign-in, the reports while the Worker is down or the service token is wrong, the
+paths of the API, messages in both directions, an image, the sign-out, the
+Access JWT, and the backup and restore. All other results below were checked by
+hand. It starts from a small history of 6 channels and 2 direct messages in each
+workspace.
 
 | Program | Version | Image digest (`sha256:`) |
 | --- | --- | --- |

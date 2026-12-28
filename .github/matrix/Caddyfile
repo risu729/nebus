@@ -6,7 +6,8 @@
 }
 
 # Reports of the bridge, to the sign-in Worker.
-http://127.0.0.1:9100 {
+# No host name here: Caddy answers 200 to a host it does not know.
+http://:9100 {
 	bind 127.0.0.1
 	@report {
 		method POST
