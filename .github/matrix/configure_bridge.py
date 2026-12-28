@@ -29,6 +29,8 @@ config["appservice"].update(
 config["provisioning"].update(
     shared_secret="synthetic-shared-secret", allow_matrix_auth=False
 )
+# Two workspaces can have channels with the same name.
+config["network"]["channel_name_template"] += " ({{.Team.Name}})"
 config["backfill"]["enabled"] = True
 config["logging"] = {
     "min_level": "debug",

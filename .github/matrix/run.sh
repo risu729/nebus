@@ -67,7 +67,7 @@ stop_pod() {
 }
 
 docker network create "${prefix}" >/dev/null
-for volume in shared tuwunel bridge stage tuwunel-restored bridge-restored mcp; do
+for volume in shared tuwunel bridge stage tuwunel-restored bridge-restored; do
 	docker volume create --label "${prefix}" "${prefix}-${volume}" >/dev/null
 done
 
@@ -75,6 +75,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=slack.com \
 	-addext 'subjectAltName=DNS:slack.com,DNS:*.slack.com' \
 	-keyout "${work}/ca.key" -out "${work}/ca.pem" 2>/dev/null
 cp Caddyfile tuwunel.toml ./*.py backup.sh "${work}/"
+echo synthetic-owner >"${work}/owner-password"
 chmod -R a+rX "${work}"
 
 # The bridge's configuration, its registration and the two accounts.
@@ -84,13 +85,12 @@ root --volume "${prefix}-bridge:/data" "${slack}" -c \
 	'mautrix-slack -g -c /data/config.yaml -r /data/registration.yaml' >/dev/null
 root --volume "${prefix}-bridge:/bridge" --volume "${prefix}-tuwunel:/tuwunel" \
 	--volume "${prefix}-stage:/stage" --volume "${prefix}-shared:/shared" \
-	--volume "${prefix}-mcp:/mcp" "${caddy}" -c '
+	"${caddy}" -c '
 		mkdir /tuwunel/appservices
 		cp /bridge/registration.yaml /tuwunel/appservices/slack.yaml
 		chown -R 1000:2000 /tuwunel /stage
 		chown -R 1001:2000 /bridge
 		chmod -R g+rwX /bridge /tuwunel
-		chown 10001:10001 /mcp
 		chmod 0777 /shared
 		touch /shared/worker-down
 		chmod 2770 /bridge'
@@ -113,18 +113,18 @@ run --detach --network-alias access.test --user 0 --volume "${prefix}-shared:/sh
 start_pod "${prefix}-tuwunel" "${prefix}-bridge"
 checks start sign_in api messages sign_out
 
-# matrix-mcp signs in once and keeps its token on the volume.
-matrix_mcp() {
-	run --user 10001:10001 "${restricted[@]}" --network-alias mcp.test \
-		--volume "${prefix}-mcp:/config" --env HOME=/tmp --env XDG_CONFIG_HOME=/config "$@"
+start_matrix_mcp() {
+	run --user 10001:10001 "${restricted[@]}" --detach --network-alias mcp.test \
+		--env MATRIX_URL=http://pod.test:8008 --env MATRIX_USER=owner \
+		--env MATRIX_PASSWORD_FILE=/work/owner-password \
+		--env ACCESS_TEAM_URL=http://access.test:8080 --env "ACCESS_AUDIENCE=$1" \
+		"${@:2}" --entrypoint python "${mcp}" /work/serve_matrix_mcp.py >/dev/null
 }
-matrix_mcp --rm --entrypoint matrix-mcp "${mcp}" auth password \
-	http://pod.test:8008 @owner:matrix.test --password synthetic-owner >/dev/null 2>&1
-matrix_mcp --detach --env ACCESS_TEAM_URL=http://access.test:8080 \
-	--env ACCESS_AUDIENCE=trial --entrypoint python "${mcp}" /work/serve_matrix_mcp.py >/dev/null
+start_matrix_mcp trial --name "${prefix}-mcp"
 checks mcp
-matrix_mcp --detach --name "${prefix}-no-audience" --env ACCESS_TEAM_URL=http://access.test:8080 \
-	--env ACCESS_AUDIENCE= --entrypoint python "${mcp}" /work/serve_matrix_mcp.py >/dev/null
+docker restart "${prefix}-mcp" >/dev/null
+checks mcp_restarted
+start_matrix_mcp '' --name "${prefix}-no-audience"
 result=$(timeout 20 docker wait "${prefix}-no-audience")
 if [[ ${result} != 1 ]]; then
 	echo 'matrix-mcp must not start without an audience' >&2
