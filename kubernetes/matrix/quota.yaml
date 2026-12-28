@@ -1,0 +1,18 @@
+# Both pods. Kubernetes counts the larger of a pod's init containers and of its
+# containers together.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: matrix
+  namespace: matrix
+spec:
+  hard:
+    pods: '2'
+    persistentvolumeclaims: '1'
+    requests.storage: 5Gi
+    requests.cpu: 40m
+    requests.memory: 288Mi
+    requests.ephemeral-storage: 96Mi
+    limits.cpu: 3700m
+    limits.memory: 1472Mi
+    limits.ephemeral-storage: 384Mi

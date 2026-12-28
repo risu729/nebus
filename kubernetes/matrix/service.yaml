@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: matrix
+  namespace: matrix
+spec:
+  selector:
+    app.kubernetes.io/name: matrix
+  ports:
+    - name: matrix
+      port: 8008
+    - name: sign-in
+      port: 29336

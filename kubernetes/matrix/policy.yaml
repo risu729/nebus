@@ -1,0 +1,66 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: matrix
+  namespace: matrix
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: matrix
+  ingress:
+    # Kubelet probes.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: '8008'
+              protocol: TCP
+            - port: '29336'
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: matrix-mcp
+      toPorts:
+        - ports:
+            - port: '8008'
+              protocol: TCP
+    # The sign-in API behind Access. Tuwunel is not published.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cloudflared
+            k8s:app.kubernetes.io/name: cloudflared
+      toPorts:
+        - ports:
+            - port: '29336'
+              protocol: TCP
+  egress:
+    # Slack, the sign-in Worker and the backup. Cilium's DNS proxy answers for
+    # these names alone.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: '53'
+              protocol: UDP
+            - port: '53'
+              protocol: TCP
+          rules:
+            dns:
+              - matchName: slack.com
+              - matchPattern: '*.slack.com'
+              - matchPattern: '*.slack-edge.com'
+              - matchName: aikagi.takuk.me
+              - matchName: >-
+                  59ea63cc00914b30ca410b062ae2bb7f.r2.cloudflarestorage.com
+    - toFQDNs:
+        - matchName: slack.com
+        - matchPattern: '*.slack.com'
+        - matchPattern: '*.slack-edge.com'
+        - matchName: aikagi.takuk.me
+        - matchName: 59ea63cc00914b30ca410b062ae2bb7f.r2.cloudflarestorage.com
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP

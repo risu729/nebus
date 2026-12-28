@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run the Slack bridge with stand-ins and check the design (docs/matrix.md).
+# Run the Slack bridge with stand-ins and check the design (docs/matrix.md). It uses
+# the configuration and scripts of the cluster, kubernetes/matrix/config.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -7,6 +8,8 @@ cd "$(dirname "$0")"
 tuwunel=ghcr.io/matrix-construct/tuwunel:v2.1.1@sha256:9f6c4e472b63fb0be4c81ad346c32cd596adc9a4370e7b455a7d4c481d869c42
 slack=dock.mau.dev/mautrix/slack@sha256:8e60f13bc33996542fdd565fc3ca61ff8ca02a2d5056b19b7168ffb7f9b46323
 mcp=ghcr.io/mindroom-ai/matrix-mcp:v0.13.1@sha256:94a9ec2c08312a8060a11cf6439a6e4310405c470a1a2a6b8985e7a4b4e1ad94
+rclone=docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+python=docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 caddy=docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 prefix=matrix-trial-$$
 work=$(mktemp -d)
@@ -36,9 +39,32 @@ checks() {
 		"${mcp}" /work/checks.py "$@"
 }
 
+# Add the volume, `volume-subpath` and `dst`. It mounts a folder like `subPath`.
+folder=type=volume,volume-nocopy,src=${prefix}-
+
 start_tuwunel() {
-	run --user 1000:2000 "${restricted[@]}" --volume "$1:/data" \
+	run --user 1000:2000 "${restricted[@]}" --mount "${folder}$1,volume-subpath=tuwunel,dst=/data" \
+		--mount "${folder}secrets,volume-subpath=appservices,dst=/appservices" \
 		--env TUWUNEL_CONFIG=/work/tuwunel.toml "${@:2}"
+}
+
+create_account() {
+	start_tuwunel "$1" --rm --env TUWUNEL_LOG=error \
+		--env TUWUNEL_ADMIN__EXECUTE_ERRORS_IGNORE=true "${tuwunel}" --maintenance \
+		--execute 'users create-user owner synthetic-owner' \
+		--execute 'users clear-one-time-keys' --execute 'server shutdown' \
+		>"${work}/account.log" 2>&1
+	if grep -q synthetic-owner "${work}/account.log"; then
+		echo 'Tuwunel printed the password' >&2
+		exit 1
+	fi
+}
+
+# rclone writes to a local folder in the place of R2.
+start_rclone() {
+	run "${restricted[@]}" --env-file rclone.env --env RCLONE_CONFIG_R2_TYPE=local \
+		--env RCLONE_CONFIG_BACKUP_PASSWORD="${backup_password}" \
+		--volume "${prefix}-shared:/shared" --workdir /shared/bucket --entrypoint sh "$@"
 }
 
 start_proxy() {
@@ -46,7 +72,7 @@ start_proxy() {
 		--user 1002:1002 "${restricted[@]}" \
 		--env WORKER_ORIGIN=http://access.test:8080 --env REPORT_PATH=/report \
 		--env CF_ACCESS_CLIENT_ID=synthetic.access --env "CF_ACCESS_CLIENT_SECRET=$1" \
-		"${caddy}" caddy run --config /work/Caddyfile >/dev/null
+		"${caddy}" caddy run --config=/work/Caddyfile >/dev/null
 }
 
 # Tuwunel, the bridge and the proxy share a network like the containers of a pod.
@@ -57,9 +83,13 @@ start_pod() {
 	network="container:${prefix}-pod" start_tuwunel "$1" --detach \
 		--name "${prefix}-tuwunel" "${tuwunel}" >/dev/null
 	network="container:${prefix}-pod" run --detach --name "${prefix}-bridge" \
-		--user 1001:2000 "${restricted[@]}" --workdir /tmp --volume "$2:/data" \
+		--user 1001:2000 "${restricted[@]}" --workdir /tmp \
+		--mount "${folder}$1,volume-subpath=bridge,dst=/data" --volume "${prefix}-secrets:/secrets:ro" \
+		--env BRIDGE_APPSERVICE__AS_TOKEN_FILE=/secrets/as-token \
+		--env BRIDGE_APPSERVICE__HS_TOKEN_FILE=/secrets/hs-token \
+		--env BRIDGE_PROVISIONING__SHARED_SECRET_FILE=/secrets/shared-secret \
 		--env SSL_CERT_FILE=/work/ca.pem --entrypoint mautrix-slack \
-		"${slack}" -n -c /data/config.yaml >/dev/null
+		"${slack}" --no-update --config=/work/slack.yaml >/dev/null
 }
 
 stop_pod() {
@@ -67,39 +97,43 @@ stop_pod() {
 }
 
 docker network create "${prefix}" >/dev/null
-for volume in shared tuwunel bridge stage tuwunel-restored bridge-restored mcp; do
+for volume in shared secrets data restored mcp; do
 	docker volume create --label "${prefix}" "${prefix}-${volume}" >/dev/null
 done
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=slack.com \
 	-addext 'subjectAltName=DNS:slack.com,DNS:*.slack.com' \
 	-keyout "${work}/ca.key" -out "${work}/ca.pem" 2>/dev/null
-cp Caddyfile tuwunel.toml ./*.py backup.sh "${work}/"
+cp ../../kubernetes/matrix/config/* ./*.py "${work}/"
+cd "${work}"
 echo synthetic-owner >"${work}/owner-password"
 chmod -R a+rX "${work}"
 
-# The bridge's configuration, its registration and the two accounts.
-root --volume "${prefix}-bridge:/data" "${slack}" -c 'mautrix-slack -e -c /data/config.yaml' >/dev/null
-root --volume "${prefix}-bridge:/data" "${mcp}" -c 'python /work/configure_bridge.py /data/config.yaml'
-root --volume "${prefix}-bridge:/data" "${slack}" -c \
-	'mautrix-slack -g -c /data/config.yaml -r /data/registration.yaml' >/dev/null
-root --volume "${prefix}-bridge:/bridge" --volume "${prefix}-tuwunel:/tuwunel" \
-	--volume "${prefix}-stage:/stage" --volume "${prefix}-shared:/shared" \
-	--volume "${prefix}-mcp:/mcp" "${caddy}" -c '
-		mkdir /tuwunel/appservices
-		cp /bridge/registration.yaml /tuwunel/appservices/slack.yaml
-		chown -R 1000:2000 /tuwunel /stage
-		chown -R 1001:2000 /bridge
-		chmod -R g+rwX /bridge /tuwunel
+backup_password=$(docker run --rm "${rclone}" obscure synthetic-backup)
+
+# The registration with its two tokens, and the folders of the volume.
+root --volume "${prefix}-secrets:/secrets" "${slack}" -c '
+	cp /work/slack.yaml /tmp
+	mkdir /secrets/appservices
+	mautrix-slack -g -c /tmp/slack.yaml -r /secrets/appservices/slack.yaml
+	sed -n "s/^as_token: //p" /secrets/appservices/slack.yaml >/secrets/as-token
+	sed -n "s/^hs_token: //p" /secrets/appservices/slack.yaml >/secrets/hs-token
+	echo synthetic-shared-secret >/secrets/shared-secret
+	chmod -R a+rX /secrets' >/dev/null
+root --volume "${prefix}-data:/volumes/data" --volume "${prefix}-restored:/volumes/restored" \
+	--volume "${prefix}-shared:/shared" --volume "${prefix}-mcp:/mcp" "${caddy}" -c '
+		cd /volumes
+		mkdir data/tuwunel data/bridge data/snapshots
+		mkdir restored/tuwunel restored/bridge restored/snapshots
+		chgrp -R 2000 .
+		chmod -R 2775 .
+		mkdir -p /shared/bucket/nebus-matrix-backup
+		chmod 0777 /shared /shared/bucket/nebus-matrix-backup
 		chown 10001:10001 /mcp
-		chmod 0777 /shared
-		touch /shared/worker-down
-		chmod 2770 /bridge'
-start_tuwunel "${prefix}-tuwunel" --rm "${tuwunel}" \
-	--execute 'users create-user admin synthetic-admin' \
-	--execute 'users make-user-admin admin' \
-	--execute 'users create-user owner synthetic-owner' \
-	--execute 'server shutdown' >"${work}/accounts.log" 2>&1
+		touch /shared/worker-down'
+create_account data
+# A later start must not fail or change the account.
+create_account data
 
 checks keys
 aliases=()
@@ -111,7 +145,7 @@ run --detach "${aliases[@]}" --user 0 --volume "${prefix}-shared:/shared" \
 run --detach --network-alias access.test --user 0 --volume "${prefix}-shared:/shared" \
 	--entrypoint python "${mcp}" /work/stand_in_access.py >/dev/null
 
-start_pod "${prefix}-tuwunel" "${prefix}-bridge"
+start_pod data
 checks start sign_in api messages sign_out
 
 matrix_mcp() {
@@ -143,31 +177,50 @@ if [[ ${result} != 1 ]]; then
 	exit 1
 fi
 
-run --user 1000:2000 "${restricted[@]}" --detach --name "${prefix}-backup" \
-	--pid "container:${prefix}-tuwunel" --volume "${prefix}-bridge:/bridge" \
-	--volume "${prefix}-tuwunel:/tuwunel" --volume "${prefix}-stage:/stage" \
-	--volume "${prefix}-shared:/shared" --entrypoint sh "${mcp}" /work/backup.sh >/dev/null
+run --user 1000:2000 "${restricted[@]}" --detach --name "${prefix}-snapshot" \
+	--pid "container:${prefix}-tuwunel" --volume "${prefix}-data:/volume" \
+	--volume "${prefix}-shared:/shared" "${python}" \
+	python -B /work/snapshot_with_pause.py >/dev/null
 checks during_backup
-result=$(docker wait "${prefix}-backup")
+result=$(docker wait "${prefix}-snapshot")
 if [[ ${result} != 0 ]]; then
-	docker logs "${prefix}-backup" >&2
+	docker logs "${prefix}-snapshot" >&2
+	exit 1
+fi
+
+upload() {
+	start_rclone --user 1003:2000 \
+		--mount "${folder}data,volume-subpath=snapshots,dst=/snapshots,readonly" \
+		"${rclone}" /work/upload.sh once
+}
+checks old_backups
+upload
+checks uploaded
+upload >"${work}/second-upload"
+if [[ -s ${work}/second-upload ]]; then
+	echo 'The same snapshot was sent twice' >&2
 	exit 1
 fi
 checks after_backup
 stop_pod
 
-# Restore into empty volumes. Settings and secrets come from Git, not the backup.
-root --volume "${prefix}-bridge:/bridge" --volume "${prefix}-tuwunel:/tuwunel" \
-	--volume "${prefix}-bridge-restored:/new-bridge" \
-	--volume "${prefix}-tuwunel-restored:/new-tuwunel" \
-	--volume "${prefix}-stage:/stage" "${caddy}" -c '
-		cp -R /stage/db /tuwunel/appservices /new-tuwunel/
-		cp /stage/slack.db /bridge/config.yaml /new-bridge/
-		chown -R 1000:2000 /new-tuwunel
-		chown -R 1001:2000 /new-bridge'
-start_tuwunel "${prefix}-tuwunel-restored" --rm "${tuwunel}" --maintenance \
-	--execute 'users clear-one-time-keys' --execute 'server shutdown' >"${work}/restore.log" 2>&1
-start_pod "${prefix}-tuwunel-restored" "${prefix}-bridge-restored"
+# Restore into an empty volume. Settings and secrets come from Git, not the backup.
+first_start() {
+	start_rclone --user 1000:2000 --volume "${prefix}-restored:/volume" --env "RESTORE=$1" \
+		"${@:2}" "${rclone}" /work/first-start.sh
+}
+first_start '' --detach --name "${prefix}-no-restore" >/dev/null
+result=$(timeout 20 docker wait "${prefix}-no-restore")
+if [[ ${result} != 1 ]]; then
+	echo 'An empty volume must not start while there is a backup' >&2
+	exit 1
+fi
+root --volume "${prefix}-shared:/shared" "${caddy}" -c 'cat /shared/newest' >"${work}/newest"
+first_start "$(<"${work}/newest")"
+# The volume is in use now, so nothing happens.
+first_start ''
+create_account restored
+start_pod restored
 checks restored
 
 docker rm --force "${prefix}-proxy" >/dev/null

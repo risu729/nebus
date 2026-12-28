@@ -17,7 +17,8 @@ from joserfc.jwk import RSAKey
 from shared import totp
 
 SHARED = Path("/shared")
-OWNER = "@owner:matrix.test"
+BUCKET = SHARED / "bucket/nebus-matrix-backup"
+OWNER = "@owner:matrix.risunosu.com"
 API = "http://pod.test:29336/_matrix/provision/v3"
 MATRIX = "http://pod.test:8008/_matrix/client"
 MCP = "http://mcp.test:8000/mcp"
@@ -386,6 +387,27 @@ def step_during_backup():
         lambda: count(client, "between the copies") == 1,
     )
     (SHARED / "first-copy-done").unlink()
+
+
+def step_old_backups():
+    for day in range(1, 9):
+        stamp = f"2000010{day}T000000Z"
+        for ending in ("tar", "tar.sha256"):
+            file = BUCKET / f"{stamp}-{stamp}.{ending}.bin"
+            file.touch()
+            file.chmod(0o666)
+
+
+def step_uploaded():
+    files = sorted(BUCKET.iterdir())
+    good = [f for f in files if f.name.endswith(".tar.sha256.bin")]
+    copies = [f for f in files if f.name.endswith(".tar.bin")]
+    check("the newest 7 backups stay", len(good) == len(copies) == 7)
+    check("the oldest are deleted", files[0].name.startswith("20000103"))
+    check("the new one is encrypted", b"slack.db" not in copies[-1].read_bytes())
+    for file in (good[-1], copies[-1]):
+        file.chmod(0o644)
+    (SHARED / "newest").write_text(copies[-1].name.removesuffix(".bin"))
 
 
 def step_after_backup():

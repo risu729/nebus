@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - quota.yaml
+  - policy.yaml
+  - matrix-mcp-policy.yaml
+  - service.yaml
+  - matrix-mcp-service.yaml
+  - server.yaml
+  - matrix-mcp.yaml
+  - matrix.sops.yaml
+  - backup-key.sops.yaml
+# Changing a file here restarts the pod that uses it.
+configMapGenerator:
+  - name: config
+    namespace: matrix
+    files:
+      - config/tuwunel.toml
+      - config/slack.yaml
+      - config/Caddyfile
+      - config/first-start.sh
+      - config/snapshot.py
+      - config/upload.sh
+    envs:
+      - config/rclone.env
+  - name: mcp
+    namespace: matrix
+    files:
+      - config/sign_in_matrix_mcp.py
+      - config/serve_matrix_mcp.py

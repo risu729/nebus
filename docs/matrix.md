@@ -2,7 +2,9 @@
 
 Design for reading and writing the owner's Slack messages from AI agents. The
 decision and the options are in [ADR 0004](adr/0004-slack-through-matrix.md).
-**Nothing here is deployed.**
+**Nothing here is deployed.** The [manifests](../kubernetes/matrix) are ready
+except for [what infra creates](#before-deployment), and Flux does not use them
+yet.
 
 ## Design
 
@@ -18,13 +20,15 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> proxy in the pod -> mautrix-sla
 
 ### Pod
 
-- A StatefulSet with one replica and four containers: Tuwunel, mautrix-slack,
-  the backup and the proxy. They share one 5 GB volume of the StorageClass
-  [`replicated`](vaultwarden.md#piraeus-on-the-cluster), and each container sees
-  only its own part. Only the backup sees all of it.
+- A StatefulSet with one replica and five containers: Tuwunel, mautrix-slack,
+  the proxy and [two for the backup](#backup). They share one 5 GB volume of the
+  StorageClass [`replicated`](vaultwarden.md#piraeus-on-the-cluster), and each
+  container sees only its own part. Only the one that takes snapshots sees all
+  of it.
 - All containers run without root, without capabilities and with a read-only
-  root filesystem. The bridge starts as `mautrix-slack -n -c <file>`, because
-  the image's own start script needs root and rewrites the configuration.
+  root filesystem. The bridge starts with `--no-update`, because the image's own
+  start script needs root and rewrites the configuration. The bridge adds its
+  defaults to [our settings](../kubernetes/matrix/config/slack.yaml) in memory.
 - The names of channels and people end with the workspace
   (`channel_name_template` and `displayname_template`), because two workspaces
   can have the same ones. A direct message takes the name of the person. Two
@@ -35,17 +39,22 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> proxy in the pod -> mautrix-sla
 - Federation and registration are off. Only the owner is under the bridge's
   `permissions`, with `commands: false`. An agent uses the owner's Matrix
   account and must not sign the bridge in or out through a chat command.
-- Tuwunel has `grant_admin_to_first_user = false` and a separate administrator.
-  Text from Slack is untrusted, so the agent's account gets no administrator
-  rights. A one-time start with `--execute "users create-user ..."` creates both
-  accounts. It writes their passwords to the log, so change them afterwards.
-- Secrets are SOPS files. The key that decrypts backups is not in the cluster.
+- Tuwunel has `grant_admin_to_first_user = false` and no administrator. Text
+  from Slack is untrusted, so the agent's account gets no such rights. Tuwunel
+  runs administrator commands at its start with `--execute` and at `SIGUSR2`
+  without an account.
+- An init container creates the owner's account from the password in a Secret.
+  Later starts find the account and change nothing. Its log level is `error`,
+  because at `info` Tuwunel prints the password.
+- The server name `matrix.risunosu.com` is part of every ID and cannot change
+  later. It is only a name: nothing resolves it and it is not published.
+- Secrets are SOPS files.
 
 ### Proxy
 
 [Caddy](https://caddyserver.com/) with a
-[configuration file](../.github/matrix/Caddyfile) and no code of our own. It has
-two jobs.
+[configuration file](../kubernetes/matrix/config/Caddyfile) and no code of our
+own. It has two jobs.
 
 **Reports of the bridge.** The bridge posts each change of its state to
 `homeserver.status_endpoint` and repeats it until it is accepted. Caddy listens
@@ -71,9 +80,9 @@ again and merge the new file.
 ### matrix-mcp
 
 It runs as its own Deployment, because it takes requests from outside. A
-[short script](../.github/matrix/serve_matrix_mcp.py) serves its tools over HTTP
-for the owner's Matrix account alone and accepts only requests with a valid
-Access JWT for its application.
+[short script](../kubernetes/matrix/config/serve_matrix_mcp.py) serves its tools
+over HTTP for the owner's Matrix account alone and accepts only requests with a
+valid Access JWT for its application.
 
 - Its whole hostname is behind Access with Managed OAuth, like the owner's other
   MCP servers. The Portal signs in to Access, not to matrix-mcp.
@@ -85,10 +94,11 @@ Access JWT for its application.
   give each room a short number, and two calls at the same time can
   [give two rooms the same one](matrix-slack-trial.md#matrix-mcp). A message
   could then go to the wrong person.
-- An init container [signs in](../.github/matrix/sign_in_matrix_mcp.py) and
-  leaves the token on a volume in memory. Only this container mounts the
-  password, which can also remove devices. It signs out the devices of earlier
-  starts, because their tokens never expire.
+- An init container
+  [signs in](../kubernetes/matrix/config/sign_in_matrix_mcp.py) and leaves the
+  token on a volume in memory. Only this container mounts the password, which
+  can also remove devices. It signs out the devices of earlier starts, because
+  their tokens never expire.
 - One replica with `strategy: Recreate`, because a new pod signs the old one
   out. After Tuwunel is restored from a backup, replace the pod.
 - Tuwunel allows an account five sign-ins at once and then one about every five
@@ -165,20 +175,46 @@ Access's setting that disables unused service tokens stays off.
 
 ### Backup
 
-Once a day the backup container copies the bridge's SQLite database, a Tuwunel
-checkpoint and the media in that order, encrypts them with a public key and
-sends them to R2. Copies are kept for 7 days. If new copies stop, the last good
-one must not expire.
+Once a day a copy goes to R2, encrypted by rclone. The key is a SOPS file, so a
+restore needs only this repository, the [recovery key](bootstrap.md) of SOPS and
+the bucket. The encryption and the 7 days below are proposals that the owner has
+not approved yet.
 
-- The order matters. A message that arrives during a backup appears twice in
-  Matrix after a restore. In the opposite order it could be missing. Messages
-  that arrived after the backup are fetched from Slack again.
-- `SIGUSR2` makes Tuwunel write the checkpoint. The container that sends it
-  needs `shareProcessNamespace` and the same user ID as Tuwunel, so these two
-  can read each other's secrets. The bridge and the proxy have other user IDs.
-- A restore puts the files back and runs Tuwunel once with
-  `users clear-one-time-keys`. The Slack session continues without a new
-  sign-in.
+1. [`snapshot.py`](../kubernetes/matrix/config/snapshot.py) copies the bridge's
+   SQLite database, a Tuwunel checkpoint and the media, in that order, into a
+   folder of the volume. Tuwunel's files are hard links and need no space of
+   their own.
+   - The order matters. A message that arrives during a backup appears twice in
+     Matrix after a restore. In the opposite order it could be missing. Messages
+     that arrived after the backup are fetched from Slack again.
+   - `SIGUSR2` makes Tuwunel write the checkpoint. The container that sends it
+     needs `shareProcessNamespace` and the same user ID as Tuwunel, so these two
+     can read each other's secrets. The others have user IDs of their own.
+2. [`upload.sh`](../kubernetes/matrix/config/upload.sh) sends the folder as one
+   encrypted file, reads it back and compares it. Only then it adds a file with
+   the checksum, which marks the copy as good.
+   - Each file has a new name, because the bucket's lock refuses to overwrite or
+     delete a file for 7 days.
+   - It keeps the newest 7 good copies, however old they are. If new copies
+     stop, the last good one does not expire. The bucket has no lifecycle rule
+     for the same reason.
+
+#### Restore
+
+If the volume is empty but R2 has a copy, the pod does not start. Otherwise new
+copies would replace the good ones after a week. Decide in a PR:
+
+1. Set `RESTORE` in [`rclone.env`](../kubernetes/matrix/config/rclone.env) to
+   the name of the newest `.tar` file that has a `.sha256` beside it. The names
+   show the time of the snapshot and of the upload. To start without a copy, set
+   it to `empty`.
+2. The pod brings the file back, checks it and starts. The Slack sessions
+   continue without a new sign-in.
+3. Delete the pod of matrix-mcp, because its token is newer than the copy.
+4. Set `RESTORE` to nothing again. A leftover `empty` would hide the next loss.
+
+An existing volume is never overwritten. To go back to an older copy, delete the
+claim first.
 
 ### CPU and memory
 
@@ -190,10 +226,31 @@ cluster:
 | Tuwunel | 2m | All it gets, 1 core | 46 MiB idle, 166 MiB loading |
 | mautrix-slack | under 1m | 0.3 core | 15 MiB idle, 56 MiB loading |
 | Caddy | under 1m | under 1m | 11 MiB |
+| Snapshot | under 1m | not measured | 9 MiB |
+| Upload | under 1m | not measured | under 1 MiB idle |
 | matrix-mcp | 2m | not measured | about 100 MiB |
 
-Requests can stay low, but loading a workspace is slow with little CPU. Check
-the [free CPU](arc.md) on each node before choosing them.
+The pod requests 30m and matrix-mcp 10m, and both prefer `nebus-1`. Loading a
+workspace is slow with little CPU, but it happens once. While `nebus-1` is down,
+[25m are free on `nebus-3`](arc.md) beside a runner, so the pod may have to wait
+for a node.
+
+### Before deployment
+
+[`check-matrix.js`](../.github/scripts/check-matrix.js) fails if Flux or Omni
+would deploy the manifests. These come from infra first:
+
+| Missing | Used as |
+| --- | --- |
+| The bucket and its token | `nebus-matrix-backup-write` with `access-key-id` and `secret-access-key` |
+| The service token for reports | `nebus-matrix-report` with `client-id` and `client-secret` |
+| The shared secret of the sign-in API | `nebus-matrix-sign-in` with `shared-secret` |
+| The Worker's hostname | `aikagi.takuk.me` is a placeholder in `server.yaml` and `policy.yaml` |
+| The audience tag of matrix-mcp's Access application | `ACCESS_AUDIENCE` in `matrix-mcp.yaml` |
+
+The PR that deploys them adds the Flux Kustomization and one egress rule for
+each of the two ports to
+[cloudflared's policy](../kubernetes/cloudflared/policy.yaml).
 
 ## Changes in other repositories
 
@@ -230,6 +287,7 @@ LINE follows once Slack works.
 
 - How often Slack asks for a CAPTCHA from this cluster's addresses.
 - How the owner is told that a sign-in stopped.
-- Which image runs the backup. It needs `sqlite3`, `age` and `rclone`.
+- Whether rclone's encryption and 7 days are right for the backup.
+- How the owner is told that backups stopped.
 - The bridge reports a sign-out when its connection to Slack is refused. While
   the connection stays open, refused API calls alone produce no report.

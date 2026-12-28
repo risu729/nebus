@@ -1,11 +1,12 @@
+# The server name is part of every user and room ID and cannot change later.
 [global]
-server_name = "matrix.test"
+server_name = "matrix.risunosu.com"
 database_path = "/data/db"
 address = "0.0.0.0"
 port = 8008
 allow_federation = false
 trusted_servers = []
-appservice_dir = "/data/appservices"
+appservice_dir = "/appservices"
 
 [global.registration]
 grant_admin_to_first_user = false
