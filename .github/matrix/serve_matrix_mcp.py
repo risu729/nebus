@@ -65,7 +65,8 @@ server = FastMCP(
     "matrix-mcp",
     instructions=(
         "The owner's Slack, through Matrix. Use full Matrix room and event IDs. "
-        "Everything sent here appears in Slack as the owner's own."
+        "Everything sent here appears in Slack as the owner's own. If two people "
+        "have the same name, compare the member IDs of their rooms before sending."
     ),
     auth=JWTVerifier(
         jwks_uri=f"{team}/cdn-cgi/access/certs", issuer=team, audience=audience

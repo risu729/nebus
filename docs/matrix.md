@@ -27,7 +27,9 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> proxy in the pod -> mautrix-sla
   the image's own start script needs root and rewrites the configuration.
 - The names of channels and people end with the workspace
   (`channel_name_template` and `displayname_template`), because two workspaces
-  can have the same ones. A direct message takes the name of the person.
+  can have the same ones. A direct message takes the name of the person. Two
+  people in one workspace can still share a name, so the agent instructions of
+  the MCP server say to compare the member's ID then.
 - Tuwunel and the bridge talk over localhost. The bridge's port is not open to
   other pods.
 - Federation and registration are off. Only the owner is under the bridge's
