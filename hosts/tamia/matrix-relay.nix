@@ -1,7 +1,7 @@
 # The way out of the chat bridges in the cluster (docs/matrix.md, "Way out through
-# tamia"). Tunnel `tamia` reaches it on 127.0.0.1. configuration.nix does not import it yet:
+# tamia"). Tunnel `tamia` reaches it on 127.0.0.1:8888. configuration.nix does not import it yet:
 # it starts with the bridges, after the owner's approval.
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   # Slack alone. A service adds its names with its bridge.
   names = pkgs.writeText "matrix-relay-names" ''
@@ -13,24 +13,20 @@ in
   services.tinyproxy = {
     enable = true;
     settings = {
-      Listen = "127.0.0.1";
-      Port = 8888;
       # Only `CONNECT` to this port. Plain HTTP requests have no such limit, but reach only
       # the same names.
       ConnectPort = 443;
       Filter = names;
       FilterType = "ere";
       FilterDefaultDeny = true;
-      # Seconds without data. A waiting LINE request takes about 110.
-      Timeout = 600;
-      # Refused names, but not each connection.
+      # Refused names and failures, but not each connection.
       LogLevel = "Notice";
     };
   };
 
   systemd.services.tinyproxy.serviceConfig = {
-    # Not into the home network, not even if a name above resolves to an address there.
-    # Loopback is for resolved and for the answers to cloudflared.
+    # No private address, not even if a name above resolves to one. Loopback is for
+    # resolved and for the answers to cloudflared.
     IPAddressAllow = "localhost";
     IPAddressDeny = [
       "0.0.0.0/8"
@@ -63,7 +59,9 @@ in
     ];
     RestrictNamespaces = true;
     SystemCallFilter = "@system-service";
-    # The module restarts it only after a failure and gives up after a few.
+    # The module restarts it only after a failure and gives up after a few. Its reload ends
+    # tinyproxy without one.
+    Restart = lib.mkForce "always";
     RestartSec = 5;
   };
 }

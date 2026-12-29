@@ -109,13 +109,14 @@ provider.
 - The bridges get it as `HTTPS_PROXY`. The proxy sees the names of the services,
   but TLS ends in the bridges.
 - The proxy is [tinyproxy](https://tinyproxy.github.io/) as a NixOS service on
-  127.0.0.1, in [`matrix-relay.nix`](../hosts/tamia/matrix-relay.nix). It opens
-  connections only to port 443 of the names below. systemd keeps it from
-  private addresses, even if one of the names resolves to one. Plain HTTP
-  requests can use other ports, but only of these names. tamia does not import
-  the file yet. `nix flake check` tests it in a virtual machine.
-- It logs the names that it refuses, which shows what is missing in a trial. It
-  does not log the others.
+  127.0.0.1, in [`matrix-relay.nix`](../hosts/tamia/matrix-relay.nix). It
+  reaches only the names below: `CONNECT` on port 443, plain HTTP on any port.
+  systemd keeps it from private addresses, even if one of the names resolves to
+  one. It allows 100 connections at a time and closes one after 10 minutes
+  without data. tamia does not import the file yet. `nix flake check` tests it
+  in a virtual machine.
+- It logs the names that it refuses, which shows what is missing in a trial, and
+  the connections that fail. It does not log the others.
 - The pod's policy does not allow the services themselves. If tamia is down, the
   bridges are offline and connect again later. They do not fall back to this
   cluster's address, because a change of address may look suspicious.

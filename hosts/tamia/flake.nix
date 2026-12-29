@@ -55,10 +55,16 @@
           nodes.tamia = {
             imports = [ ./matrix-relay.nix ];
             environment.systemPackages = [ pkgs.curl ];
-            # The relay may use loopback, so it stands for the internet here. 192.168.1.1 is
-            # this machine's address in the test's network.
+            # Both are addresses of this machine: a documentation address, which stands for the
+            # internet, and the one in the test's network.
+            networking.interfaces.lo.ipv4.addresses = [
+              {
+                address = "203.0.113.1";
+                prefixLength = 32;
+              }
+            ];
             networking.hosts = {
-              "127.0.0.1" = [
+              "203.0.113.1" = [
                 "slack.com"
                 "app.slack.com"
                 "notslack.com"
@@ -100,10 +106,16 @@
                 t.assertEqual(relayed(target), "403", target)
             # The name is allowed, but not its address.
             t.assertEqual(relayed("home.slack.com:443"), "000")
+            t.assertEqual(relayed("slack.com:443"), "200")
 
             journal = tamia.succeed("journalctl --unit tinyproxy")
             t.assertIn("notslack.com", journal)
             t.assertNotIn("app.slack.com", journal)
+
+            # A reload ends tinyproxy, and systemd has to start it again.
+            tamia.systemctl("reload tinyproxy.service")
+            tamia.wait_until_succeeds("systemctl show -P NRestarts tinyproxy | grep -x 1")
+            tamia.wait_for_open_port(8888)
           '';
         };
 
