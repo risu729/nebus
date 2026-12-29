@@ -68,7 +68,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.7.1
         with:
-          version: 2026.12.19
+          version: 2026.12.20
       - name: Plan and apply
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
