@@ -7,6 +7,7 @@
     ./network.nix
     ./ssh.nix
     ./cloudflared.nix
+    ./cloudflared-egress.nix
     ./chrome.nix
     ./chrome-warp.nix
     ./maintenance.nix

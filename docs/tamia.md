@@ -19,6 +19,7 @@ owner's Bitwarden secure note `tamia age key (SOPS)`.
 | [`network.nix`](../hosts/tamia/network.nix) | Hostname, systemd-networkd with DHCP, resolved without LLMNR or mDNS, wpa_supplicant, no deep power saving in the Wi-Fi driver, 10.1.0.10/32 on `lo` |
 | [`ssh.nix`](../hosts/tamia/ssh.nix) | sshd for Cloudflare's short-lived certificates only; user `risu` |
 | [`cloudflared.nix`](../hosts/tamia/cloudflared.nix) | Connector of tunnel `tamia`: Cloudflare's image in Podman, host network, `--token-file` |
+| [`cloudflared-egress.nix`](../hosts/tamia/cloudflared-egress.nix) | Keeps `cloudflared` from the home network ([firewall](#the-connectors-firewall)) |
 | [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman, in container `warp`'s network namespace, its extension folder and managed policy |
 | [`chrome-warp.nix`](../hosts/tamia/chrome-warp.nix) | Container `warp`: Cloudflare WARP for Chrome only, Selkies' publish on 127.0.0.1:3000, `chrome-warp` |
 | [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), reboot on a [Wi-Fi hang](#wi-fi-hangs), hardware watchdog, Nix garbage collection |
@@ -199,6 +200,32 @@ network `tamia-exit` would leave through WARP.
   `sudo chrome-warp on`. The owner pastes the token. A 401 means the token
   expired: reload the page for a new one. The device is `tamia-chrome` in
   Cloudflare's device list.
+
+### The connector's firewall
+
+`cloudflared` runs on the host network as user 65532. nftables table
+`inet cloudflared-egress` rejects its new and open connections to private,
+shared (100.64.0.0/10), link-local and multicast addresses, and to the router's
+public address. Loopback stays open, so SSH on 10.1.0.10, `desk` and resolved
+keep working, and so does the internet. Other users of tamia are not affected.
+The owner approved it on 2026-12-29 at 04:28 UTC (13:28 JST), together with
+[one Gateway rule](https://github.com/risu729/infra/pull/923) that blocks
+private addresses on every virtual network.
+
+- The router answers on its public address from inside. The provider can change
+  that address, so `cloudflared-egress-router` asks
+  `https://www.cloudflare.com/cdn-cgi/trace` for it every 5 minutes and replaces
+  the entry in the table. The address stays in memory: never write it to this
+  repository, a log or an issue. After a reboot, a reload of the table or a
+  change of address, the current address is open until the next successful run.
+- The chain runs before Podman's DNAT, so it sees `desk`'s 127.0.0.1:3000 and
+  not the container's address.
+- tamia has no global IPv6 address. If the home network gets IPv6, its devices'
+  global addresses need a rule too.
+- If the table cannot be loaded, `cloudflared` starts without it, because the
+  tunnel is the only remote way in to repair tamia. Check it with
+  `systemctl status cloudflared-egress` and, for the counters,
+  `sudo nft list table inet cloudflared-egress`, which prints the address.
 
 ## Changes and deployment
 
