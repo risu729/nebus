@@ -445,18 +445,17 @@ with Vaultwarden and synthetic data in step 8.
    registration for one synthetic account. Published on 2026-12-27, approved at
    11:46 UTC (20:46 JST): the
    [connector's access](https://github.com/risu729/nebus/pull/350) at 11:50 UTC
-   (20:50 JST) and the
-   [hostname](https://github.com/risu729/infra/pull/902) at 11:56 UTC (20:56
-   JST). Without an Access sign-in, every tried path led to the sign-in page,
-   also the registration API. With it, the web vault opened and a WebSocket
-   connected. Passkeys are bound to the hostname, so it is hard to change later.
+   (20:50 JST) and the [hostname](https://github.com/risu729/infra/pull/902) at
+   11:56 UTC (20:56 JST). Without an Access sign-in, every tried path led to the
+   sign-in page, also the registration API. With it, the web vault opened and a
+   WebSocket connected. Passkeys are bound to the hostname, so it is hard to
+   change later.
 
    A synthetic account exists since 2026-12-29 18:24 UTC (2026-12-30 03:24 JST).
    Its item and a 21 KB attachment were saved in the web vault. The attachment
-   reached R2 with its full size, 88 seconds after the database change.
-   The
-   [restore check](https://github.com/risu729/nebus/actions/runs/52585943738)
-   then passed at 18:32 UTC (2026-12-30 03:32 JST) in 158 seconds.
+   reached R2 with its full size, 88 seconds after the database change. The
+   [restore check](https://github.com/risu729/nebus/actions/runs/52589364468)
+   passed. It fails on a database without an item, so the item came back too.
 
    Still to do: the checks below. Native clients cannot sign in through Access,
    so checks with desktop and mobile apps wait for step 9.
