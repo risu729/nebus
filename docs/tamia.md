@@ -45,12 +45,11 @@ owner's Bitwarden secure note `tamia age key (SOPS)`.
   firewall drops new forwarded connections into `podman+` that do not come from
   it; otherwise a LAN host routing 10.88.0.0/16 through tamia would reach
   Selkies. IPv4 traffic of virtual network `tamia-exit` leaves from
-  `cloudflared` itself, not through FORWARD; Gateway network policy
-  `Block tamia containers` (`net.dst.ip in {10.88.0.0/16}`, every virtual
-  network, made by hand on 2026-12-11 13:38 UTC (22:38 JST), now in
-  [infra](https://github.com/risu729/infra/blob/main/cloudflare/network-gateway-policy.tf))
-  keeps WARP clients out of 10.88.0.0/16
-  ([risu729/infra#283](https://github.com/risu729/infra/issues/283)). Chrome is
+  `cloudflared` itself, not through FORWARD. The Gateway rule `Block private
+  addresses` in
+  [infra](https://github.com/risu729/infra/blob/main/cloudflare/network-routing.tf)
+  and [the connector's firewall](#the-connectors-firewall) keep it out of
+  10.88.0.0/16. Chrome is
   at `https://desk.risunosu.com` (owner asked for the hostname on 2026-12-11
   15:08 UTC (2026-12-12 00:08 JST) and chose the name at 15:09 UTC (00:09 JST)).
   Tunnel `tamia` serves it from `http://localhost:3000` behind Access
