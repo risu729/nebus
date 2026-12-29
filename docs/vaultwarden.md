@@ -30,6 +30,11 @@ nightly  Job: restore from R2 and check the database
 - Clients connect to the public hostname without WARP. Two-factor
   authentication and rate limits protect the login. Registration stays closed
   once the owner has an account, and the admin page always.
+- When Access is removed, a Cloudflare custom rule challenges visitors of the
+  web vault's pages. The owner opens them only by hand (owner, 2026-12-29 18:22
+  UTC (2026-12-30 03:22 JST)). The rule leaves out the API, because apps cannot
+  answer a challenge. Bot Fight Mode would cover all of risunosu.com and
+  [allows no exception](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/).
 - Browser and desktop clients keep a WebSocket open. Mobile clients get changes
   through Bitwarden's push service, which needs an installation ID and key from
   [bitwarden.com/host](https://bitwarden.com/host).
@@ -446,9 +451,15 @@ with Vaultwarden and synthetic data in step 8.
    also the registration API. With it, the web vault opened and a WebSocket
    connected. Passkeys are bound to the hostname, so it is hard to change later.
 
-   Still to do: the checks below with a synthetic account. Native clients cannot
-   sign in through Access, so checks with desktop and mobile apps wait for
-   step 9.
+   A synthetic account exists since 2026-12-29 18:24 UTC (2026-12-30 03:24 JST).
+   Its item and a 21 KB attachment were saved in the web vault. The attachment
+   reached R2 with its full size, 88 seconds after the database change.
+   The
+   [restore check](https://github.com/risu729/nebus/actions/runs/52585943738)
+   then passed at 18:32 UTC (2026-12-30 03:32 JST) in 158 seconds.
+
+   Still to do: the checks below. Native clients cannot sign in through Access,
+   so checks with desktop and mobile apps wait for step 9.
 
 9. Switch to the real backup path without copying test data into it, because the
    locks would keep it there and `first-start` would then refuse an empty
@@ -457,16 +468,13 @@ with Vaultwarden and synthetic data in step 8.
    settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
    StorageClass keeps the test volume, so delete that too. The owner registers
    through Access. Then set `SIGNUPS_ALLOWED` to `false`, make the [static
-   check](../.github/scripts/check-vaultwarden.js) require that, and only then
-   remove Access, so that the apps can connect.
+   check](../.github/scripts/check-vaultwarden.js) require that. Add the login
+   rate limit and the challenge in infra, and only then remove Access, so that
+   the apps can connect.
 
 Before the owner's data goes in, verify on this cluster:
 
 - speed on Arm64 with real R2
-- that Cloudflare adds no
-  [analytics script](https://github.com/risu729/infra/blob/main/docs/zone-common-settings.md#web-analytics-on-personal-takukme-hosts)
-  to the pages. It does so for every host of risunosu.com, and Vaultwarden's
-  content security policy blocks it on most pages only
 - a move after a node failure with Cilium
 - opening a backup with two-factor authentication on another computer
 - that mobile apps keep their copy while the server is down
