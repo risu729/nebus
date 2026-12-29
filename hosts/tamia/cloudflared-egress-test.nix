@@ -9,6 +9,7 @@
       "cloudflared-egress-router.service"
     ];
     path = [
+      pkgs.bash
       pkgs.curl
       pkgs.gnused
       pkgs.iputils
@@ -35,6 +36,9 @@
         if as 65532 timeout 5 bash -c "</dev/tcp/$host/$port" 2>/dev/null; then r=opens; else r=fails; fi
         echo "tcp $name as 65532: $r"
       done
+      code=$(as 65532 curl -s -m 5 -o /dev/null -w '%{http_code}' http://localhost:3000/)
+      echo "http desk as 65532: $code"
+      as 65532 timeout 5 bash -c '</dev/udp/_gateway/9 && echo x >/dev/udp/_gateway/9' 2>/dev/null && echo "udp gateway as 65532: sent" || echo "udp gateway as 65532: refused"
       nft -j list table inet cloudflared-egress | jq -r '
         ([.nftables[].set | select(.) | .elem // [] | length] | "router addresses in the set: \(add)"),
         ([.nftables[].rule | select(.) | .expr[] | .counter? | select(.) | .packets] | "rejected packets per rule: \(.)")'
