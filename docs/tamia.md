@@ -224,9 +224,10 @@ private addresses on every virtual network.
 - The build checks the table in a kernel library, so a table that nft refuses is
   not deployed. If it still cannot be loaded, `cloudflared` starts without it,
   because the tunnel is the only remote way in to repair tamia, and the load is
-  retried every 30 seconds. Nothing sends an alert. While the table is missing,
-  `cloudflared-egress-router` fails, so `systemctl --failed` lists it. Look
-  there after a change of the kernel or of nftables. For the counters, use
+  retried every 30 seconds. Nothing sends an alert, so look after a change of
+  the kernel or of nftables. While the table is missing, `systemctl --failed`
+  lists `cloudflared-egress-router` within about 5 minutes, and
+  `systemctl status cloudflared-egress` shows nft's error. For the counters, use
   `sudo nft list table inet cloudflared-egress`, which prints the address.
 
 ## Changes and deployment

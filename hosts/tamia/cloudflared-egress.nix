@@ -64,6 +64,8 @@ in
       # A new table has an empty set. `-`: the table counts, not this start.
       ExecStartPost = "-${pkgs.systemd}/bin/systemctl start --no-block cloudflared-egress-router.service";
       ExecStop = "${nft} delete table inet cloudflared-egress";
+      # A oneshot has no limit by default, and cloudflared waits for this start.
+      TimeoutStartSec = 30;
       Restart = "on-failure";
       RestartSec = 30;
     };
