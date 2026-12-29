@@ -56,10 +56,10 @@ How to leave through tamia:
   registration and shared secret. The proxy passes a report only from the bridge
   that it names.
 - **Way out.** The bridges use an HTTPS proxy on tamia, through `cloudflared` in
-  the pod, Access and a tunnel to tamia. The proxy allows only the services'
-  names. Whether it is a NixOS service or a pod follows the owner's decision on
-  a cluster on tamia. If it is down, the bridges are offline. The pod has no
-  other way to the services.
+  the pod, Access and tunnel `tamia`. The proxy allows only the services' names.
+  It is a NixOS service, because the owner decided on 2026-12-29 at 14:09 UTC
+  (23:09 JST) that tamia does not become a cluster. If it is down, the bridges
+  are offline. The pod has no other way to the services.
 - **Order.** Slack, LINE, LinkedIn. Each sign-in to a real account is approved
   on its own, including whether agents may write there.
 
@@ -89,5 +89,6 @@ How to leave through tamia:
 
 The [trial](../matrix-slack-trial.md) runs the Slack bridge through the real
 `cloudflared access tcp`, with stand-ins for Access, the tunnel and the proxy.
-The steps of LinkedIn and LINE were read in the source code. No real account,
-tunnel or proxy on tamia was used.
+The proxy's own configuration was tested in a virtual machine. The steps of
+LinkedIn and LINE were read in the source code. No real account or tunnel was
+used, and nothing ran on tamia.

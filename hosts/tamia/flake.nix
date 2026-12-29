@@ -49,6 +49,64 @@
           touch $out
         '';
 
+        # The relay opens connections to the services alone, and to no private address.
+        matrix-relay = pkgs.testers.runNixOSTest {
+          name = "matrix-relay";
+          nodes.tamia = {
+            imports = [ ./matrix-relay.nix ];
+            environment.systemPackages = [ pkgs.curl ];
+            # The relay may use loopback, so it stands for the internet here. 192.168.1.1 is
+            # this machine's address in the test's network.
+            networking.hosts = {
+              "127.0.0.1" = [
+                "slack.com"
+                "app.slack.com"
+                "notslack.com"
+                "slack.com.example.com"
+              ];
+              "192.168.1.1" = [ "home.slack.com" ];
+            };
+            systemd.services = pkgs.lib.genAttrs' [ "443" "8443" ] (
+              port:
+              pkgs.lib.nameValuePair "server-${port}" {
+                wantedBy = [ "multi-user.target" ];
+                script = "exec ${pkgs.lib.getExe pkgs.python3} -m http.server -d /etc/ssl ${port}";
+              }
+            );
+          };
+          testScript = ''
+            tamia.wait_for_unit("tinyproxy.service")
+            for port in (443, 8443, 8888):
+                tamia.wait_for_open_port(port)
+
+            def fetch(target, options=""):
+                return f"curl --silent --max-time 5 {options} http://{target}/"
+
+            # The relay's answer to `CONNECT`. 000 is none.
+            def relayed(target):
+                tamia.succeed(fetch(target, "--fail"))
+                options = "--proxytunnel --proxy http://127.0.0.1:8888 -o /dev/null -w '%{http_connect}'"
+                return tamia.execute(fetch(target, options))[1]
+
+            for target in ("slack.com:443", "app.slack.com:443"):
+                t.assertEqual(relayed(target), "200", target)
+            for target in (
+                "slack.com:8443",
+                "notslack.com:443",
+                "slack.com.example.com:443",
+                "127.0.0.1:443",
+                "192.168.1.1:443",
+            ):
+                t.assertEqual(relayed(target), "403", target)
+            # The name is allowed, but not its address.
+            t.assertEqual(relayed("home.slack.com:443"), "000")
+
+            journal = tamia.succeed("journalctl --unit tinyproxy")
+            t.assertIn("notslack.com", journal)
+            t.assertNotIn("app.slack.com", journal)
+          '';
+        };
+
         # tamia decrypts secrets.yaml with its own age key alone: a plaintext value or a
         # recipient missing after a `.sops.yaml` edit would cut it off at the next switch.
         # The file is public, so every recipient must be post-quantum (docs/tamia.md).

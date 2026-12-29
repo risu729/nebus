@@ -104,14 +104,18 @@ The services see the address of the owner's home and not one of a cloud
 provider.
 
 - A container with `cloudflared access tcp` listens on localhost. It opens each
-  connection through Access and a tunnel to an HTTPS proxy on tamia. Only it
+  connection through Access and tunnel `tamia` to an HTTPS proxy there. Only it
   mounts the service token, which its own Access application accepts.
 - The bridges get it as `HTTPS_PROXY`. The proxy sees the names of the services,
   but TLS ends in the bridges.
-- The proxy accepts only `CONNECT` to port 443 of the names below, so it opens
-  no way into the home network. It does not exist yet. Whether it runs as a
-  NixOS service or as a pod, and which tunnel leads to it, depends on the
-  owner's decision on a cluster on tamia.
+- The proxy is [tinyproxy](https://tinyproxy.github.io/) as a NixOS service on
+  127.0.0.1, in [`matrix-relay.nix`](../hosts/tamia/matrix-relay.nix). It opens
+  connections only to port 443 of the names below. systemd keeps it from
+  private addresses, even if one of the names resolves to one. Plain HTTP
+  requests can use other ports, but only of these names. tamia does not import
+  the file yet. `nix flake check` tests it in a virtual machine.
+- It logs the names that it refuses, which shows what is missing in a trial. It
+  does not log the others.
 - The pod's policy does not allow the services themselves. If tamia is down, the
   bridges are offline and connect again later. They do not fall back to this
   cluster's address, because a change of address may look suspicious.
@@ -321,15 +325,16 @@ for a node.
 ### Before deployment
 
 [`check-matrix.js`](../.github/scripts/check-matrix.js) fails if Flux or Omni
-would deploy the manifests. The proxy on tamia must run, and these come from
-infra first:
+would deploy the manifests. The proxy on tamia must run, so
+[`configuration.nix`](../hosts/tamia/configuration.nix) has to import it. These
+come from infra first:
 
 | Missing | Used as |
 | --- | --- |
 | The bucket and its token | `nebus-matrix-backup-write` with `access-key-id` and `secret-access-key` |
 | The service token for reports | `nebus-matrix-report` with `client-id` and `client-secret` |
 | The service token for the relay | `nebus-matrix-relay` with `client-id` and `client-secret` |
-| The relay's hostname | `matrix-relay.takuk.me` is a placeholder in `server.yaml` and `policy.yaml` |
+| The relay's hostname, from tunnel `tamia` to `tcp://127.0.0.1:8888` | `matrix-relay.takuk.me` is a placeholder in `server.yaml` and `policy.yaml` |
 | The shared secrets of the sign-in API | `nebus-matrix-sign-in` with `slack-shared-secret` |
 | The Worker's hostname | `aikagi.takuk.me` is a placeholder in `server.yaml` and `policy.yaml` |
 | The audience tag of matrix-mcp's Access application | `ACCESS_AUDIENCE` in `matrix-mcp.yaml` |
