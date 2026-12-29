@@ -35,14 +35,16 @@ let
   '';
 in
 {
-  # cloudflared starts even if this fails: the tunnel is the only way in to repair it.
+  # Only `wants`: cloudflared starts even if the table fails to load, because the tunnel is
+  # the only way in to repair it.
+  systemd.services.podman-cloudflared = {
+    wants = [ "cloudflared-egress.service" ];
+    after = [ "cloudflared-egress.service" ];
+  };
+
   systemd.services.cloudflared-egress = {
     description = "Keep cloudflared from the home network";
-    wantedBy = [
-      "multi-user.target"
-      "podman-cloudflared.service"
-    ];
-    before = [ "podman-cloudflared.service" ];
+    wantedBy = [ "multi-user.target" ];
     # Restart in one go on a change, instead of leaving cloudflared without the table while
     # the rest of the system switches.
     stopIfChanged = false;
