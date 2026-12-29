@@ -80,7 +80,10 @@ const folders = Object.fromEntries(
   pod.containers.map((c) => [c.name, c.volumeMounts.find((m) => m.name === "data")]),
 );
 assert.equal(folders.tuwunel.subPath, "tuwunel");
-assert.equal(folders.slack.subPath, "bridge/slack");
+// Each bridge has its own folder.
+const bridges = pod.containers.filter((c) => folders[c.name]?.subPath?.startsWith("bridge"));
+assert.ok(bridges.length > 0);
+for (const { name } of bridges) assert.equal(folders[name].subPath, `bridge/${name}`);
 assert.equal(folders.relay, undefined);
 assert.equal(folders.upload.subPath, "snapshots");
 assert.equal(folders.upload.readOnly, true);
@@ -130,19 +133,42 @@ assert.equal(account.env.find((e) => e.name === "TUWUNEL_LOG").value, "error");
 
 // The owner's account must not control the bridge or the server.
 const config = objects.find((o) => o.kind === "ConfigMap" && o.data["slack.yaml"]).data;
-const bridge = Bun.YAML.parse(config["slack.yaml"]);
 const tuwunel = Bun.TOML.parse(config["tuwunel.toml"]).global;
-assert.deepEqual(bridge.bridge.permissions, {
-  [`@owner:${tuwunel.server_name}`]: {
-    send_events: true,
-    commands: false,
-    login: true,
-    double_puppet: true,
-  },
-});
-assert.equal(bridge.homeserver.domain, tuwunel.server_name);
-assert.equal(bridge.provisioning.allow_matrix_auth, false);
-assert.equal(bridge.appservice.hostname, "127.0.0.1");
+const proxy = pod.containers.find((c) => c.name === "proxy");
+const relay = pod.containers.find((c) => c.name === "relay");
+const option = (name) => relay.args.find((a) => a.startsWith(`--${name}=`)).split("=")[1];
+assert.match(option("url"), /^127\.0\.0\.1:\d+$/);
+for (const { name, env } of bridges) {
+  const bridge = Bun.YAML.parse(config[`${name}.yaml`]);
+  assert.deepEqual(bridge.bridge.permissions, {
+    [`@owner:${tuwunel.server_name}`]: {
+      send_events: true,
+      commands: false,
+      login: true,
+      double_puppet: true,
+    },
+  });
+  assert.equal(bridge.homeserver.domain, tuwunel.server_name);
+  assert.equal(bridge.homeserver.status_endpoint, `http://localhost:9100/${name}`);
+  assert.equal(bridge.provisioning.allow_matrix_auth, false);
+  assert.equal(bridge.appservice.hostname, "127.0.0.1");
+  // Below this level a bridge logs QR codes and PINs.
+  assert.equal(bridge.logging.min_level, "warn");
+  // Without it a bridge has no way out (policy.yaml).
+  assert.equal(env.find((e) => e.name === "HTTPS_PROXY").value, `http://${option("url")}`);
+  // Only the bridge itself can report for its service.
+  const token = `${name.toUpperCase()}_AS_TOKEN`;
+  assert.ok(proxy.env.some((e) => e.name === token));
+  assert.ok(config.Caddyfile.includes(`import report ${name} {$${token}}\n`));
+  assert.ok(config.Caddyfile.includes(`import signin ${name} ${bridge.appservice.port}\n`));
+}
+assert.ok(config.Caddyfile.includes('header Authorization "Bearer {args[1]}"\n'));
+// The backup has them all.
+const [, copied] = /^BRIDGES = \((.*)\)$/m.exec(config["snapshot.py"]);
+assert.deepEqual(
+  [...copied.matchAll(/"(\w+)"/g)].map(([, name]) => name).sort(),
+  bridges.map(({ name }) => name).sort(),
+);
 assert.equal(tuwunel.allow_federation, false);
 assert.equal(tuwunel.registration.grant_admin_to_first_user, false);
 assert.equal(config.RESTORE, "");
@@ -184,10 +210,7 @@ assert.deepEqual(find("CiliumNetworkPolicy", "default").spec, {
   ingress: [{}],
   egress: [{}],
 });
-// Every bridge leaves through the relay. None may fall back to this cluster's address.
-const relay = pod.containers.find((c) => c.name === "relay");
-const option = (name) => relay.args.find((a) => a.startsWith(`--${name}=`)).split("=")[1];
-assert.equal(value(pod.containers, "HTTPS_PROXY"), `http://${option("url")}`);
+// No chat service is here: the bridges leave only through the relay.
 const outside = [
   option("hostname"),
   host(value(pod.containers, "WORKER_ORIGIN")),

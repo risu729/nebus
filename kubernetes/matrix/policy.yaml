@@ -24,7 +24,7 @@ spec:
         - ports:
             - port: '8008'
               protocol: TCP
-    # The sign-in API behind Access. Tuwunel is not published.
+    # The sign-in API of the bridges. Tuwunel is not published.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: cloudflared

@@ -17,6 +17,8 @@ VOLUME = Path("/volume")
 SNAPSHOTS = VOLUME / "snapshots"
 DAY = 24 * 60 * 60
 NAME = "%Y%m%dT%H%M%SZ"
+# check-matrix.js compares it with the containers.
+BRIDGES = ("slack",)
 
 
 def copy_bridge(name, target):
@@ -61,12 +63,8 @@ def snapshot(between=lambda: None):
     for folder in (new, old):
         shutil.rmtree(folder, ignore_errors=True)
     new.mkdir(parents=True)
-    # In this order no message can be missing after a restore. Every folder counts, so
-    # that a new bridge cannot be left out.
-    bridges = sorted(folder.name for folder in (VOLUME / "bridge").iterdir())
-    if not bridges:
-        raise RuntimeError("no bridge has a folder")
-    for name in bridges:
+    # In this order no message can be missing after a restore.
+    for name in BRIDGES:
         copy_bridge(name, new)
     between()
     copy_tuwunel(new)

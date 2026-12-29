@@ -20,7 +20,7 @@ the same reports. Their steps differ:
 | Service | Steps | Without the owner |
 | --- | --- | --- |
 | [Slack](https://github.com/mautrix/slack/tree/a45ed0a) | Email address, emailed code, workspace, TOTP code | Yes |
-| [LinkedIn](https://github.com/mautrix/linkedin/tree/095f581) | Email address and password, then a code by mail, SMS or TOTP, or an approval in the app | Yes, unless LinkedIn wants an SMS code or the app |
+| [LinkedIn](https://github.com/mautrix/linkedin/tree/095f581) | Email address and password, then a code by mail, SMS or TOTP, or an approval in the app | With a TOTP code. A code by mail or SMS, or the app, needs the owner |
 | [LINE](https://github.com/beeper/line/tree/8391c3b) | A QR code and a PIN on the phone | No |
 
 [mautrix-discord](https://github.com/mautrix/discord/tree/c27e0d3) has an older
@@ -58,8 +58,8 @@ How to leave through tamia:
 - **Way out.** The bridges use an HTTPS proxy on tamia, through `cloudflared` in
   the pod, Access and a tunnel to tamia. The proxy allows only the services'
   names. Whether it is a NixOS service or a pod follows the owner's decision on
-  a cluster on tamia. If it is down, the bridges are offline. They never leave
-  from this cluster's own address.
+  a cluster on tamia. If it is down, the bridges are offline. The pod has no
+  other way to the services.
 - **Order.** Slack, LINE, LinkedIn. Each sign-in to a real account is approved
   on its own, including whether agents may write there.
 
@@ -80,6 +80,10 @@ How to leave through tamia:
 - A policy covers the whole pod and the proxy on tamia cannot tell the bridges
   apart, so a bridge that is taken over can also reach the other services. It
   cannot read the other bridges' files.
+- LinkedIn is served through Cloudflare, like the relay and the Worker. A bridge
+  that is taken over could probably reach it from this cluster's address,
+  because the policy knows only names and addresses. `serverNames` has to close
+  that before LinkedIn is added.
 
 ## Verification
 

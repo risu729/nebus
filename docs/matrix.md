@@ -16,7 +16,7 @@ agent -> MCP Portal -> Access -> tunnel nebus -> matrix-mcp -> Tuwunel <- bridge
 
 bridge -> cloudflared in the pod -> Access -> tunnel -> proxy on tamia -> service
 
-sign-in Worker -> Workers VPC -> tunnel nebus -> proxy in the pod -> bridge
+sign-in Worker -> tunnel nebus -> proxy in the pod -> bridge
   ^ bridge -> proxy in the pod -> Access: a session ended
   ^ vault (Recludat): addresses, TOTP codes, LinkedIn's password
   ^ mail (fumi): Slack's code
@@ -88,8 +88,11 @@ answers 404 for the rest, such as `logout`. This is the only way from
 `cloudflared` to the bridges.
 
 Each bridge accepts one shared secret of its own, because `allow_matrix_auth` is
-false. It is also the only lock on this path: Access does not cover Workers VPC,
-and other Workers of the account that may use this tunnel could reach the port.
+false. How the Worker reaches this port is
+[not settled](https://github.com/risu729/infra/pull/911). ADR 0004 says Workers
+VPC, where the secret is the only lock: Access does not cover it, and other
+Workers of the account that may use the tunnel could reach the port. The
+Worker's code uses a hostname behind Access instead, which waits for the owner.
 A workflow in infra creates the secrets, stores them in the Worker and prints
 them encrypted for this cluster. They never enter OpenTofu's state. To rotate
 one, run the workflow again, merge the new file and delete the pod. Sign-ins
@@ -111,17 +114,19 @@ provider.
   owner's decision on a cluster on tamia.
 - The pod's policy does not allow the services themselves. If tamia is down, the
   bridges are offline and connect again later. They do not fall back to this
-  cluster's address, because a change of address looks suspicious.
+  cluster's address, because a change of address may look suspicious.
 
 | Service | Names | Connections that ignore `HTTPS_PROXY` |
 | --- | --- | --- |
 | Slack | `slack.com`, `*.slack.com`, `*.slack-edge.com` | None |
 | LinkedIn | To be found in a trial | [The sign-in with a password](https://github.com/mautrix/linkedin/blob/095f581/pkg/connector/login_password.go), to `www.linkedin.com` |
-| LINE | To be found in a trial | [Receiving messages](https://github.com/beeper/line/blob/8391c3b/pkg/line/sse.go), from `legy.line-apps.com`, and [some pictures](https://github.com/beeper/line/blob/8391c3b/pkg/line/publicmedia.go) such as link previews |
+| LINE | To be found in a trial | [Receiving messages](https://github.com/beeper/line/blob/8391c3b/pkg/line/sse.go), from `legy.line-apps.com` |
 
 `hostAliases` can point the two names in the last column to a small forwarder in
-the pod that uses the same way out. This is not tried. The pictures would stay
-missing.
+the pod that uses the same way out. This is not tried. Some of LINE's pictures,
+such as link previews, will be missing: the bridge
+[looks up their address itself](https://github.com/beeper/line/blob/8391c3b/pkg/line/publicmedia.go),
+which the pod's policy refuses.
 
 ### matrix-mcp
 
@@ -163,7 +168,8 @@ them needs. Separate mounts protect the secrets.
 | The pod | DNS, the relay's hostname, the Worker's hostname, R2 |
 
 Many customers share Cloudflare's addresses, so a rule by name alone does not
-limit traffic to these two hostnames. Cilium's `serverNames` can narrow it.
+limit traffic to these two hostnames. Cilium's `serverNames` can narrow it. That
+has to be in place before LinkedIn, whose site is served through Cloudflare too.
 
 ### Sign-in Worker
 
@@ -259,8 +265,10 @@ not approved yet.
      Matrix after a restore. In the opposite order it could be missing. Messages
      that arrived after the backup are fetched from Slack again, by default up
      to 500 in each chat.
-   - Every folder under `bridge` must hold the database of a running bridge.
-     Otherwise there is no snapshot, so that a new bridge cannot be left out.
+   - If one bridge has not opened its database, there is no snapshot.
+     `check-matrix.js` compares the list of bridges in the script with the
+     containers. The folder of a bridge that was removed stays on the volume and
+     is not copied.
    - `SIGUSR2` makes Tuwunel write the checkpoint. The container that sends it
      needs `shareProcessNamespace` and the same user ID as Tuwunel, so these two
      can read each other's secrets. The others have user IDs of their own.
@@ -282,8 +290,8 @@ copies would replace the good ones after a week. Decide in a PR:
    the name of the newest `.tar` file that has a `.sha256` beside it. The names
    show the time of the snapshot and of the upload. To start without a copy, set
    it to `empty`.
-2. The pod brings the file back, checks it and starts. The sessions of the
-   bridges continue without a new sign-in.
+2. The pod brings the file back, checks it and starts. The Slack sessions
+   continue without a new sign-in.
 3. Delete the pod of matrix-mcp, because its token is newer than the copy.
 4. Set `RESTORE` to nothing again. A leftover `empty` would hide the next loss.
 
@@ -333,11 +341,11 @@ each of the two ports to
 ### Another service
 
 A service gets its own container, settings file, registration, `as_token`,
-shared secret and folder under `bridge`, two lines in the
-[`Caddyfile`](../kubernetes/matrix/config/Caddyfile), an entry in the Worker's
-configuration, its names in the proxy on tamia and more in the quota. What it
-needs from the vault or from fumi is released there. matrix-mcp, the backup and
-the page stay as they are.
+shared secret and folder under `bridge`, an entry in `snapshot.py`, two lines in
+the [`Caddyfile`](../kubernetes/matrix/config/Caddyfile), an entry in the
+Worker's configuration, its names in the proxy on tamia and more in the quota.
+What it needs from the vault or from fumi is released there. matrix-mcp and the
+page stay as they are.
 
 - **LINE** has no published image that was found, so an arm64 image has to be
   built from its
@@ -350,15 +358,15 @@ the page stay as they are.
 
 | Repository | Change |
 | --- | --- |
-| infra | The Worker, its hostname and Access applications, the relay's hostname on a tunnel and its Access application, the service tokens and the shared secrets with their workflows, the VPC service, matrix-mcp's hostname, Access application and Portal entry, the R2 bucket and its tokens |
+| infra | The Worker, its hostname and Access applications, the relay's hostname on a tunnel and its Access application, the service tokens and the shared secrets with their workflows, the Worker's way to the bridges, matrix-mcp's hostname, Access application and Portal entry, the R2 bucket and its tokens |
 | [recludat](https://github.com/risu729/recludat) | Allow the Worker to read the marked logins. LinkedIn's need a binding of their own that includes the password |
 | [fumi](https://github.com/risu729/fumi) | Register the Worker as a plugin after Pateat |
 
 ### Permissions that the owner must approve
 
-- infra's token needs `Connectivity Directory Admin` to create the VPC service,
-  and its plan token `Connectivity Directory Read`. Admin covers every tunnel of
-  the account.
+- With Workers VPC, infra's token needs `Connectivity Directory Admin` to create
+  the VPC service, and its plan token `Connectivity Directory Read`. Admin
+  covers every tunnel of the account.
 - infra's token needs access to the new Worker, whose name the owner approves.
 - A separate permission to edit service tokens is probably not needed.
   Cloudflare's API accepts `Zero Trust Write`, which infra's token has. This was
@@ -390,7 +398,10 @@ and the trial results are merged.
   because neither writes every change to the disk at once. That message would
   stay missing in Matrix.
 - The proxy on tamia will not allow `slack-imgs.com`, so pictures that apps show
-  inside their messages may be missing.
+  inside their messages may be missing. The same goes for profile pictures at
+  `gravatar.com`.
+- Whether LINE and LinkedIn continue after a restore. Their bridges replace
+  their tokens and cookies from time to time, and the copy may hold old ones.
 - Whether rclone's encryption and 7 days are right for the backup.
 - How the owner is told that backups stopped.
 - The bridge reports a sign-out when its connection to Slack is refused. While

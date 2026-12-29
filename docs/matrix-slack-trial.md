@@ -357,6 +357,8 @@ lost again, and the pod started without the copy.
 
 - Real Slack, and how long a session lasts there.
 - R2, its lock and the replicated volume with these manifests.
+- The pod in a cluster since the relay was added: its container, the new network
+  policy, quota and folders ran only in Docker.
 - Speed and memory on this cluster's nodes.
 - Tuwunel with the bridges for LINE, LinkedIn and Discord.
 - Threads, and files sent to Slack. An image from Slack arrived.
