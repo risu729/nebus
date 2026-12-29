@@ -11,7 +11,7 @@
 | [Application tunnel](tunnel.md) | How HTTP traffic from the internet reaches applications, and the connector's token |
 | [Internet exit](exit.md) | How clients reach the internet from OCI Osaka, and what the connector may reach |
 | [Vaultwarden](vaultwarden.md) | Design, trial results, recovery and the order of work |
-| [Slack through Matrix](matrix.md) | Design for reading and writing Slack from AI agents. Not deployed |
+| [Chat services through Matrix](matrix.md) | Design for reading and writing Slack, LINE and LinkedIn from AI agents. Not deployed |
 | [Matrix bridges](matrix-bridges.md) | Study of reading LINE, Discord, LinkedIn and Slack through Matrix. Not deployed |
 | [Slack bridge trial](matrix-slack-trial.md) | Trial of the bridge with a stand-in for Slack, and the owner's decisions |
 | [LINE feasibility](matrix-line.md) | What unofficial LINE clients can do, and the account risk |
@@ -82,3 +82,5 @@ Accepted decisions are ADRs under [`adr/`](adr/):
   SQLite on Piraeus, backed up to R2.
 - [ADR 0004](adr/0004-slack-through-matrix.md): Slack for AI agents through a
   Matrix server and a bridge.
+- [ADR 0005](adr/0005-chat-services-share-one-way.md): all chat services share
+  one sign-in Worker and leave through tamia.

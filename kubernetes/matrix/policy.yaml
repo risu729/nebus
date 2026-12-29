@@ -34,8 +34,9 @@ spec:
             - port: '29336'
               protocol: TCP
   egress:
-    # Slack, the sign-in Worker and the backup. Cilium's DNS proxy answers for
-    # these names alone.
+    # The relay on tamia, the sign-in Worker and the backup. Cilium's DNS proxy
+    # answers for these names alone. Which services the bridges reach is decided
+    # on tamia.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -48,16 +49,12 @@ spec:
               protocol: TCP
           rules:
             dns:
-              - matchName: slack.com
-              - matchPattern: '*.slack.com'
-              - matchPattern: '*.slack-edge.com'
+              - matchName: matrix-relay.takuk.me
               - matchName: aikagi.takuk.me
               - matchName: >-
                   59ea63cc00914b30ca410b062ae2bb7f.r2.cloudflarestorage.com
     - toFQDNs:
-        - matchName: slack.com
-        - matchPattern: '*.slack.com'
-        - matchPattern: '*.slack-edge.com'
+        - matchName: matrix-relay.takuk.me
         - matchName: aikagi.takuk.me
         - matchName: 59ea63cc00914b30ca410b062ae2bb7f.r2.cloudflarestorage.com
       toPorts:

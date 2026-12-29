@@ -362,3 +362,17 @@ lost again, and the pod started without the copy.
 - Threads, and files sent to Slack. An image from Slack arrived.
 - Whether an open connection shows the person as active or changes the phone's
   notifications.
+
+## Trial with the relay
+
+Run on 2026-12-29 from 05:14 to 05:16 UTC (14:14 to 14:16 JST) with
+[`.github/matrix/run.sh`](../.github/matrix/run.sh). The bridge had no way to
+the stand-in for Slack except through the real `cloudflared access tcp` and a
+stand-in for Access, the tunnel and the proxy on tamia.
+**No real account or tunnel was used.**
+
+- All 63 checks passed. The bridge signed in, loaded the history, sent messages
+  and kept its websocket open through the relay, and reached all five
+  [hosts](#hosts) that way.
+- A report without the right path or token gets 404 from the proxy, and one
+  bridge's API answers only under its own path.

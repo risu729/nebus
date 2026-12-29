@@ -19,20 +19,20 @@ DAY = 24 * 60 * 60
 NAME = "%Y%m%dT%H%M%SZ"
 
 
-def copy_bridge(target):
-    source = VOLUME / "bridge/slack.db"
+def copy_bridge(name, target):
+    source = VOLUME / f"bridge/{name}/{name}.db"
     # Without the bridge, SQLite would create this file for the wrong user, and the
     # bridge could not write to it.
-    if not source.with_name("slack.db-shm").exists():
-        raise RuntimeError("the bridge has not opened its database")
-    folder = target / "bridge"
-    folder.mkdir()
-    copy = sqlite3.connect(folder / "slack.db")
+    if not source.with_name(f"{name}.db-shm").exists():
+        raise RuntimeError(f"the {name} bridge has not opened its database")
+    folder = target / "bridge" / name
+    folder.mkdir(parents=True)
+    copy = sqlite3.connect(folder / source.name)
     reader = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
     reader.backup(copy)
     copy.execute("pragma journal_mode = delete")
     if copy.execute("pragma integrity_check").fetchone() != ("ok",):
-        raise RuntimeError("the copy of the bridge's database is damaged")
+        raise RuntimeError(f"the copy of the {name} bridge's database is damaged")
     reader.close()
     copy.close()
 
@@ -61,8 +61,13 @@ def snapshot(between=lambda: None):
     for folder in (new, old):
         shutil.rmtree(folder, ignore_errors=True)
     new.mkdir(parents=True)
-    # In this order no message can be missing after a restore.
-    copy_bridge(new)
+    # In this order no message can be missing after a restore. Every folder counts, so
+    # that a new bridge cannot be left out.
+    bridges = sorted(folder.name for folder in (VOLUME / "bridge").iterdir())
+    if not bridges:
+        raise RuntimeError("no bridge has a folder")
+    for name in bridges:
+        copy_bridge(name, new)
     between()
     copy_tuwunel(new)
     before = list(SNAPSHOTS.glob("2*"))

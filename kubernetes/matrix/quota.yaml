@@ -10,9 +10,9 @@ spec:
     pods: '2'
     persistentvolumeclaims: '1'
     requests.storage: 5Gi
-    requests.cpu: 40m
-    requests.memory: 288Mi
-    requests.ephemeral-storage: 96Mi
-    limits.cpu: 3700m
-    limits.memory: 1472Mi
-    limits.ephemeral-storage: 896Mi
+    requests.cpu: 45m
+    requests.memory: 320Mi
+    requests.ephemeral-storage: 112Mi
+    limits.cpu: 3900m
+    limits.memory: 1600Mi
+    limits.ephemeral-storage: 960Mi

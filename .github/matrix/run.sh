@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the Slack bridge with stand-ins and check the design (docs/matrix.md). It uses
+# Run the chat bridges with stand-ins and check the design (docs/matrix.md). It uses
 # the configuration and scripts of the cluster, kubernetes/matrix/config.
 set -euo pipefail
 
@@ -11,13 +11,14 @@ mcp=ghcr.io/mindroom-ai/matrix-mcp:v0.13.1@sha256:94a9ec2c08312a8060a11cf6439a6e
 rclone=docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
 python=docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 caddy=docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+cloudflared=docker.io/cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
 prefix=matrix-trial-$$
 work=$(mktemp -d)
 
 cleanup() {
 	docker ps --all --quiet --filter "label=${prefix}" | xargs --no-run-if-empty docker rm --force >/dev/null
 	docker volume ls --quiet --filter "label=${prefix}" | xargs --no-run-if-empty docker volume rm >/dev/null
-	docker network rm "${prefix}" >/dev/null 2>&1 || true
+	docker network rm "${prefix}" "${prefix}-services" >/dev/null 2>&1 || true
 	rm -rf "${work}"
 }
 trap cleanup EXIT
@@ -35,8 +36,8 @@ root() {
 }
 
 checks() {
-	run --rm --user 0 --volume "${prefix}-shared:/shared" --entrypoint python \
-		"${mcp}" /work/checks.py "$@"
+	run --rm --user 0 --network "${prefix}-services" --volume "${prefix}-shared:/shared" \
+		--entrypoint python "${mcp}" /work/checks.py "$@"
 }
 
 # Add the volume, `volume-subpath` and `dst`. It mounts a folder like `subPath`.
@@ -73,37 +74,46 @@ start_proxy() {
 		--user 1002:1002 "${restricted[@]}" \
 		--env WORKER_ORIGIN=http://access.test:8080 --env REPORT_PATH=/report \
 		--env CF_ACCESS_CLIENT_ID=synthetic.access --env "CF_ACCESS_CLIENT_SECRET=$1" \
+		--env "SLACK_AS_TOKEN=${as_token}" \
 		"${caddy}" caddy run --config=/work/Caddyfile >/dev/null
 }
 
-# Tuwunel, the bridge and the proxy share a network like the containers of a pod.
+# Tuwunel, the bridge, the proxy and the relay share a network like the containers of a pod.
 start_pod() {
 	run --detach --name "${prefix}-pod" --network-alias pod.test \
 		--entrypoint sleep "${caddy}" infinity >/dev/null
 	start_proxy synthetic-secret
+	network="container:${prefix}-pod" run --detach --name "${prefix}-relay" \
+		--user 1004:2000 "${restricted[@]}" --env SSL_CERT_FILE=/work/ca.pem \
+		--env TUNNEL_SERVICE_TOKEN_ID=synthetic.relay \
+		--env TUNNEL_SERVICE_TOKEN_SECRET=synthetic-relay-secret "${cloudflared}" \
+		access tcp --hostname=relay.test --url=127.0.0.1:8118 >/dev/null
 	network="container:${prefix}-pod" start_tuwunel "$1" --detach \
 		--name "${prefix}-tuwunel" "${tuwunel}" >/dev/null
 	network="container:${prefix}-pod" run --detach --name "${prefix}-bridge" \
 		--user 1001:2000 "${restricted[@]}" --workdir /tmp \
-		--mount "${folder}$1,volume-subpath=bridge,dst=/data" --volume "${prefix}-secrets:/secrets:ro" \
+		--mount "${folder}$1,volume-subpath=bridge/slack,dst=/data" --volume "${prefix}-secrets:/secrets:ro" \
 		--env BRIDGE_APPSERVICE__AS_TOKEN_FILE=/secrets/as-token \
 		--env BRIDGE_APPSERVICE__HS_TOKEN_FILE=/secrets/hs-token \
 		--env BRIDGE_PROVISIONING__SHARED_SECRET_FILE=/secrets/shared-secret \
-		--env SSL_CERT_FILE=/work/ca.pem --entrypoint mautrix-slack \
+		--env SSL_CERT_FILE=/work/ca.pem --env HTTPS_PROXY=http://127.0.0.1:8118 \
+		--entrypoint mautrix-slack \
 		"${slack}" --no-update --config=/work/slack.yaml >/dev/null
 }
 
 stop_pod() {
-	docker rm --force "${prefix}"-{bridge,tuwunel,proxy,pod} >/dev/null
+	docker rm --force "${prefix}"-{bridge,tuwunel,proxy,relay,pod} >/dev/null
 }
 
 docker network create "${prefix}" >/dev/null
+# The pod is not in this one, so the bridge reaches the services only through the relay.
+docker network create "${prefix}-services" >/dev/null
 for volume in shared secrets data restored mcp; do
 	docker volume create --label "${prefix}" "${prefix}-${volume}" >/dev/null
 done
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=slack.com \
-	-addext 'subjectAltName=DNS:slack.com,DNS:*.slack.com' \
+	-addext 'subjectAltName=DNS:slack.com,DNS:*.slack.com,DNS:relay.test' \
 	-keyout "${work}/ca.key" -out "${work}/ca.pem" 2>/dev/null
 cp ../../kubernetes/matrix/config/* ./*.py "${work}/"
 cd "${work}"
@@ -121,11 +131,13 @@ root --volume "${prefix}-secrets:/secrets" "${slack}" -c '
 	sed -n "s/^hs_token: //p" /secrets/appservices/slack.yaml >/secrets/hs-token
 	echo synthetic-shared-secret >/secrets/shared-secret
 	chmod -R a+rX /secrets' >/dev/null
+root --volume "${prefix}-secrets:/secrets" "${slack}" -c 'cat /secrets/as-token' >"${work}/as-token"
+as_token=$(<"${work}/as-token")
 root --volume "${prefix}-data:/volumes/data" --volume "${prefix}-restored:/volumes/restored" \
 	--volume "${prefix}-shared:/shared" --volume "${prefix}-mcp:/mcp" "${caddy}" -c '
 		cd /volumes
-		mkdir data/tuwunel data/bridge data/snapshots
-		mkdir restored/tuwunel restored/bridge restored/snapshots
+		mkdir -p data/tuwunel data/bridge/slack data/snapshots
+		mkdir -p restored/tuwunel restored/bridge/slack restored/snapshots
 		chgrp -R 2000 .
 		chmod -R 2775 .
 		mkdir -p /shared/bucket/nebus-matrix-backup
@@ -141,13 +153,26 @@ aliases=()
 for host in slack.com {app,edgeapi,files,wss-primary,team-one,team-two}.slack.com; do
 	aliases+=(--network-alias "${host}")
 done
-run --detach "${aliases[@]}" --user 0 --volume "${prefix}-shared:/shared" \
-	--entrypoint python "${mcp}" /work/stand_in_slack.py >/dev/null
+network="${prefix}-services" run --detach "${aliases[@]}" --user 0 \
+	--volume "${prefix}-shared:/shared" --entrypoint python "${mcp}" /work/stand_in_slack.py >/dev/null
+run --detach --network-alias relay.test --network "${prefix}-services" --user 0 \
+	--volume "${prefix}-shared:/shared" --entrypoint python "${mcp}" /work/stand_in_relay.py >/dev/null
 run --detach --network-alias access.test --user 0 --volume "${prefix}-shared:/shared" \
 	--entrypoint python "${mcp}" /work/stand_in_access.py >/dev/null
 
 start_pod data
 checks start sign_in api messages sign_out
+
+# A bridge must not report for another one.
+for request in 'slack wrong' "line ${as_token}"; do
+	answer=$(docker exec "${prefix}-pod" wget -O /dev/null --post-data '{}' \
+		--header "Authorization: Bearer ${request#* }" \
+		"http://localhost:9100/${request% *}" 2>&1 || true)
+	if [[ ${answer} != *' 404 '* ]]; then
+		echo "A report for ${request% *} must get 404: ${answer}" >&2
+		exit 1
+	fi
+done
 
 matrix_mcp() {
 	run --user 10001:10001 "${restricted[@]}" --network-alias mcp.test \

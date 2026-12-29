@@ -25,7 +25,7 @@ homeserver:
   address: http://127.0.0.1:8008
   domain: matrix.risunosu.com
   # Caddy forwards the reports to the sign-in Worker (Caddyfile).
-  status_endpoint: http://localhost:9100/
+  status_endpoint: http://localhost:9100/slack
 appservice:
   address: http://127.0.0.1:29335
   hostname: 127.0.0.1
@@ -35,7 +35,9 @@ provisioning:
 backfill:
   enabled: true
 logging:
-  min_level: info
+  # At info the bridges log each step of a sign-in, for LINE with the QR code
+  # and the PIN.
+  min_level: warn
   writers:
     - type: stdout
       format: json

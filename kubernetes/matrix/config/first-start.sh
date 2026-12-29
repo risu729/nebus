@@ -23,11 +23,11 @@ sha256sum </tmp/copy >/tmp/sum &
 rclone cat "backup:${RESTORE}" | tee /tmp/copy | tar -xf - -C "${new}"
 wait $!
 rclone cat "backup:${RESTORE}.sha256" | cmp - /tmp/sum
-# The bridge has another user ID and the same group.
+# The bridges have other user IDs and the same group.
 chmod -R g+rwX "${new}"
 rm -rf /volume/tuwunel/* /volume/bridge/*
 mkdir -p /volume/tuwunel /volume/bridge
-mv "${new}/bridge/slack.db" /volume/bridge/
+mv "${new}"/bridge/* /volume/bridge/
 # Last, because it marks the volume as in use. A power loss must not keep only this.
 sync
 mv "${new}/tuwunel/db" /volume/tuwunel/

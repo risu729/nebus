@@ -1,4 +1,4 @@
-// Validate the Slack bridge without a cluster or private key (docs/matrix.md).
+// Validate the chat bridges without a cluster or private key (docs/matrix.md).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { assertInactive } from "./check-inactive.js";
@@ -80,7 +80,8 @@ const folders = Object.fromEntries(
   pod.containers.map((c) => [c.name, c.volumeMounts.find((m) => m.name === "data")]),
 );
 assert.equal(folders.tuwunel.subPath, "tuwunel");
-assert.equal(folders.slack.subPath, "bridge");
+assert.equal(folders.slack.subPath, "bridge/slack");
+assert.equal(folders.relay, undefined);
 assert.equal(folders.upload.subPath, "snapshots");
 assert.equal(folders.upload.readOnly, true);
 assert.equal(folders.proxy, undefined);
@@ -109,8 +110,17 @@ assert.deepEqual(secrets, {
   "matrix/first-start": backup,
   "matrix/account": ["matrix/owner-password", "matrix/registration.yaml"],
   "matrix/tuwunel": ["matrix/registration.yaml"],
-  "matrix/slack": ["matrix/as-token", "matrix/hs-token", "nebus-matrix-sign-in/*"],
-  "matrix/proxy": ["nebus-matrix-report/client-id", "nebus-matrix-report/client-secret"],
+  "matrix/slack": [
+    "matrix/as-token",
+    "matrix/hs-token",
+    "nebus-matrix-sign-in/slack-shared-secret",
+  ],
+  "matrix/proxy": [
+    "matrix/as-token",
+    "nebus-matrix-report/client-id",
+    "nebus-matrix-report/client-secret",
+  ],
+  "matrix/relay": ["nebus-matrix-relay/client-id", "nebus-matrix-relay/client-secret"],
   "matrix/upload": backup,
   "matrix-mcp/sign-in": ["matrix/owner-password"],
 });
@@ -174,10 +184,12 @@ assert.deepEqual(find("CiliumNetworkPolicy", "default").spec, {
   ingress: [{}],
   egress: [{}],
 });
+// Every bridge leaves through the relay. None may fall back to this cluster's address.
+const relay = pod.containers.find((c) => c.name === "relay");
+const option = (name) => relay.args.find((a) => a.startsWith(`--${name}=`)).split("=")[1];
+assert.equal(value(pod.containers, "HTTPS_PROXY"), `http://${option("url")}`);
 const outside = [
-  "slack.com",
-  "*.slack.com",
-  "*.slack-edge.com",
+  option("hostname"),
   host(value(pod.containers, "WORKER_ORIGIN")),
   host(config.RCLONE_CONFIG_R2_ENDPOINT),
 ];

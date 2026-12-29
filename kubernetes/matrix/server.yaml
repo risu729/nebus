@@ -234,6 +234,9 @@ spec:
               value: /matrix/hs-token
             - name: BRIDGE_PROVISIONING__SHARED_SECRET_FILE
               value: /sign-in/shared-secret
+            # Without the relay the bridge reaches nothing (policy.yaml).
+            - name: HTTPS_PROXY
+              value: http://127.0.0.1:8118
           securityContext:
             runAsUser: 1001
             allowPrivilegeEscalation: false
@@ -253,7 +256,7 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-              subPath: bridge
+              subPath: bridge/slack
             - name: config
               mountPath: /config
             - name: matrix
@@ -265,7 +268,8 @@ spec:
               subPath: hs-token
               readOnly: true
             - name: sign-in
-              mountPath: /sign-in
+              mountPath: /sign-in/shared-secret
+              subPath: slack-shared-secret
               readOnly: true
             - name: tmp
               mountPath: /tmp
@@ -284,6 +288,11 @@ spec:
               value: https://aikagi.takuk.me
             - name: REPORT_PATH
               value: /report
+            - name: SLACK_AS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: matrix
+                  key: as-token
             - name: CF_ACCESS_CLIENT_ID
               valueFrom:
                 secretKeyRef:
@@ -321,6 +330,46 @@ spec:
             - name: tmp
               mountPath: /tmp
               subPath: proxy
+        # The way out through tamia (docs/matrix.md#way-out-through-tamia).
+        - name: relay
+          image: >-
+            docker.io/cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+          args:
+            - access
+            - tcp
+            - --hostname=matrix-relay.takuk.me
+            - --url=127.0.0.1:8118
+          env:
+            - name: TUNNEL_SERVICE_TOKEN_ID
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-matrix-relay
+                  key: client-id
+            - name: TUNNEL_SERVICE_TOKEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-matrix-relay
+                  key: client-secret
+          securityContext:
+            runAsUser: 1004
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+              subPath: relay
         - name: snapshot
           image: >-
             docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b

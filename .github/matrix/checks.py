@@ -19,7 +19,8 @@ from shared import totp
 SHARED = Path("/shared")
 BUCKET = SHARED / "bucket/nebus-matrix-backup"
 OWNER = "@owner:matrix.risunosu.com"
-API = "http://pod.test:29336/_matrix/provision/v3"
+PROXY = "http://pod.test:29336"
+API = f"{PROXY}/slack/_matrix/provision/v3"
 MATRIX = "http://pod.test:8008/_matrix/client"
 MCP = "http://mcp.test:8000/mcp"
 bridge = httpx.Client(
@@ -192,6 +193,8 @@ def step_api():
     check("it needs the shared secret", status("GET", "whoami", headers=wrong) == 401)
     for path in ("logout/T1-U0", "create_dm/U1", "login%2f..%2flogout/T1-U0"):
         check(f"{path} is closed", status("POST", path) == 404)
+    for path in ("/_matrix/provision/v3/whoami", "/line/_matrix/provision/v3/whoami"):
+        check(f"{path} is closed", bridge.get(f"{PROXY}{path}").status_code == 404)
     check("both are still signed in", len(states()) == 2)
     for port in (9100, 29335):
         try:
@@ -234,6 +237,10 @@ def step_sign_out():
     check(
         "the as_token stays in the pod",
         all(r["authorization"] is None for r in reports()),
+    )
+    check(
+        "each report names its service",
+        {r["path"] for r in reports()} == {"/report/slack"},
     )
     check("a new sign-in keeps the login", sign_in("team-one") == "T1-U0")
     wait("it is connected again", lambda: states()["T1-U0"] == "CONNECTED")
@@ -447,7 +454,10 @@ def step_restored():
 
 def step_hosts():
     lines = (SHARED / "slack.jsonl").read_text().splitlines()
-    print("hosts:", *sorted({json.loads(line)["host"] for line in lines}))
+    hosts = {json.loads(line)["host"] for line in lines}
+    print("hosts:", *sorted(hosts))
+    relayed = set((SHARED / "relay.log").read_text().split())
+    check("the bridge used the relay for each of them", hosts <= relayed)
 
 
 for step in sys.argv[1:]:

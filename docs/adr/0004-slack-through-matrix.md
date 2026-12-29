@@ -1,6 +1,8 @@
 # ADR 0004: Slack through a Matrix server and a bridge on this cluster
 
-- Status: accepted (owner decision of 2026-12-28 02:22 UTC (11:22 JST))
+- Status: accepted (owner decision of 2026-12-28 02:22 UTC (11:22 JST)). The
+  sign-in and the way to the services are changed by
+  [ADR 0005](0005-chat-services-share-one-way.md).
 - Date: 2026-12-28
 
 ## Context
