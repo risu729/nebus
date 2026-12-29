@@ -31,6 +31,12 @@ sign-in Worker -> tunnel nebus -> proxy in the pod -> bridge
   StorageClass [`replicated`](vaultwarden.md#piraeus-on-the-cluster), and each
   container sees only its own part. Only the one that takes snapshots sees all
   of it.
+- The bridges are in Tuwunel's pod because each message passes between the two,
+  and neither is useful alone. They talk over localhost in plain HTTP, so
+  neither the text nor the bridges' ports leave the pod. A bridge also stores
+  which message in Matrix belongs to which one in the service, so both share a
+  volume and one backup. In return, an update of one container restarts all of
+  them. A crash restarts only its own container.
 - All containers run without root, without capabilities and with a read-only
   root filesystem. Each bridge has its own user ID, folder, registration and
   shared secret. mautrix-slack starts with `--no-update`, because the image's
@@ -42,8 +48,6 @@ sign-in Worker -> tunnel nebus -> proxy in the pod -> bridge
   can have the same ones. A direct message takes the name of the person. Two
   people in one workspace can still share a name, so the agent instructions of
   the MCP server say to compare the member's ID then.
-- Tuwunel and the bridges talk over localhost. The bridges' ports are not open
-  to other pods.
 - Federation and registration are off. Only the owner is under each bridge's
   `permissions`, with `commands: false`. An agent uses the owner's Matrix
   account and must not sign a bridge in or out through a chat command.
@@ -106,8 +110,9 @@ provider.
 - A container with `cloudflared access tcp` listens on localhost. It opens each
   connection through Access and tunnel `tamia` to an HTTPS proxy there. Only it
   mounts the service token, which its own Access application accepts.
-- The bridges get it as `HTTPS_PROXY`. The proxy sees the names of the services,
-  but TLS ends in the bridges.
+- The bridges get it as `HTTPS_PROXY`. TLS runs from the bridge to the service
+  and is not opened on the way. Cloudflare and the proxy see only the names of
+  the services.
 - The proxy is [tinyproxy](https://tinyproxy.github.io/) as a NixOS service on
   127.0.0.1, in [`matrix-relay.nix`](../hosts/tamia/matrix-relay.nix). It
   reaches only the names below: `CONNECT` on port 443, plain HTTP on any port.
