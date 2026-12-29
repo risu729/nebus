@@ -29,7 +29,7 @@ jobs:
       - name: Install locked tools
         uses: jdx/mise-action@v5.7.1
         with:
-          version: 2026.12.19
+          version: 2026.12.20
       - name: Check a new volume and the Vaultwarden backup
         env:
           OMNI_ENDPOINT: ${{ vars.OMNI_ENDPOINT }}
