@@ -148,7 +148,7 @@ nightly job:
   Sends every minute. It skips files younger than a minute.
 - `restore-check` restores the database at 18:17 UTC (03:17 JST) into a
   temporary directory with the read-only token, checks its integrity, and fails
-  if R2 lacks a file or has one of another size.
+  if it holds no item, or if R2 lacks a file or has one of another size.
 
 The restore check compares R2 with itself, so it passes even if the backup
 stopped weeks ago. The sidecars only log their errors. Nothing reports either to
@@ -470,7 +470,8 @@ with Vaultwarden and synthetic data in step 8.
    through Access. Then set `SIGNUPS_ALLOWED` to `false`, make the [static
    check](../.github/scripts/check-vaultwarden.js) require that. Add the login
    rate limit and the challenge in infra, and only then remove Access, so that
-   the apps can connect.
+   the apps can connect. The restore check fails until the owner's first item is
+   in the backup.
 
 Before the owner's data goes in, verify on this cluster:
 
