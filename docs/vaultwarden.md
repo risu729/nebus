@@ -148,7 +148,7 @@ nightly job:
   Sends every minute. It skips files younger than a minute.
 - `restore-check` restores the database at 18:17 UTC (03:17 JST) into a
   temporary directory with the read-only token, checks its integrity, and fails
-  if R2 lacks a file or has one of another size.
+  if it holds no item, or if R2 lacks a file or has one of another size.
 
 The restore check compares R2 with itself, so it passes even if the backup
 stopped weeks ago. The sidecars only log their errors. Nothing reports either to
@@ -464,13 +464,14 @@ with Vaultwarden and synthetic data in step 8.
 9. Switch to the real backup path without copying test data into it, because the
    locks would keep it there and `first-start` would then refuse an empty
    server. In this order: suspend the Flux Kustomization `vaultwarden`, scale
-   the server to zero, delete its claim, remove `trial/` from the [backup
-   settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
+   the server to zero, delete its claim, remove `trial/` from the
+   [backup settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
    StorageClass keeps the test volume, so delete that too. The owner registers
-   through Access. Then set `SIGNUPS_ALLOWED` to `false`, make the [static
-   check](../.github/scripts/check-vaultwarden.js) require that. Add the login
-   rate limit and the challenge in infra, and only then remove Access, so that
-   the apps can connect.
+   through Access. The restore check, and so the storage check, fails until the
+   owner's first item is in the backup. Then set `SIGNUPS_ALLOWED` to `false`,
+   make the [static check](../.github/scripts/check-vaultwarden.js) require
+   that. Add the login rate limit and the challenge in infra, and only then
+   remove Access, so that the apps can connect.
 
 Before the owner's data goes in, verify on this cluster:
 

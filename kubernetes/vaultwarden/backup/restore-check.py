@@ -1,4 +1,4 @@
-"""Check that R2 has every file that the restored database names."""
+"""Check that the restored database has an item and R2 every file that it names."""
 
 import json
 import sqlite3
@@ -27,4 +27,7 @@ bad = [path for path, size in expected.items() if stored.get(path) != size]
 print(f"{users} accounts, {items} items, {len(expected)} files, {len(bad)} wrong")
 for path in bad:
     print(f"Missing or cut off in R2: {path}")
-sys.exit(bool(bad))
+# An empty database is whole, but it is not a backup of the vault.
+if not items:
+    print("The restored database has no item")
+sys.exit(bool(bad) or not items)
