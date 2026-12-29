@@ -97,17 +97,18 @@ container. Nothing was tried on tamia.
 | A Talos virtual machine on NixOS, as a cluster of its own in Omni | The agent's suggestion. The same Talos, Omni, Cilium and Flux as on OCI, for a fixed 3 GiB of memory |
 | k3s on NixOS | Only Cilium and Flux are shared. Cilium would change the network of the host that carries SSH, Podman and WARP |
 | Proxmox VE with LXC | Erases the disk. Proxmox [advises against Wi-Fi](https://pve.proxmox.com/wiki/WLAN), and NixOS can run virtual machines too |
-| Joining the OCI cluster | Rebuilds the network of every node, and tamia restarts daily |
+| Joining the OCI cluster | The nodes talk over [private VCN addresses](../cluster.md#dual-stack), so every node's network would have to change. tamia restarts daily |
 
-- tamia had 6.1 of 7.5 GiB of memory available at 04:57 UTC (13:57 JST), and
+- tamia had 6.0 of 7.5 GiB of memory available at 04:57 UTC (13:57 JST), and
   `/dev/kvm`. Memory did not rule out a cluster.
-- The lab ran Kubernetes 1.37.4 and Cilium 1.20.6. The Talos 1.14.9 virtual
-  machine used about 1.2 GiB. It had no KVM and was too slow to start ordinary
-  pods, so the policies below were tested on k3s against local servers.
+- The lab ran Kubernetes 1.37.4 and Cilium 1.20.6, without Omni and over IPv4
+  only. The Talos 1.14.9 virtual machine used about 1.2 GiB with both. It had
+  no KVM and was too slow to start ordinary pods, Flux included, so the
+  policies below were tested on k3s against local servers.
 - The policy of the [internet exit](../exit.md), with a deny rule added for the
   router's public address, kept a pod from stand-ins for the home network and
   that address. It did not cover a pod on the host network, so `cloudflared`
-  would have to leave that network.
+  would have to leave that network for the policy to apply.
 
 ## Consequences
 
