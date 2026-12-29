@@ -39,7 +39,8 @@ No network policy covers a connection from the pod to its own address, where
 `cloudflared` serves its metrics and diagnostics. The Gateway rule
 `private_addresses` in
 [infra](https://github.com/risu729/infra/blob/main/cloudflare/network-routing.tf)
-blocks private addresses before they reach the tunnel.
+blocks private addresses: a TCP connection may still open, but Gateway closes it
+before any data passes.
 
 The pod has no API token and no Linux capability. `ping` through the exit needs
 none either: `cloudflared` uses
