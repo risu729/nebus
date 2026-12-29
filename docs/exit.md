@@ -36,10 +36,10 @@ resolvers. Only Kubelet's probes may connect to the pod. The
 [check](../.github/scripts/check-cloudflared.js) tests sample addresses.
 
 No network policy covers a connection from the pod to its own address, where
-`cloudflared` serves its metrics and diagnostics. The Gateway rules
-`nebus_exit_private` and `tamia_exit_private_ipv6` in
+`cloudflared` serves its metrics and diagnostics. The Gateway rule
+`private_addresses` in
 [infra](https://github.com/risu729/infra/blob/main/cloudflare/network-routing.tf)
-block private addresses before they reach the tunnel.
+blocks private addresses before they reach the tunnel.
 
 The pod has no API token and no Linux capability. `ping` through the exit needs
 none either: `cloudflared` uses
