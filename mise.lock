@@ -73,39 +73,39 @@ url_api = "https://api.github.com/repos/owenlamont/ryl/releases/assets/934833539
 provenance = "github-attestations"
 
 [[tools."aqua:oxc-project/oxc/oxfmt"]]
-version = "0.84.0"
+version = "0.85.0"
 backend = "aqua:oxc-project/oxc/oxfmt"
-specifiers = ["0.84.0"]
+specifiers = ["0.85.0"]
 
 [tools."aqua:oxc-project/oxc/oxfmt"."platforms.linux-arm64"]
-checksum = "sha256:b7d94cac8eaa08a7c2cb5ead923e468f04867355e1eb0fdf428cde39ab8d8143"
+checksum = "sha256:d51e86354030908abe1a59563574144b269de02f4bee189fea8eb4719b487ec5"
 checksum_source = "mise-versions"
-url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.84.0/oxfmt-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/917446922"
+url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.85.0/oxfmt-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/957662112"
 
 [tools."aqua:oxc-project/oxc/oxfmt"."platforms.linux-arm64-musl"]
-checksum = "sha256:c5c93ba3cd666f0aa9e24abba35a68bff5e6cfaf01d9860240349bc7e023fc49"
+checksum = "sha256:28ce10304567adc68c75d9e085b0fb303cb94f7a6bbc1f95693ece2d2b2fa80f"
 checksum_source = "mise-versions"
-url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.84.0/oxfmt-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/917446935"
+url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.85.0/oxfmt-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/957662122"
 
 [tools."aqua:oxc-project/oxc/oxfmt"."platforms.linux-x64"]
-checksum = "sha256:7e80198fcf4a3f93989615cea0d0d3f06987dd71595a676f9c92330571e44ade"
+checksum = "sha256:17867dd5314c0a804527665742a52676ab0145cea8f12a30a8cd19c328c6b7cb"
 checksum_source = "mise-versions"
-url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.84.0/oxfmt-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/917447118"
+url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.85.0/oxfmt-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/957662487"
 
 [tools."aqua:oxc-project/oxc/oxfmt"."platforms.linux-x64-musl"]
-checksum = "sha256:e7a462798ec28311d65ee26774452d448da22b530d356532c68642314005689f"
+checksum = "sha256:745dc14ee7ec98854d72a634c6341dd4dccad201a5dd3c164b4542e2faea46c6"
 checksum_source = "mise-versions"
-url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.84.0/oxfmt-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/917447187"
+url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.85.0/oxfmt-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/957662531"
 
 [tools."aqua:oxc-project/oxc/oxfmt"."platforms.macos-arm64"]
-checksum = "sha256:d3d58f282033233f1cba71b52839098ce4ae27699fa62ab93e71c3f61538d01e"
+checksum = "sha256:854504568b95cdbd7955c167f8294a192cba7351229054186fa0778daa56df74"
 checksum_source = "mise-versions"
-url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.84.0/oxfmt-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/917446932"
+url = "https://github.com/oxc-project/oxc/releases/download/oxfmt_v0.85.0/oxfmt-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/oxc-project/oxc/releases/assets/957662121"
 
 [[tools.arbitre]]
 version = "3.2.0"
@@ -428,10 +428,10 @@ checksum = "sha256:61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6
 url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz"
 
 [[tools."npm:renovate"]]
-version = "45.56.4"
-aube = { path = ".mise/locks/npm-renovate/45.56.4~aa673d8d", digest = "sha256:df8d917d280d6e3491106c96aeead6c61d1fe1ded1db5dc08071995fbe267159" }
+version = "45.57.0"
+aube = { path = ".mise/locks/npm-renovate/45.57.0~aa673d8d", digest = "sha256:746b1f8af8e58e959b328982ee86ad98988a73df78ed688e333fe7ff6bfd27d2" }
 backend = "npm:renovate"
-specifiers = ["45.56.4"]
+specifiers = ["45.57.0"]
 
 [tools."npm:renovate".options]
 trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
@@ -790,36 +790,36 @@ url_api = "https://api.github.com/repos/terraform-linters/tflint/releases/assets
 provenance = "github-attestations"
 
 [[tools.tombi]]
-version = "1.12.9"
+version = "1.12.10"
 backend = "aqua:tombi-toml/tombi"
-specifiers = ["1.12.9"]
+specifiers = ["1.12.10"]
 
 [tools.tombi."platforms.linux-arm64"]
-checksum = "sha256:44b1be2f4dc0ba2292e145246328dab234632c2863f4ac06ab36c394656bd74b"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.9/tombi-cli-1.12.9-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/955252257"
+checksum = "sha256:a168fd635fc52626bd634f7b254e5af51f7847f16a0e21485e572a2433bad4a0"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006580"
 provenance = "github-attestations"
 
 [tools.tombi."platforms.linux-arm64-musl"]
-checksum = "sha256:44b1be2f4dc0ba2292e145246328dab234632c2863f4ac06ab36c394656bd74b"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.9/tombi-cli-1.12.9-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/955252257"
+checksum = "sha256:a168fd635fc52626bd634f7b254e5af51f7847f16a0e21485e572a2433bad4a0"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006580"
 provenance = "github-attestations"
 
 [tools.tombi."platforms.linux-x64"]
-checksum = "sha256:5d79cca42574e36a856a8d84b927bdc62ecabbddc4264c2b1e0a905ae0d4023a"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.9/tombi-cli-1.12.9-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/955252416"
+checksum = "sha256:632201daaf811923bce6a8104da1f4a62fdf2e0a443b840904dc07a73cf39a64"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006775"
 provenance = "github-attestations"
 
 [tools.tombi."platforms.linux-x64-musl"]
-checksum = "sha256:5d79cca42574e36a856a8d84b927bdc62ecabbddc4264c2b1e0a905ae0d4023a"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.9/tombi-cli-1.12.9-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/955252416"
+checksum = "sha256:632201daaf811923bce6a8104da1f4a62fdf2e0a443b840904dc07a73cf39a64"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006775"
 provenance = "github-attestations"
 
 [tools.tombi."platforms.macos-arm64"]
-checksum = "sha256:1dfba3ac36907f63e501713c2c7bbacd632c55ef3d29c7ab8e12801141b57bf3"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.9/tombi-cli-1.12.9-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/955252258"
+checksum = "sha256:5eb6e8b18ecfb828964ec1ca51763f6039a760768bdbcc1c458b2b4efd3f183e"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006593"
 provenance = "github-attestations"

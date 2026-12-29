@@ -81,6 +81,34 @@ the accepted risk; the fallback above replaces it without reinstalling.
   keys is turned off (owner, 2026-12-10 14:01 UTC (23:01 JST)).
 - `cloudflared` keeps the existing tunnel and token, so the infra resources and
   kogane do not change.
+- 2026-12-29 14:09 UTC (23:09 JST), owner: tamia does not become a Kubernetes
+  cluster. Its services and network rules stay in NixOS
+  ([comparison](#a-cluster-on-tamia)).
+
+## A cluster on tamia
+
+On 2026-12-29 the owner asked about managing tamia like the OCI cluster, with
+network rules in Cilium, and then chose to keep NixOS alone. An agent compared
+these forms from documentation, a read-only look at tamia and a lab in a cloud
+container. Nothing was tried on tamia.
+
+| Form | Finding |
+| --- | --- |
+| A Talos virtual machine on NixOS, as a cluster of its own in Omni | The agent's suggestion. The same Talos, Omni, Cilium and Flux as on OCI, for a fixed 3 GiB of memory |
+| k3s on NixOS | Only Cilium and Flux are shared. Cilium would change the network of the host that carries SSH, Podman and WARP |
+| Proxmox VE with LXC | Erases the disk. Proxmox [advises against Wi-Fi](https://pve.proxmox.com/wiki/WLAN), and NixOS can run virtual machines too |
+| Joining the OCI cluster | The nodes talk over [private VCN addresses](../cluster.md#dual-stack), so every node's network would have to change. tamia restarts daily |
+
+- tamia had 6.0 of 7.5 GiB of memory available at 04:57 UTC (13:57 JST), and
+  `/dev/kvm`. Memory did not rule out a cluster.
+- The lab ran Kubernetes 1.37.4 and Cilium 1.20.6, without Omni and over IPv4
+  only. The Talos 1.14.9 virtual machine used about 1.2 GiB with both. It had
+  no KVM and was too slow to start ordinary pods, Flux included, so the
+  policies below were tested on k3s against local servers.
+- The policy of the [internet exit](../exit.md), with a deny rule added for the
+  router's public address, kept a pod from stand-ins for the home network and
+  that address. It did not cover a pod on the host network, so `cloudflared`
+  would have to leave that network for the policy to apply.
 
 ## Consequences
 
