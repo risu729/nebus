@@ -221,9 +221,13 @@ private addresses on every virtual network.
   not the container's address.
 - tamia has no global IPv6 address. If the home network gets IPv6, its devices'
   global addresses need a rule too.
-- If the table cannot be loaded, `cloudflared` starts without it, because the
-  tunnel is the only remote way in to repair tamia. Check it with
-  `systemctl status cloudflared-egress` and, for the counters,
+- The build checks the table in a kernel library, so a table that nft refuses is
+  not deployed. If it still cannot be loaded, `cloudflared` starts without it,
+  because the tunnel is the only remote way in to repair tamia, and the load is
+  retried every 30 seconds. Nothing sends an alert, so look after a change of
+  the kernel or of nftables. While the table is missing, `systemctl --failed`
+  lists `cloudflared-egress-router` within about 5 minutes, and
+  `systemctl status cloudflared-egress` shows nft's error. For the counters, use
   `sudo nft list table inet cloudflared-egress`, which prints the address.
 
 ## Changes and deployment

@@ -7,32 +7,41 @@
 let
   nft = lib.getExe pkgs.nftables;
 
-  rules = pkgs.writeText "cloudflared-egress.nft" ''
-    table inet cloudflared-egress
-    delete table inet cloudflared-egress
-    table inet cloudflared-egress {
-      # The router's public address, kept in memory only: this repository is public.
-      set router {
-        type ipv4_addr
+  rules = pkgs.writeTextFile {
+    name = "cloudflared-egress.nft";
+    text = ''
+      table inet cloudflared-egress
+      delete table inet cloudflared-egress
+      table inet cloudflared-egress {
+        # The router's public address, kept in memory only: this repository is public.
+        set router {
+          type ipv4_addr
+        }
+        chain deny {
+          # 10.1.0.10, `desk` and resolved.
+          oifname "lo" return
+          ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 255.255.255.255 } counter reject
+          ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } counter reject
+          ip daddr @router counter reject
+        }
+        chain output {
+          # Before Podman's DNAT of the 127.0.0.1:3000 publish (priority dstnat), which
+          # sends the packets to podman0.
+          type filter hook output priority mangle
+          # The user of cloudflared's image (cloudflared.nix). Packets without a socket, such
+          # as the kernel's ping replies, have no user, so `!= 65532 return` would not spare
+          # them.
+          meta skuid 65532 jump deny
+        }
       }
-      chain deny {
-        # 10.1.0.10, `desk` and resolved.
-        oifname "lo" return
-        ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 255.255.255.255 } counter reject
-        ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } counter reject
-        ip daddr @router counter reject
-      }
-      chain output {
-        # Before Podman's DNAT of the 127.0.0.1:3000 publish (priority dstnat), which
-        # sends the packets to podman0.
-        type filter hook output priority mangle
-        # The user of cloudflared's image (cloudflared.nix). Packets without a socket, such
-        # as the kernel's ping replies, have no user, so `!= 65532 return` would not spare
-        # them.
-        meta skuid 65532 jump deny
-      }
-    }
-  '';
+    '';
+    # As networking.nftables.checkRuleset: loads the rules in a kernel library during the
+    # build, so a table that nft refuses is not deployed.
+    checkPhase = ''
+      LD_PRELOAD=${pkgs.buildPackages.lklWithFirewall.lib}/lib/liblkl-hijack.so \
+        ${lib.getExe pkgs.buildPackages.nftables} --check --file "$target"
+    '';
+  };
 in
 {
   # Only `wants`: cloudflared starts even if the table fails to load, because the tunnel is
@@ -55,6 +64,10 @@ in
       # A new table has an empty set. `-`: the table counts, not this start.
       ExecStartPost = "-${pkgs.systemd}/bin/systemctl start --no-block cloudflared-egress-router.service";
       ExecStop = "${nft} delete table inet cloudflared-egress";
+      # A oneshot has no limit by default, and cloudflared waits for this start.
+      TimeoutStartSec = 30;
+      Restart = "on-failure";
+      RestartSec = 30;
     };
   };
 
