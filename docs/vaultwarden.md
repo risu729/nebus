@@ -464,14 +464,14 @@ with Vaultwarden and synthetic data in step 8.
 9. Switch to the real backup path without copying test data into it, because the
    locks would keep it there and `first-start` would then refuse an empty
    server. In this order: suspend the Flux Kustomization `vaultwarden`, scale
-   the server to zero, delete its claim, remove `trial/` from the [backup
-   settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
+   the server to zero, delete its claim, remove `trial/` from the
+   [backup settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
    StorageClass keeps the test volume, so delete that too. The owner registers
-   through Access. Then set `SIGNUPS_ALLOWED` to `false`, make the [static
-   check](../.github/scripts/check-vaultwarden.js) require that. Add the login
-   rate limit and the challenge in infra, and only then remove Access, so that
-   the apps can connect. The restore check fails until the owner's first item is
-   in the backup.
+   through Access. The restore check, and so the storage check, fails until the
+   owner's first item is in the backup. Then set `SIGNUPS_ALLOWED` to `false`,
+   make the [static check](../.github/scripts/check-vaultwarden.js) require
+   that. Add the login rate limit and the challenge in infra, and only then
+   remove Access, so that the apps can connect.
 
 Before the owner's data goes in, verify on this cluster:
 
