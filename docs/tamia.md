@@ -216,8 +216,8 @@ private addresses on every virtual network.
   that address, so `cloudflared-egress-router` asks
   `https://www.cloudflare.com/cdn-cgi/trace` for it every 5 minutes and replaces
   the entry in the table. The address stays in memory: never write it to this
-  repository, a log or an issue. After a reboot or a change of address, the old
-  state lasts until the next successful run.
+  repository, a log or an issue. After a reboot, a reload of the table or a
+  change of address, the current address is open until the next successful run.
 - The chain runs before Podman's DNAT, so it sees `desk`'s 127.0.0.1:3000 and
   not the container's address.
 - tamia has no global IPv6 address. If the home network gets IPv6, its devices'

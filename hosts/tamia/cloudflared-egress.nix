@@ -52,8 +52,8 @@ in
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = "${nft} -f ${rules}";
-      # A new table has an empty set.
-      ExecStartPost = "${pkgs.systemd}/bin/systemctl start --no-block cloudflared-egress-router.service";
+      # A new table has an empty set. `-`: the table counts, not this start.
+      ExecStartPost = "-${pkgs.systemd}/bin/systemctl start --no-block cloudflared-egress-router.service";
       ExecStop = "${nft} delete table inet cloudflared-egress";
     };
   };
@@ -68,7 +68,7 @@ in
     ];
     serviceConfig.Type = "oneshot";
     # The address must not reach the journal, not even in an error of nft. A failure keeps
-    # the last address.
+    # what the set holds.
     script = ''
       address=$(curl -4 --silent --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors \
         https://www.cloudflare.com/cdn-cgi/trace | sed -n 's/^ip=\([0-9.]*\)$/\1/p')
