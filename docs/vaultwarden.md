@@ -188,6 +188,15 @@ The owner approved this on 2026-12-31 at 12:42 UTC (21:42 JST): the check stays
 a CronJob, and the alert adds no other service and no Worker of our own.
 GitHub's mails stay off.
 
+The monitor started on 2026-12-31, before the cluster had sent a sign. Its first
+mail reached the owner's mailbox at 13:48 UTC (22:48 JST), 30 minutes after it
+was created. The
+[first check](https://github.com/risu729/nebus/actions/runs/52981431455) on the
+cluster passed at 14:31 UTC (23:31 JST) in 260 seconds. Two minutes later
+Cloudflare had recorded all three requests. In a local cluster, a
+stopped backup and a volume copy that was not current each failed the check, and
+no sign was sent.
+
 The sidecars read their R2 key when they start. After
 [replacing a key](https://github.com/risu729/infra/blob/main/docs/token-management.md#replace-a-nebus-r2-token),
 merge the new Secret and restart the pod.
@@ -513,8 +522,8 @@ Before the owner's data goes in, verify on this cluster:
 - that mobile apps keep their copy while the server is down
 - that Litestream continues correctly after a power loss and a network failure
 - that attachments survive a power loss
-- that the [alert](#alert) reaches the owner after a stopped backup, a stopped
-  nightly check and a lost copy
+- that the [nightly check](#nightly-check) also fails on this cluster after a
+  stopped backup and a lost copy. The mail itself has [arrived](#alert)
 - that a change reaches browser, desktop and mobile clients at once
 - the bucket locks together with Litestream and rclone, with an attachment
   upload that is cut off
