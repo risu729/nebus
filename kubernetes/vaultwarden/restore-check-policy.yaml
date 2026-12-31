@@ -1,0 +1,34 @@
+# The nightly check also asks LINSTOR for the copies of the volumes. LINSTOR's
+# own policy lets it only read (kubernetes/piraeus/network.yaml).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: restore-check
+  namespace: vaultwarden
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: restore-check
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: '53'
+              protocol: UDP
+            - port: '53'
+              protocol: TCP
+          rules:
+            dns:
+              - matchName: >-
+                  linstor-controller.piraeus-datastore.svc.cluster.local
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: piraeus-datastore
+            k8s:app.kubernetes.io/component: linstor-controller
+      toPorts:
+        - ports:
+            - port: '3370'
+              protocol: TCP

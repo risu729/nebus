@@ -63,6 +63,19 @@ specs:
           - ports:
               - port: '3370'
                 protocol: TCP
+      # Vaultwarden's nightly check may only read these two lists.
+      - fromEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: vaultwarden
+              k8s:app.kubernetes.io/name: restore-check
+        toPorts:
+          - ports:
+              - port: '3370'
+                protocol: TCP
+            rules:
+              http:
+                - method: GET
+                  path: /v1/view/(resources|storage-pools)
     egress:
       # The satellites listen on the nodes.
       - toEntities:
