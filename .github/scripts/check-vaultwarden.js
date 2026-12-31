@@ -81,7 +81,7 @@ assert.equal(db.replica.endpoint, data.RCLONE_CONFIG_R2_ENDPOINT);
 assert.equal(Bun.YAML.parse(data["litestream.yml"]).retention.enabled, false);
 assert.ok(!JSON.stringify(pods[1]).includes("backup-write"));
 
-// The pods reach R2 and nothing else.
+// The pods reach only R2, and the nightly check also LINSTOR.
 const host = new URL(data.RCLONE_CONFIG_R2_ENDPOINT).hostname;
 const policies = objects.filter((item) => item.kind === "CiliumNetworkPolicy");
 assert.deepEqual(
@@ -107,7 +107,20 @@ assert.deepEqual(
 );
 assert.equal(nightly.ingress, undefined);
 assert.equal(nightly.egress.length, 2);
-assert.equal(nightly.egress[1].toPorts[0].ports[0].port, "3370");
+assert.deepEqual(nightly.egress[0].toPorts[0].rules.dns, [
+  { matchName: "linstor-controller.piraeus-datastore.svc.cluster.local" },
+]);
+assert.deepEqual(nightly.egress[1], {
+  toEndpoints: [
+    {
+      matchLabels: {
+        "k8s:io.kubernetes.pod.namespace": "piraeus-datastore",
+        "k8s:app.kubernetes.io/component": "linstor-controller",
+      },
+    },
+  ],
+  toPorts: [{ ports: [{ port: "3370", protocol: "TCP" }] }],
+});
 const linstor = Bun.YAML.parse(await Bun.file("kubernetes/piraeus/network.yaml").text());
 const [read] = linstor.specs
   .flatMap((spec) => spec.ingress ?? [])

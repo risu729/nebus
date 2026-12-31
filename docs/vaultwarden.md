@@ -81,7 +81,8 @@ not hold when full.
 
 LINSTOR's API and the satellites have no authentication or encryption. The
 [network policy](../kubernetes/piraeus/network.yaml) admits only Piraeus's own
-pods and the nodes to the API. The satellites listen on the nodes, port 3366,
+pods, the nodes and, for two lists, the [nightly check](#nightly-check) to the
+API. The satellites listen on the nodes, port 3366,
 where no policy applies to them. Every application namespace must therefore deny
 egress to the nodes. The runners, both tunnel connectors and ARC do. Only system
 pods in `flux-system` and `kube-system` can connect. The
@@ -168,7 +169,8 @@ fails until the item is deleted.
 The volume is attached to one node, so the Job runs there and mounts it
 read-only. LINSTOR's API has no authentication. Its
 [network policy](../kubernetes/piraeus/network.yaml) lets the Job read the lists
-of pools and volumes and nothing else.
+of pools and volumes and nothing else. The list of volumes includes the shared
+secret with which the nodes replicate. The script does not print it.
 
 ### Alert
 
@@ -179,11 +181,12 @@ A [monitor](https://developers.cloudflare.com/notifications/monitors/) in
 [infra](https://github.com/risu729/infra) counts them and sends mail to the
 owner when there was none for 26 hours. So a failed check, a check that never
 ran and a lost cluster all reach the owner, and the Job needs no key that can
-write.
+write. A check started by hand sends the same sign, so it can delay the mail
+about a missed nightly one by up to a day.
 
-The owner decided on 2026-12-29 and 2026-12-31 that the check stays a CronJob,
-that no other service is added, that no Worker is written for the alert, and
-that GitHub's mails stay off.
+The owner approved this on 2026-12-31 at 12:42 UTC (21:42 JST): the check stays
+a CronJob, and the alert adds no other service and no Worker of our own.
+GitHub's mails stay off.
 
 The sidecars read their R2 key when they start. After
 [replacing a key](https://github.com/risu729/infra/blob/main/docs/token-management.md#replace-a-nebus-r2-token),
