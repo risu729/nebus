@@ -1,4 +1,5 @@
-# Restore the backup from R2 every night into a temporary directory.
+# Restore the backup from R2 every night into a temporary directory. Compare it
+# with the running server, and check the copies of the server's disk.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -23,15 +24,13 @@ spec:
           enableServiceLinks: false
           restartPolicy: Never
           affinity:
-            nodeAffinity:
-              preferredDuringSchedulingIgnoredDuringExecution:
-                - weight: 100
-                  preference:
-                    matchExpressions:
-                      - key: kubernetes.io/hostname
-                        operator: In
-                        values:
-                          - nebus-1
+            # The server's volume is attached to its node only.
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: vaultwarden
           dnsConfig:
             options:
               - name: ndots
@@ -41,9 +40,43 @@ spec:
             runAsUser: 1000
             runAsGroup: 1000
             fsGroup: 1000
+            # Leave the files of the running server alone.
+            fsGroupChangePolicy: OnRootMismatch
             seccompProfile:
               type: RuntimeDefault
           initContainers:
+            - name: before
+              image: >-
+                python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+              command:
+                - python
+                - -I
+                - -B
+                - /backup/restore-check.py
+                - before
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 5m
+                  memory: 32Mi
+                  ephemeral-storage: 16Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi
+                  ephemeral-storage: 64Mi
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: restore
+                  mountPath: /restore
+                - name: backup
+                  mountPath: /backup
             - name: restore
               image: >-
                 docker.io/litestream/litestream:0.5.21@sha256:6b1f965e3f8d6bc6b8b6664f956526b340e10b5f7ae04dc2b51c9cbce097d1a1
@@ -132,7 +165,6 @@ spec:
                   mountPath: /restore
                 - name: tmp
                   mountPath: /tmp
-          containers:
             - name: check
               image: >-
                 python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
@@ -157,10 +189,59 @@ spec:
                   memory: 128Mi
                   ephemeral-storage: 64Mi
               volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
                 - name: restore
                   mountPath: /restore
                 - name: backup
                   mountPath: /backup
+          containers:
+            # Cloudflare sends mail if it sees no request for this name for 26
+            # hours (docs/vaultwarden.md, "Alert"). The object never exists.
+            # R2's record can leave out a single request.
+            - name: report
+              image: >-
+                docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              command:
+                - sh
+                - -c
+                - >-
+                    for _ in 1 2 3; do rclone lsf
+                    "r2:${BACKUP%%/*}/nightly-check-passed" || exit 1; sleep 10;
+                    done
+              envFrom:
+                - configMapRef:
+                    name: backup
+              env:
+                - name: RCLONE_CONFIG_R2_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: nebus-vaultwarden-backup-read
+                      key: access-key-id
+                - name: RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: nebus-vaultwarden-backup-read
+                      key: secret-access-key
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 5m
+                  memory: 32Mi
+                  ephemeral-storage: 16Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi
+                  ephemeral-storage: 64Mi
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
           volumes:
             - name: restore
               emptyDir:
@@ -171,3 +252,6 @@ spec:
             - name: backup
               configMap:
                 name: backup
+            - name: data
+              persistentVolumeClaim:
+                claimName: data-vaultwarden-0

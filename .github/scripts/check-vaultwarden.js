@@ -81,9 +81,15 @@ assert.equal(db.replica.endpoint, data.RCLONE_CONFIG_R2_ENDPOINT);
 assert.equal(Bun.YAML.parse(data["litestream.yml"]).retention.enabled, false);
 assert.ok(!JSON.stringify(pods[1]).includes("backup-write"));
 
-// The pods reach R2 and nothing else.
+// The pods reach only R2, and the nightly check also LINSTOR.
 const host = new URL(data.RCLONE_CONFIG_R2_ENDPOINT).hostname;
-const { endpointSelector, egress, ingress } = one("CiliumNetworkPolicy").spec;
+const policies = objects.filter((item) => item.kind === "CiliumNetworkPolicy");
+assert.deepEqual(
+  policies.map((item) => item.metadata.name),
+  ["restore-check", name],
+);
+const [nightly, everything] = policies.map((item) => item.spec);
+const { endpointSelector, egress, ingress } = everything;
 assert.deepEqual(endpointSelector, {});
 assert.equal(egress.length, 2);
 const [dns, backup] = egress;
@@ -93,6 +99,48 @@ assert.deepEqual(backup, {
   toFQDNs: [{ matchName: host }],
   toPorts: [{ ports: [{ port: "443", protocol: "TCP" }] }],
 });
+// The nightly check also reads from LINSTOR, whose own policy limits it to two
+// lists (kubernetes/piraeus/network.yaml).
+assert.deepEqual(
+  nightly.endpointSelector.matchLabels,
+  job.jobTemplate.spec.template.metadata.labels,
+);
+assert.equal(nightly.ingress, undefined);
+assert.equal(nightly.egress.length, 2);
+assert.deepEqual(nightly.egress[0].toPorts[0].rules.dns, [
+  { matchName: "linstor-controller.piraeus-datastore.svc.cluster.local" },
+]);
+assert.deepEqual(nightly.egress[1], {
+  toEndpoints: [
+    {
+      matchLabels: {
+        "k8s:io.kubernetes.pod.namespace": "piraeus-datastore",
+        "k8s:app.kubernetes.io/component": "linstor-controller",
+      },
+    },
+  ],
+  toPorts: [{ ports: [{ port: "3370", protocol: "TCP" }] }],
+});
+const linstor = Bun.YAML.parse(await Bun.file("kubernetes/piraeus/network.yaml").text());
+const [read] = linstor.specs
+  .flatMap((spec) => spec.ingress ?? [])
+  .filter((rule) => JSON.stringify(rule).includes(name));
+assert.deepEqual(read.toPorts[0].rules.http, [
+  { method: "GET", path: "/v1/view/(resources|storage-pools)" },
+]);
+// A check that failed must not leave its trace, so `report` runs last.
+assert.deepEqual(
+  pods[1].initContainers.map((c) => c.name),
+  ["before", "restore", "list", "check"],
+);
+assert.deepEqual(
+  pods[1].containers.map((c) => c.name),
+  ["report"],
+);
+// It reads the server's volume and never writes to it.
+for (const c of [...pods[1].initContainers, ...pods[1].containers]) {
+  for (const mount of c.volumeMounts) if (mount.name === "data") assert.equal(mount.readOnly, true);
+}
 // Only Kubelet and the application tunnel may connect.
 const toPorts = [{ ports: [{ port: "8080", protocol: "TCP" }] }];
 assert.deepEqual(ingress, [

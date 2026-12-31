@@ -8,6 +8,7 @@ resources:
   - service.yaml
   - server.yaml
   - restore-check.yaml
+  - restore-check-policy.yaml
   - signing-key.sops.yaml
   - backup-write.sops.yaml
   - backup-read.sops.yaml

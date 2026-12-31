@@ -9,7 +9,7 @@ kube=(kubectl -n vaultwarden --request-timeout=20s)
 
 # The CronJob owns this Job and keeps only the last one that passed and failed.
 "${kube[@]}" create job "${job}" --from=cronjob/restore-check >/dev/null
-echo 'Restoring the Vaultwarden backup from R2. This takes about three minutes.'
+echo 'Restoring the Vaultwarden backup from R2. This takes about four minutes.'
 state=
 while ((SECONDS < 420)); do
 	# One failed request does not end the check.
@@ -20,7 +20,7 @@ while ((SECONDS < 420)); do
 	fi
 	case "${state}" in
 	passed)
-		echo "The backup was restored and no file is missing, after ${SECONDS} s."
+		echo "The restored backup matches the server, and every volume has its copies, after ${SECONDS} s."
 		exit 0
 		;;
 	failed) break ;;
