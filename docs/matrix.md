@@ -490,29 +490,41 @@ infra took this over (owner, 2026-12-28 02:27 UTC (11:27 JST)). The owner
 approved the deployment for Slack on 2027-01-01 at 15:34 UTC (2027-01-02 00:34
 JST).
 
-1. Done: the PRs in each repository, and infra's part. The Worker has code and
-   its secret, but its hostname and the Portal entries are still missing.
-2. Deploy the pods, with an empty `PUSH_URL`.
-3. Check the WARP client first, without any account: the address that the pod
-   shows to the internet, IPv6, the refusal of other names, the way of the
-   backup, and what happens when tamia is down.
+1. Done: the PRs in each repository, and infra's part. Agents cannot use the
+   Portal entries yet.
+2. Done on 2027-01-01 at 18:25 UTC (2027-01-02 03:25 JST): the pods, with an
+   empty `PUSH_URL`.
+3. [Checked](#first-start) without any account: the WARP client and the way of
+   the backup. Still to see are the address that Slack shows for the session,
+   and what happens when tamia is down.
 4. Sign in to Slack with the logins from the vault, which the same approval
    covers.
 5. After the first import of the history, set `PUSH_URL`, so that new messages
    go to Muse through tayori.
 6. Add LINE, then LinkedIn. The owner wants to approve each of them first.
 
+### First start
+
+Seen in Cloudflare between 18:25 and 18:29 UTC (03:25 and 03:29 JST), about a
+minute after the merge:
+
+- The WARP client registered by itself with MASQUE and got the profile meant for
+  it. Every connection in Gateway's log left through a tunnel on `tamia-exit`,
+  and none used IPv6.
+- Gateway's rule applied to this device alone. It refused DNS to `1.1.1.1` and
+  `1.0.0.1`, `risunosu.com`, and time servers of Cloudflare, which are asked
+  about six times a minute. What asks them is not known.
+  `www.cloudflarestatus.com` passed under a rule that is not ours.
+- The first backup arrived in R2 at 18:27 UTC (03:27 JST). Gateway's
+  network log has no connection for it, and the rule would have refused one, so
+  it did not go through tamia.
+- matrix-mcp failed to sign in three times before Tuwunel was up, then started.
+
 ## Open
 
 - How often Slack asks for a CAPTCHA from the home address.
-- Whether the WARP client connects from a pod of this cluster. Only its start
-  was [tried](matrix-slack-trial.md#trial-of-the-warp-client). Talos has to
-  offer `/dev/net/tun`. The policy does not answer DNS for
-  `api.devices.cloudflare.com`, whose addresses the client should know itself.
-- Whether the client keeps R2 out of the tunnel by name on Linux in a pod.
 - How long connections through WARP and tamia stay open, and how much memory the
   client needs then.
-- Whether Gateway can tell this device from others that use a service token.
 - Which codes LinkedIn asks the bridge for.
 - Whether the owner can sign in to LINE with the phone alone, without a second
   screen for the QR code.

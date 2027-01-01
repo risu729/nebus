@@ -99,6 +99,31 @@ check_flux() {
 	echo 'The disposable decryption Secret and its Kustomization were pruned.'
 }
 
+# Ask admission about copies of the bridges' pods in server dry runs. Their
+# namespace has the level Privileged, so only its own policy refuses anything.
+check_matrix_admission() {
+	local pods pod result
+	pods=$(kubectl -n matrix --request-timeout=20s get pods -o json |
+		jq -c '.items[] | {apiVersion: "v1", kind: "Pod", spec,
+      metadata: {name: "admission-check", labels: .metadata.labels}}')
+	[[ -n ${pods} ]]
+	while read -r pod; do
+		# The quota has no room for another pod. It decides after the policy.
+		if ! result=$(kubectl -n matrix create --dry-run=server -f - <<<"${pod}" 2>&1) &&
+			[[ ${result} != *'exceeded quota'* ]]; then
+			echo 'Admission refused a copy of a running pod of the chat bridges.'
+			return 1
+		fi
+		if result=$(jq '.spec.hostNetwork = true' <<<"${pod}" |
+			kubectl -n matrix create --dry-run=server -f - 2>&1) ||
+			[[ ${result} != *"ValidatingAdmissionPolicy 'matrix'"*'namespaces or ports of the node'* ]]; then
+			echo 'Could not confirm that the chat bridges may not use host networking.'
+			return 1
+		fi
+	done <<<"${pods}"
+	echo 'Admission takes the pods of the chat bridges, but not with host networking.'
+}
+
 case "${1:?}" in
 bootstrap)
 	# A second invocation cannot take over an existing installation.
@@ -130,6 +155,7 @@ check)
 		wait_for "kustomizations.kustomize.toolkit.fluxcd.io/${name}" True \
 			'(.status.lastAppliedRevision | endswith(env.GITHUB_SHA))'
 	done
+	check_matrix_admission
 	;;
 recovery)
 	check_flux
