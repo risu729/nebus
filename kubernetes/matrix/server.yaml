@@ -61,8 +61,8 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        # The WARP client replaces the addresses in this file with its own. It
-        # cannot write the one that Kubernetes mounts.
+        # The WARP client writes its own addresses into resolv.conf. It cannot
+        # write the one that Kubernetes mounts, so this makes another.
         - name: resolv-conf
           image: >-
             docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
@@ -70,7 +70,7 @@ spec:
             - sh
             - -c
             - >-
-                cp /config/warp-resolv.conf /tmp/resolv.conf
+                touch /tmp/resolv.conf
                 && chmod 0666 /tmp/resolv.conf
           securityContext:
             allowPrivilegeEscalation: false
@@ -88,8 +88,6 @@ spec:
               memory: 64Mi
               ephemeral-storage: 16Mi
           volumeMounts:
-            - name: config
-              mountPath: /config
             - name: tmp
               mountPath: /tmp
               subPath: warp-dns
@@ -107,7 +105,9 @@ spec:
           command:
             - sh
             - -c
-            - exec warp-svc >/dev/null
+            - >-
+                cat /config/warp-resolv.conf >/etc/resolv.conf
+                && exec warp-svc >/dev/null
           securityContext:
             runAsNonRoot: false
             runAsUser: 0
@@ -149,6 +149,8 @@ spec:
               subPath: mdm.xml
               readOnly: true
             # It has to find the team's sign-in before it can answer DNS itself.
+            - name: config
+              mountPath: /config
             - name: tmp
               mountPath: /etc/resolv.conf
               subPath: warp-dns/resolv.conf
