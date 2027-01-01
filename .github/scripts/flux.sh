@@ -109,13 +109,13 @@ check_matrix_admission() {
 	[[ -n ${pods} ]]
 	while read -r pod; do
 		# The quota has no room for another pod. It decides after the policy.
-		if ! result=$(kubectl -n matrix create --dry-run=server -f - <<<"${pod}" 2>&1) &&
+		if ! result=$(kubectl -n matrix --request-timeout=20s create --dry-run=server -f - <<<"${pod}" 2>&1) &&
 			[[ ${result} != *'exceeded quota'* ]]; then
-			echo 'Admission refused a copy of a running pod of the chat bridges.'
+			echo 'Could not confirm that admission takes a copy of the running pods of the chat bridges.'
 			return 1
 		fi
 		if result=$(jq '.spec.hostNetwork = true' <<<"${pod}" |
-			kubectl -n matrix create --dry-run=server -f - 2>&1) ||
+			kubectl -n matrix --request-timeout=20s create --dry-run=server -f - 2>&1) ||
 			[[ ${result} != *"ValidatingAdmissionPolicy 'matrix'"*'namespaces or ports of the node'* ]]; then
 			echo 'Could not confirm that the chat bridges may not use host networking.'
 			return 1

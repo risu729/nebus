@@ -441,7 +441,7 @@ for a node.
 | The service token for the WARP client | `nebus-matrix-warp` with `mdm.xml`, as shown [above](#way-out-through-tamia) |
 | The shared secrets of the sign-in API | `nebus-matrix-sign-in` with `slack-shared-secret` |
 | A policy for the service token on the Access application for enrolling devices, a device profile and a Gateway network rule | The [WARP client](https://github.com/risu729/infra/blob/main/cloudflare/network-matrix.tf) |
-| The Worker, its VPC Service for Slack and, [later](#order-of-work), its hostname | `aikagi.takuk.me` in `slack.yaml`, and port 29335 of the Service `matrix` |
+| The Worker, its hostname and its VPC Service for Slack | `aikagi.takuk.me` in `slack.yaml`, and port 29335 of the Service `matrix` |
 | matrix-mcp's hostname and Access application | `ACCESS_AUDIENCE` in `matrix-mcp.yaml` |
 
 In the other direction, the Worker's configuration has the SHA-256 of the
@@ -518,7 +518,9 @@ minute after the merge:
 - The first backup arrived in R2 at 18:27 UTC (03:27 JST). Gateway's
   network log has no connection for it, and the rule would have refused one, so
   it did not go through tamia.
-- matrix-mcp failed to sign in three times before Tuwunel was up, then started.
+
+In the [Flux check](flux.md#installation-and-verification) matrix-mcp had failed
+to sign in three times before Tuwunel was up, and was ready soon after.
 
 ## Open
 
