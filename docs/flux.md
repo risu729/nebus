@@ -73,8 +73,10 @@ it.
    [Vaultwarden](vaultwarden.md#vaultwarden-on-the-cluster) and the
    [chat bridges](matrix.md) are ready, and that
    [Piraeus](vaultwarden.md#piraeus-on-the-cluster) has its storage pool on
-   every node. It also checks that no temporary bootstrap privileges, public
-   input volumes or disposable probes remain.
+   every node. Server dry runs confirm that the chat bridges' own
+   [admission policy](matrix.md#way-out-through-tamia) is in force. It also
+   checks that no temporary bootstrap privileges, public input volumes or
+   disposable probes remain.
 3. Use `recovery` to exercise a missing Git ref in a disposable source without
    consumers. Require a fetch error for that ref, repair it to `main`, verify
    the exact revision, delete the source and check the real sync again. After
