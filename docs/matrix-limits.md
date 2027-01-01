@@ -10,7 +10,7 @@ source code and our settings. Nothing was run and no real account was used.
 | [LINE bridge](https://github.com/beeper/line/tree/8391c3b) | 8391c3b |
 | [mautrix-linkedin](https://github.com/mautrix/linkedin/tree/095f581) | 095f581 |
 | [mautrix-go](https://github.com/mautrix/go/tree/v0.34.0), the library of all three | v0.34.0; the LINE bridge uses a commit before it |
-| [matrix-mcp](https://github.com/mindroom-ai/matrix-mcp/tree/v0.13.1) | 0.13.1 |
+| [matrix-mcp](https://github.com/mindroom-ai/matrix-mcp/tree/v0.13.1) | 0.13.1, and the [changes](https://github.com/mindroom-ai/matrix-mcp/compare/v0.13.1...v0.13.2) up to 0.13.2, which add and remove no tool |
 | [Tuwunel](https://github.com/matrix-construct/tuwunel/tree/v2.1.1) | 2.1.1 |
 
 LINE and LinkedIn have no settings file yet. For them this page assumes the same

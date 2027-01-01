@@ -311,7 +311,7 @@ server. The database was 3.3 MB.
 R2 lifecycle rules act on the age of an object, whether or not a newer backup
 exists. Litestream takes no new snapshot of a database that receives no writes
 and
-[warns about this combination](https://github.com/benbjohnson/litestream/blob/v0.5.21/cmd/litestream/replicate.go#L417-L420).
+[warns about this combination](https://github.com/benbjohnson/litestream/blob/v0.5.22/cmd/litestream/replicate.go#L417-L420).
 If writes or Litestream stop for longer than the rule's age, the rule deletes
 the last good backup. Attachments are uploaded once and would expire while they
 are still in use.
