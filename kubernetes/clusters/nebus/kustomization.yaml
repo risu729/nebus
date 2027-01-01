@@ -12,3 +12,4 @@ resources:
   - piraeus.yaml
   - piraeus-cluster.yaml
   - vaultwarden.yaml
+  - matrix.yaml

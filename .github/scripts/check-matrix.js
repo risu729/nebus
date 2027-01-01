@@ -12,8 +12,11 @@ const find = (kind, name) => {
   return found[0];
 };
 
-// Not deployed until the owner approves it.
-assertInactive(dir, objects, () => {});
+const link = Bun.YAML.parse(await Bun.file("kubernetes/clusters/nebus/matrix.yaml").text());
+assert.equal(link.spec.path, `./${dir}`);
+assert.deepEqual(link.spec.dependsOn, [{ name: "isolation" }]);
+assert.equal(link.spec.deletionPolicy, "Orphan");
+assertInactive(dir, objects, () => {}, link);
 for (const { kind, metadata } of objects) {
   if (kind === "Namespace" || kind.startsWith("ValidatingAdmissionPolicy")) continue;
   assert.equal(metadata.namespace, "matrix");
@@ -150,6 +153,12 @@ assert.deepEqual(secrets, {
   "matrix/upload": backup,
   "matrix-mcp/sign-in": ["matrix/owner-password", "matrix/push-key"],
 });
+// A pod does not start without one of them.
+for (const reference of Object.values(secrets).flat()) {
+  const [name, key] = reference.split("/");
+  const secret = find("Secret", name);
+  assert.ok(secret.sops && (secret.data ?? secret.stringData)[key].startsWith("ENC["), reference);
+}
 // The others start once the WARP client is connected. It alone has more rights, and
 // its folder is not in the backup.
 const [resolvConf, warp] = pod.initContainers;

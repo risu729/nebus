@@ -14,6 +14,9 @@ resources:
   - matrix-mcp.yaml
   - matrix.sops.yaml
   - backup-key.sops.yaml
+  - nebus-matrix-backup-write.sops.yaml
+  - nebus-matrix-sign-in.sops.yaml
+  - nebus-matrix-warp.sops.yaml
 # Changing a file here restarts the pod that uses it.
 configMapGenerator:
   - name: config

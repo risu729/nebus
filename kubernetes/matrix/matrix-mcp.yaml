@@ -101,10 +101,10 @@ spec:
           env:
             - name: ACCESS_TEAM_URL
               value: https://risu729.cloudflareaccess.com
-            # The audience tag of the Access application. The server does not
-            # start without it.
+            # The audience tag of the Access application. It is not a secret.
             - name: ACCESS_AUDIENCE
-              value: ''
+              value: >-
+                405cb2cd2c21c7646ba0ed23c90a87f35902ecfd54669b135f3d8163a1f81ef5
             - name: XDG_CONFIG_HOME
               value: /session
           securityContext:
