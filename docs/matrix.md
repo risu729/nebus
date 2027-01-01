@@ -14,7 +14,7 @@ not use them yet.
 agent -> MCP Portal -> Access -> tunnel nebus -> matrix-mcp -> Tuwunel <- bridges
                                                                (one pod)
 
-bridge -> cloudflared in the pod -> Access -> tunnel -> proxy on tamia -> service
+bridge -> WARP in the pod -> tamia-exit -> tunnel tamia -> service
 
 sign-in Worker -> tunnel nebus -> proxy in the pod -> bridge
   ^ bridge -> proxy in the pod -> Access: a session ended
@@ -26,23 +26,23 @@ sign-in Worker -> tunnel nebus -> proxy in the pod -> bridge
 ### Pod
 
 - A StatefulSet with one replica and these containers: Tuwunel, one bridge for
-  each service, the proxy, the [relay](#way-out-through-tamia) and
+  each service, the proxy, the [WARP client](#way-out-through-tamia) and
   [two for the backup](#backup). They share one 5 GB volume of the
   StorageClass [`replicated`](vaultwarden.md#piraeus-on-the-cluster), and each
-  container sees only its own part. Only the one that takes snapshots sees all
-  of it.
+  container sees only its own part. Only the one that takes snapshots and the
+  one that restores a backup see all of it.
 - The bridges are in Tuwunel's pod because each message passes between the two,
   and neither is useful alone. They talk over localhost in plain HTTP, so
   neither the text nor the bridges' ports leave the pod. A bridge also stores
   which message in Matrix belongs to which one in the service, so both share a
   volume and one backup. In return, an update of one container restarts all of
   them. A crash restarts only its own container.
-- All containers run without root, without capabilities and with a read-only
-  root filesystem. Each bridge has its own user ID, folder, registration and
-  shared secret. mautrix-slack starts with `--no-update`, because the image's
-  own start script needs root and rewrites the configuration. The bridge adds
-  its defaults to [our settings](../kubernetes/matrix/config/slack.yaml) in
-  memory.
+- All containers have a read-only root filesystem. All except the WARP client
+  run without root and without capabilities. Each bridge has its own user ID,
+  folder, registration and shared secret. mautrix-slack starts with
+  `--no-update`, because the image's own start script needs root and rewrites
+  the configuration. The bridge adds its defaults to
+  [our settings](../kubernetes/matrix/config/slack.yaml) in memory.
 - The names of channels and people end with the workspace
   (`channel_name_template` and `displayname_template`), because two workspaces
   can have the same ones. A direct message takes the name of the person. Two
@@ -107,36 +107,69 @@ fail in between.
 The services see the address of the owner's home and not one of a cloud
 provider.
 
-- A container with `cloudflared access tcp` listens on localhost. It opens each
-  connection through Access and tunnel `tamia` to an HTTPS proxy there. Only it
-  mounts the service token, which its own Access application accepts.
-- The bridges get it as `HTTPS_PROXY`. TLS runs from the bridge to the service
-  and is not opened on the way. Cloudflare and the proxy see only the names of
-  the services.
-- The proxy is [tinyproxy](https://tinyproxy.github.io/) as a NixOS service on
-  127.0.0.1, in [`matrix-relay.nix`](../hosts/tamia/matrix-relay.nix). It
-  reaches only the names below: `CONNECT` on port 443, plain HTTP on any port.
-  systemd keeps it from private addresses, even if one of the names resolves to
-  one. It allows 100 connections at a time and closes one after 10 minutes
-  without data. tamia does not import the file yet. `nix flake check` tests it
-  in a virtual machine.
-- It logs the names that it refuses, which shows what is missing in a trial, and
-  the connections that fail. It does not log the others.
-- The pod's policy does not allow the services themselves. If tamia is down, the
-  bridges are offline and connect again later. They do not fall back to this
-  cluster's address, because a change of address may look suspicious.
+- The container `warp` runs the ordinary
+  [Cloudflare One Client](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/)
+  (WARP). It sets up a network interface for the pod, so the other containers
+  need no setting, and programs that ignore proxy settings are covered too.
+- It is a device of its own on the virtual network `tamia-exit`, whose only
+  IPv4 route leads to tunnel `tamia`. The `cloudflared` there opens the
+  connections to the internet, and
+  [tamia's firewall](tamia.md#the-connectors-firewall) keeps it from the home
+  network. Nothing is added on tamia.
+- TLS runs from the bridge to the service and is not opened on the way.
+  Gateway's log holds the names and addresses, not the contents.
+- It carries everything that the pod sends outside the cluster, also the reports
+  and the backup. Two ways out would need rules that tell them apart.
+  While tamia is down, a bridge repeats its reports, and a backup that fails is
+  made up for by the next one.
+- The pod's [policy](#network) allows only the WARP client's own connections. If
+  WARP or tamia is down, the bridges are offline and connect again later. They
+  do not fall back to this cluster's address, because a change of address may
+  look suspicious.
+- The names are checked twice. The policy answers DNS only for the names below,
+  the Worker and R2. A Gateway rule refuses this device any other name in the
+  TLS handshake. Without that rule a bridge that is taken over could reach any
+  address on the internet, though only through tamia.
+- IPv6 must stay out of the tunnel, because on `tamia-exit` it leaves through
+  [another machine](exit.md). The device's profile excludes `::/0`, and the
+  pod's policy then drops it.
+- DNS stays with the cluster (`tunnelonly`). Otherwise the client would answer
+  it and the policy would not see the names.
+- The registration stays on the volume, in a folder that is not backed up. A new
+  volume adds a new device. Remove the old one in Cloudflare then.
+- The client writes detailed logs with names and addresses to the same folder,
+  [at most 4 files of 10 MB](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/troubleshooting/diagnostic-logs/)
+  for each of about ten logs. They do not go to the log of the container.
 
-| Service | Names | Connections that ignore `HTTPS_PROXY` |
-| --- | --- | --- |
-| Slack | `slack.com`, `*.slack.com`, `*.slack-edge.com` | None |
-| LinkedIn | To be found in a trial | [The sign-in with a password](https://github.com/mautrix/linkedin/blob/095f581/pkg/connector/login_password.go), to `www.linkedin.com` |
-| LINE | To be found in a trial | [Receiving messages](https://github.com/beeper/line/blob/8391c3b/pkg/line/sse.go), from `legy.line-apps.com` |
+| Service | Names |
+| --- | --- |
+| Slack | `slack.com`, `*.slack.com`, `*.slack-edge.com` |
+| LinkedIn | To be found in a trial |
+| LINE | To be found in a trial |
 
-`hostAliases` can point the two names in the last column to a small forwarder in
-the pod that uses the same way out. This is not tried. Some of LINE's pictures,
-such as link previews, will be missing: the bridge
-[looks up their address itself](https://github.com/beeper/line/blob/8391c3b/pkg/line/publicmedia.go),
-which the pod's policy refuses.
+Setting up an interface needs `NET_ADMIN`, `NET_RAW`, root and the node's device
+`/dev/net/tun`. Pod Security Admission forbids them at the levels Restricted and
+Baseline and knows no exception for one container. The namespace therefore has
+the level Privileged, and an
+[admission policy](../kubernetes/matrix/admission.yaml) repeats the rules of
+Restricted for every container but `warp`. `warp` gets these four things and
+nothing else. The capabilities count only inside the pod's own network.
+
+The container starts first and the others wait until it is connected. After a
+later loss of the connection they keep running.
+
+Its Secret holds this file:
+
+```xml
+<dict>
+  <key>organization</key><string>risu729</string>
+  <key>auth_client_id</key><string>(Client ID of the service token)</string>
+  <key>auth_client_secret</key><string>(its secret)</string>
+  <key>auto_connect</key><integer>1</integer>
+  <key>onboarding</key><false/>
+  <key>service_mode</key><string>tunnelonly</string>
+</dict>
+```
 
 ### matrix-mcp
 
@@ -175,11 +208,11 @@ them needs. Separate mounts protect the secrets.
 | `cloudflared` | Caddy's port for the sign-in API, matrix-mcp |
 | matrix-mcp | Tuwunel, the certificates of Access |
 | The node | Health checks |
-| The pod | DNS, the relay's hostname, the Worker's hostname, R2 |
+| The pod | DNS for the allowed names, and the [WARP client's own connections](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/): the tunnel, the API for devices and the team's sign-in |
 
-Many customers share Cloudflare's addresses, so a rule by name alone does not
-limit traffic to these two hostnames. Cilium's `serverNames` can narrow it. That
-has to be in place before LinkedIn, whose site is served through Cloudflare too.
+The policy sees only the tunnel, not what is inside. Gateway limits that
+([way out](#way-out-through-tamia)). Of the sign-in's hostname, the policy knows
+only the addresses, which many customers of Cloudflare share.
 
 ### Sign-in Worker
 
@@ -243,7 +276,7 @@ state, nothing else.
 
 ### Service tokens
 
-One is for the reports, one for the relay. They reach this cluster like
+One is for the reports, one for the WARP client. They reach this cluster like
 [the backup tokens of Vaultwarden](https://github.com/risu729/infra/blob/main/docs/adr/0018-nebus-r2-tokens.md):
 OpenTofu creates them, a workflow in infra replaces their secrets and encrypts
 the new ones for the cluster, and a PR adds the files here. They do not expire,
@@ -318,7 +351,7 @@ cluster:
 | Tuwunel | 2m | All it gets, 1 core | 46 MiB idle, 166 MiB loading |
 | mautrix-slack | under 1m | 0.3 core | 15 MiB idle, 56 MiB loading |
 | Caddy | under 1m | under 1m | 11 MiB |
-| Relay | not measured | not measured | not measured |
+| WARP client | 0.35%, not connected | not measured | about 60 MiB, not connected |
 | Snapshot | under 1m | not measured | 9 MiB |
 | Upload | under 1m | not measured | under 1 MiB idle |
 | matrix-mcp | 2m | not measured | about 100 MiB |
@@ -331,16 +364,16 @@ for a node.
 ### Before deployment
 
 [`check-matrix.js`](../.github/scripts/check-matrix.js) fails if Flux or Omni
-would deploy the manifests. The proxy on tamia must run, so
-[`configuration.nix`](../hosts/tamia/configuration.nix) has to import it. These
-come from infra first:
+would deploy the manifests. These come from infra first:
 
 | Missing | Used as |
 | --- | --- |
 | The bucket and its token | `nebus-matrix-backup-write` with `access-key-id` and `secret-access-key` |
 | The service token for reports | `nebus-matrix-report` with `client-id` and `client-secret` |
-| The service token for the relay | `nebus-matrix-relay` with `client-id` and `client-secret` |
-| The relay's hostname, from tunnel `tamia` to `tcp://127.0.0.1:8888` | `matrix-relay.takuk.me` is a placeholder in `server.yaml` and `policy.yaml` |
+| The service token for the WARP client | `nebus-matrix-warp` with `mdm.xml`, as shown [above](#way-out-through-tamia) |
+| A policy for that token on the Access application for enrolling devices | The first start of the pod |
+| A device profile for that token: virtual network `tamia-exit` alone, MASQUE, and private ranges and `::/0` excluded | The same |
+| A Gateway rule that allows this device only the services' names, the Worker and R2 | The same |
 | The shared secrets of the sign-in API | `nebus-matrix-sign-in` with `slack-shared-secret` |
 | The Worker's hostname | `aikagi.takuk.me` is a placeholder in `server.yaml` and `policy.yaml` |
 | The audience tag of matrix-mcp's Access application | `ACCESS_AUDIENCE` in `matrix-mcp.yaml` |
@@ -354,7 +387,8 @@ each of the two ports to
 A service gets its own container, settings file, registration, `as_token`,
 shared secret and folder under `bridge`, an entry in `snapshot.py`, two lines in
 the [`Caddyfile`](../kubernetes/matrix/config/Caddyfile), an entry in the
-Worker's configuration, its names in the proxy on tamia and more in the quota.
+Worker's configuration, its names in the pod's policy and the Gateway rule, and
+more in the quota.
 What it needs from the vault or from fumi is released there. matrix-mcp and the
 page stay as they are.
 
@@ -369,7 +403,7 @@ page stay as they are.
 
 | Repository | Change |
 | --- | --- |
-| infra | The Worker, its hostname and Access applications, the relay's hostname on a tunnel and its Access application, the service tokens and the shared secrets with their workflows, the Worker's way to the bridges, matrix-mcp's hostname, Access application and Portal entry, the R2 bucket and its tokens |
+| infra | The Worker, its hostname and Access applications, the WARP client's enrollment policy, device profile and Gateway rule, the service tokens and the shared secrets with their workflows, the Worker's way to the bridges, matrix-mcp's hostname, Access application and Portal entry, the R2 bucket and its tokens |
 | [recludat](https://github.com/risu729/recludat) | Allow the Worker to read the marked logins. LinkedIn's need a binding of their own that includes the password |
 | [fumi](https://github.com/risu729/fumi) | Register the Worker as a plugin after Pateat |
 
@@ -391,15 +425,23 @@ and the trial results are merged.
 1. Prepare the PRs in each repository.
 2. Deploy, after the owner's approval. The Worker, Access and the service token
    come before the pod, because the bridge waits for them.
-3. Sign in to one Slack workspace, after the owner's approval. Watch it and its
+3. Check the WARP client first, without any account: the address that the pod
+   shows to the internet, IPv6, the refusal of other names, and what happens
+   when tamia is down.
+4. Sign in to one Slack workspace, after the owner's approval. Watch it and its
    connections through tamia for a few days before adding others.
-4. Add LINE, then LinkedIn. Before each first sign-in the owner is asked again,
+5. Add LINE, then LinkedIn. Before each first sign-in the owner is asked again,
    also whether agents may write there.
 
 ## Open
 
 - How often Slack asks for a CAPTCHA from the home address.
-- How long connections through the relay stay open.
+- Whether the WARP client connects from a pod of this cluster. Only its start
+  was [tried](matrix-slack-trial.md#trial-of-the-warp-client). Talos has to
+  offer `/dev/net/tun`.
+- How long connections through WARP and tamia stay open, and how much memory the
+  client needs then.
+- Whether Gateway can tell this device from others that use a service token.
 - Which codes LinkedIn asks the bridge for.
 - Whether the owner can sign in to LINE with the phone alone, without a second
   screen for the QR code.
@@ -408,7 +450,7 @@ and the trial results are merged.
 - After a power loss, the bridge may remember a message that Tuwunel lost,
   because neither writes every change to the disk at once. That message would
   stay missing in Matrix.
-- The proxy on tamia will not allow `slack-imgs.com`, so pictures that apps show
+- `slack-imgs.com` is not among the allowed names, so pictures that apps show
   inside their messages may be missing. The same goes for profile pictures at
   `gravatar.com`.
 - Whether LINE and LinkedIn continue after a restore. Their bridges replace

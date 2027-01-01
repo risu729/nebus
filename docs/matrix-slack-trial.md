@@ -357,24 +357,43 @@ lost again, and the pod started without the copy.
 
 - Real Slack, and how long a session lasts there.
 - R2, its lock and the replicated volume with these manifests.
-- The pod in a cluster since the relay was added: its container, the new network
-  policy, quota and folders ran only in Docker.
+- The pod in a cluster since it leaves through tamia: the new network policy,
+  quota and folders. What was tried of the WARP client is
+  [below](#trial-of-the-warp-client).
 - Speed and memory on this cluster's nodes.
 - Tuwunel with the bridges for LINE, LinkedIn and Discord.
 - Threads, and files sent to Slack. An image from Slack arrived.
 - Whether an open connection shows the person as active or changes the phone's
   notifications.
 
-## Trial with the relay
+## Trial with a proxy on tamia
 
-Run on 2026-12-29 from 05:14 to 05:16 UTC (14:14 to 14:16 JST) with
+This way out was [replaced](adr/0005-chat-services-share-one-way.md) on
+2027-01-01. The rest of the trial still applies. The script no longer has the
+parts for the proxy, and was not run in full since. Run on 2026-12-29 from 05:14
+to 05:16 UTC (14:14 to 14:16 JST) with
 [`.github/matrix/run.sh`](../.github/matrix/run.sh). The bridge had no way to
 the stand-in for Slack except through the real `cloudflared access tcp` and a
 stand-in for Access, the tunnel and the proxy on tamia.
 **No real account or tunnel was used.**
 
 - All 63 checks passed. The bridge signed in, loaded the history, sent messages
-  and kept its websocket open through the relay, and reached all five
-  [hosts](#hosts) that way.
+  and kept its websocket open through that way, and reached all five
+  [hosts](#hosts) through it.
 - A report without the right path or token gets 404 from the proxy, and one
   bridge's API answers only under its own path.
+
+## Trial of the WARP client
+
+Run on 2027-01-01 in a kind cluster (Kubernetes 1.37.0) with a made-up
+organization. **It never connected**, because that needs a real device.
+
+- The container starts as in the manifests: only `NET_ADMIN` and `NET_RAW`, a
+  read-only root filesystem, and `/dev/net/tun` and the volume mounted. It reads
+  its file and reports the mode `TunnelOnly`.
+- While it is not connected, the pod stays at `Init` and the next container does
+  not start.
+- It used 0.35% of a core and about 60 MiB while it tried to register.
+- The admission policy accepts both pods of the manifests and refuses 20 changed
+  ones, such as a bridge with `NET_ADMIN`, another path of the node or a
+  privileged WARP client. Pods of another namespace are not affected.

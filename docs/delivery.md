@@ -15,7 +15,7 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`),
   tools on every PR, every main push and on manual dispatch. In parallel a
   separate job runs `nix flake check` and builds [tamia](tamia.md). On a PR it
   does so only if `hosts/`, `.sops.yaml` or `ci.yml` changed, because the build
-  takes about three minutes and nothing else affects it. The owner asked for
+  takes about two minutes and nothing else affects it. The owner asked for
   faster CI on 2026-12-24 at 11:24 UTC (20:24 JST). Every main push builds.
   Require both jobs and `Preview OCI` directly. The separate
   `OCI preview policy` guard skips on an exact match between selection and

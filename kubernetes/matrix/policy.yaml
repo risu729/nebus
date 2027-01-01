@@ -34,9 +34,9 @@ spec:
             - port: '29336'
               protocol: TCP
   egress:
-    # The relay on tamia, the sign-in Worker and the backup. Cilium's DNS proxy
-    # answers for these names alone. Which services the bridges reach is decided
-    # on tamia.
+    # Everything outside the cluster goes through the WARP client, so these are
+    # its own connections alone. The names here and a Gateway rule decide which
+    # services the bridges reach (docs/matrix.md#way-out-through-tamia).
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -49,14 +49,33 @@ spec:
               protocol: TCP
           rules:
             dns:
-              - matchName: matrix-relay.takuk.me
+              - matchName: slack.com
+              - matchPattern: '**.slack.com'
+              - matchPattern: '**.slack-edge.com'
               - matchName: aikagi.takuk.me
               - matchName: >-
                   59ea63cc00914b30ca410b062ae2bb7f.r2.cloudflarestorage.com
+              - matchName: risu729.cloudflareaccess.com
+    # The tunnel.
+    - toCIDR:
+        - 162.159.197.0/24
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: UDP
+            - port: '443'
+              protocol: TCP
+    # The API for devices.
+    - toCIDR:
+        - 162.159.137.105/32
+        - 162.159.138.105/32
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP
+    # The first registration, with a service token.
     - toFQDNs:
-        - matchName: matrix-relay.takuk.me
-        - matchName: aikagi.takuk.me
-        - matchName: 59ea63cc00914b30ca410b062ae2bb7f.r2.cloudflarestorage.com
+        - matchName: risu729.cloudflareaccess.com
       toPorts:
         - ports:
             - port: '443'

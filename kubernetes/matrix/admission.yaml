@@ -1,0 +1,86 @@
+# Pod Security Admission has no exception for one container, so the namespace
+# does not use it. These are the rules of its Restricted level, except that the
+# container `warp` may set up a network interface
+# (docs/matrix.md#way-out-through-tamia).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: matrix
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - ''
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
+          - pods/ephemeralcontainers
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers
+        + object.spec.?initContainers.orValue([])
+    - name: tun
+      expression: >-
+        object.spec.?volumes.orValue([])
+        .filter(v, has(v.hostPath)).map(v, v.name)
+  validations:
+    - message: No container may be added to a running pod.
+      expression: '!has(object.spec.ephemeralContainers)'
+    - message: The pod must not use the namespaces or ports of the node.
+      expression: >-
+        !object.spec.?hostNetwork.orValue(false)
+        && !object.spec.?hostPID.orValue(false)
+        && !object.spec.?hostIPC.orValue(false)
+        && variables.containers.all(c,
+        c.?ports.orValue([]).all(p, p.?hostPort.orValue(0) == 0))
+    - message: The only path of the node is the device /dev/net/tun, for warp.
+      expression: >-
+        object.spec.?volumes.orValue([]).all(v,
+        has(v.configMap) || has(v.emptyDir) || has(v.secret)
+        || has(v.persistentVolumeClaim) || has(v.projected)
+        || (has(v.hostPath) && v.hostPath.path == '/dev/net/tun'
+        && v.hostPath.?type.orValue('') == 'CharDevice'))
+        && variables.containers.all(c, c.name == 'warp'
+        || c.?volumeMounts.orValue([]).all(m, !(m.name in variables.tun)))
+    - message: The pod must run without root, with seccomp and without sysctls.
+      expression: >-
+        object.spec.?securityContext.?runAsNonRoot.orValue(false)
+        && object.spec.?securityContext.?seccompProfile.?type.orValue('')
+        == 'RuntimeDefault'
+        && object.spec.?securityContext.?appArmorProfile.?type.orValue('')
+        != 'Unconfined'
+        && !object.spec.?securityContext.?seLinuxOptions.hasValue()
+        && object.spec.?securityContext.?sysctls.orValue([]).size() == 0
+    - message: Only warp may run as root.
+      expression: >-
+        object.spec.?securityContext.?runAsUser.orValue(1) != 0
+        && variables.containers.all(c, c.name == 'warp'
+        || (c.?securityContext.?runAsNonRoot.orValue(true)
+        && c.?securityContext.?runAsUser.orValue(1) != 0))
+    - message: No container may raise its rights or leave the default profiles.
+      expression: >-
+        variables.containers.all(c,
+        !c.?securityContext.?privileged.orValue(false)
+        && !c.?securityContext.?allowPrivilegeEscalation.orValue(true)
+        && c.?securityContext.?procMount.orValue('Default') == 'Default'
+        && !c.?securityContext.?seLinuxOptions.hasValue()
+        && c.?securityContext.?seccompProfile.?type.orValue('RuntimeDefault')
+        == 'RuntimeDefault'
+        && c.?securityContext.?appArmorProfile.?type.orValue('')
+        != 'Unconfined')
+    - message: Only warp may have capabilities, NET_ADMIN and NET_RAW.
+      expression: >-
+        variables.containers.all(c,
+        'ALL' in c.?securityContext.?capabilities.?drop.orValue([])
+        && c.?securityContext.?capabilities.?add.orValue([]).all(a,
+        c.name == 'warp' && a in ['NET_ADMIN', 'NET_RAW']))
+    - message: The container warp must be Cloudflare's image.
+      expression: >-
+        variables.containers.all(c, c.name != 'warp'
+        || c.image.startsWith('docker.io/cloudflare/mesh:'))

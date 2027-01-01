@@ -11,8 +11,8 @@ spec:
     persistentvolumeclaims: '1'
     requests.storage: 5Gi
     requests.cpu: 45m
-    requests.memory: 320Mi
+    requests.memory: 352Mi
     requests.ephemeral-storage: 112Mi
-    limits.cpu: 3900m
-    limits.memory: 1600Mi
+    limits.cpu: 4200m
+    limits.memory: 1728Mi
     limits.ephemeral-storage: 960Mi

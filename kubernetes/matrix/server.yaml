@@ -59,6 +59,67 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
+        # Carries all traffic of the pod that leaves the cluster
+        # (docs/matrix.md#way-out-through-tamia). It keeps running beside the
+        # others, which start once it is connected. Only it has more rights than
+        # Restricted allows (admission.yaml).
+        - name: warp
+          restartPolicy: Always
+          image: >-
+            docker.io/cloudflare/mesh:2026.10.0@sha256:19d8a76ab667c14e399266fe301081f6913fefa0e40b35b2adc58452878ed365
+          # The image's own start script registers a Mesh node, which cannot
+          # choose a virtual network. The daemon logs every connection, also to
+          # a file in its folder.
+          command:
+            - sh
+            - -c
+            - exec warp-svc >/dev/null
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - NET_ADMIN
+                - NET_RAW
+          resources:
+            requests:
+              cpu: 5m
+              memory: 64Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+          startupProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - warp-cli --accept-tos status | grep -q Connected
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          volumeMounts:
+            - name: tun
+              mountPath: /dev/net/tun
+            # The registration. Without it each start would add a device.
+            - name: data
+              mountPath: /var/lib/cloudflare-warp
+              subPath: warp
+            - name: warp
+              mountPath: /var/lib/cloudflare-warp/mdm.xml
+              subPath: mdm.xml
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+              subPath: warp
+            - name: tmp
+              mountPath: /run
+              subPath: warp-run
         - name: first-start
           image: >-
             docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
@@ -234,9 +295,6 @@ spec:
               value: /matrix/hs-token
             - name: BRIDGE_PROVISIONING__SHARED_SECRET_FILE
               value: /sign-in/shared-secret
-            # Without the relay the bridge reaches nothing (policy.yaml).
-            - name: HTTPS_PROXY
-              value: http://127.0.0.1:8118
           securityContext:
             runAsUser: 1001
             allowPrivilegeEscalation: false
@@ -330,46 +388,6 @@ spec:
             - name: tmp
               mountPath: /tmp
               subPath: proxy
-        # The way out through tamia (docs/matrix.md#way-out-through-tamia).
-        - name: relay
-          image: >-
-            docker.io/cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
-          args:
-            - access
-            - tcp
-            - --hostname=matrix-relay.takuk.me
-            - --url=127.0.0.1:8118
-          env:
-            - name: TUNNEL_SERVICE_TOKEN_ID
-              valueFrom:
-                secretKeyRef:
-                  name: nebus-matrix-relay
-                  key: client-id
-            - name: TUNNEL_SERVICE_TOKEN_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: nebus-matrix-relay
-                  key: client-secret
-          securityContext:
-            runAsUser: 1004
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-          resources:
-            requests:
-              cpu: 5m
-              memory: 32Mi
-              ephemeral-storage: 16Mi
-            limits:
-              cpu: 200m
-              memory: 128Mi
-              ephemeral-storage: 64Mi
-          volumeMounts:
-            - name: tmp
-              mountPath: /tmp
-              subPath: relay
         - name: snapshot
           image: >-
             docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
@@ -453,6 +471,14 @@ spec:
               mountPath: /tmp
               subPath: upload
       volumes:
+        - name: tun
+          hostPath:
+            path: /dev/net/tun
+            type: CharDevice
+        - name: warp
+          secret:
+            secretName: nebus-matrix-warp
+            defaultMode: 256  # 0400
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi

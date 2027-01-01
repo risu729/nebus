@@ -15,7 +15,8 @@ const find = (kind, name) => {
 // Not deployed until the owner approves it.
 assertInactive(dir, objects, () => {});
 for (const { kind, metadata } of objects) {
-  if (kind !== "Namespace") assert.equal(metadata.namespace, "matrix");
+  if (kind === "Namespace" || kind.startsWith("ValidatingAdmissionPolicy")) continue;
+  assert.equal(metadata.namespace, "matrix");
 }
 // Pods come only from the two workloads checked below.
 const count = (kind) => objects.filter((o) => o.kind === kind).length;
@@ -28,6 +29,8 @@ assert.deepEqual([...new Set(objects.map((o) => o.kind))].sort(), [
   "Secret",
   "Service",
   "StatefulSet",
+  "ValidatingAdmissionPolicy",
+  "ValidatingAdmissionPolicyBinding",
 ]);
 assert.deepEqual([count("StatefulSet"), count("Deployment")], [1, 1]);
 
@@ -37,7 +40,26 @@ const namespace = find("Namespace", "matrix");
 for (const { metadata } of [server, namespace]) {
   assert.equal(metadata.annotations["kustomize.toolkit.fluxcd.io/prune"], "disabled");
 }
-assert.equal(namespace.metadata.labels["pod-security.kubernetes.io/enforce"], "restricted");
+// The policy takes the place of Pod Security Admission, which has no exception for
+// one container. A cluster has to check its expressions.
+assert.equal(namespace.metadata.labels["pod-security.kubernetes.io/enforce"], "privileged");
+const { failurePolicy, matchConstraints } = find("ValidatingAdmissionPolicy", "matrix").spec;
+assert.equal(failurePolicy, "Fail");
+assert.deepEqual(matchConstraints.resourceRules, [
+  {
+    apiGroups: [""],
+    apiVersions: ["v1"],
+    operations: ["CREATE", "UPDATE"],
+    resources: ["pods", "pods/ephemeralcontainers"],
+  },
+]);
+assert.deepEqual(find("ValidatingAdmissionPolicyBinding", "matrix").spec, {
+  policyName: "matrix",
+  validationActions: ["Deny"],
+  matchResources: {
+    namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "matrix" } },
+  },
+});
 
 const mcp = find("Deployment", "matrix-mcp");
 assert.equal(mcp.spec.strategy.type, "Recreate");
@@ -57,13 +79,20 @@ for (const { spec } of [server, mcp]) {
     assert.equal(securityContext.readOnlyRootFilesystem, true);
     assert.ok(!envFrom?.some((source) => source.secretRef));
   }
-  // Kubernetes counts the larger of the init containers and the running pod.
+  // Kubernetes counts the larger of the init containers and the running pod. An init
+  // container that always restarts keeps running beside the later ones.
   for (const type of ["requests", "limits"]) {
     for (const key of ["cpu", "memory", "ephemeral-storage"]) {
       const get = (c) => amount(c.resources[type][key]);
-      const running = pod.containers.reduce((sum, c) => sum + get(c), 0);
+      let kept = 0;
+      let highest = 0;
+      for (const c of pod.initContainers) {
+        highest = Math.max(highest, kept + get(c));
+        if (c.restartPolicy === "Always") kept += get(c);
+      }
+      const running = pod.containers.reduce((sum, c) => sum + get(c), kept);
       const quota = `${type}.${key}`;
-      used[quota] = (used[quota] ?? 0) + Math.max(running, ...pod.initContainers.map(get));
+      used[quota] = (used[quota] ?? 0) + Math.max(running, highest);
     }
   }
 }
@@ -84,7 +113,6 @@ assert.equal(folders.tuwunel.subPath, "tuwunel");
 const bridges = pod.containers.filter((c) => folders[c.name]?.subPath?.startsWith("bridge"));
 assert.ok(bridges.length > 0);
 for (const { name } of bridges) assert.equal(folders[name].subPath, `bridge/${name}`);
-assert.equal(folders.relay, undefined);
 assert.equal(folders.upload.subPath, "snapshots");
 assert.equal(folders.upload.readOnly, true);
 assert.equal(folders.proxy, undefined);
@@ -123,10 +151,29 @@ assert.deepEqual(secrets, {
     "nebus-matrix-report/client-id",
     "nebus-matrix-report/client-secret",
   ],
-  "matrix/relay": ["nebus-matrix-relay/client-id", "nebus-matrix-relay/client-secret"],
+  "matrix/warp": ["nebus-matrix-warp/mdm.xml"],
   "matrix/upload": backup,
   "matrix-mcp/sign-in": ["matrix/owner-password"],
 });
+// The others start once the WARP client is connected. It alone has more rights, and
+// its folder is not in the backup.
+const [warp] = pod.initContainers;
+assert.equal(warp.name, "warp");
+assert.equal(warp.restartPolicy, "Always");
+assert.ok(warp.startupProbe);
+assert.deepEqual(warp.securityContext, {
+  runAsNonRoot: false,
+  runAsUser: 0,
+  allowPrivilegeEscalation: false,
+  readOnlyRootFilesystem: true,
+  capabilities: { drop: ["ALL"], add: ["NET_ADMIN", "NET_RAW"] },
+});
+assert.equal(warp.volumeMounts.find((m) => m.name === "data").subPath, "warp");
+for (const c of [...pod.initContainers.slice(1), ...pod.containers]) {
+  assert.deepEqual(c.securityContext.capabilities, { drop: ["ALL"] });
+  assert.notEqual(c.securityContext.runAsUser, 0);
+  assert.ok(!c.volumeMounts.some((m) => m.name === "tun" || m.subPath?.startsWith("warp")));
+}
 // At a lower level this container prints the password.
 const account = pod.initContainers.find((c) => c.name === "account");
 assert.equal(account.env.find((e) => e.name === "TUWUNEL_LOG").value, "error");
@@ -135,10 +182,7 @@ assert.equal(account.env.find((e) => e.name === "TUWUNEL_LOG").value, "error");
 const config = objects.find((o) => o.kind === "ConfigMap" && o.data["slack.yaml"]).data;
 const tuwunel = Bun.TOML.parse(config["tuwunel.toml"]).global;
 const proxy = pod.containers.find((c) => c.name === "proxy");
-const relay = pod.containers.find((c) => c.name === "relay");
-const option = (name) => relay.args.find((a) => a.startsWith(`--${name}=`)).split("=")[1];
-assert.match(option("url"), /^127\.0\.0\.1:\d+$/);
-for (const { name, env } of bridges) {
+for (const { name } of bridges) {
   const bridge = Bun.YAML.parse(config[`${name}.yaml`]);
   assert.deepEqual(bridge.bridge.permissions, {
     [`@owner:${tuwunel.server_name}`]: {
@@ -154,8 +198,6 @@ for (const { name, env } of bridges) {
   assert.equal(bridge.appservice.hostname, "127.0.0.1");
   // Below this level a bridge logs QR codes and PINs.
   assert.equal(bridge.logging.min_level, "warn");
-  // Without it a bridge has no way out (policy.yaml).
-  assert.equal(env.find((e) => e.name === "HTTPS_PROXY").value, `http://${option("url")}`);
   // Only the bridge itself can report for its service.
   const token = `${name.toUpperCase()}_AS_TOKEN`;
   assert.ok(proxy.env.some((e) => e.name === token));
@@ -210,12 +252,19 @@ assert.deepEqual(find("CiliumNetworkPolicy", "default").spec, {
   ingress: [{}],
   egress: [{}],
 });
-// No chat service is here: the bridges leave only through the relay.
+const mcpContainers = mcp.spec.template.spec.containers;
+const team = host(value(mcpContainers, "ACCESS_TEAM_URL"));
+// Names may be looked up, but connections are open only to what the WARP client
+// itself needs. A service must not see this cluster's address.
 const outside = [
-  option("hostname"),
+  "slack.com",
+  "**.slack.com",
+  "**.slack-edge.com",
   host(value(pod.containers, "WORKER_ORIGIN")),
   host(config.RCLONE_CONFIG_R2_ENDPOINT),
+  team,
 ];
+const quic = { port: "443", protocol: "UDP" };
 assert.deepEqual(find("CiliumNetworkPolicy", "matrix").spec, {
   endpointSelector: { matchLabels: app("matrix") },
   ingress: [
@@ -223,10 +272,13 @@ assert.deepEqual(find("CiliumNetworkPolicy", "matrix").spec, {
     { fromEndpoints: endpoint(app("matrix-mcp")), toPorts: toPorts(8008) },
     { fromEndpoints: cloudflared, toPorts: toPorts(29336) },
   ],
-  egress: [dns(outside), web(outside)],
+  egress: [
+    dns(outside),
+    { toCIDR: ["162.159.197.0/24"], toPorts: [{ ports: [quic, ...toPorts(443)[0].ports] }] },
+    { toCIDR: ["162.159.137.105/32", "162.159.138.105/32"], toPorts: toPorts(443) },
+    web([team]),
+  ],
 });
-const mcpContainers = mcp.spec.template.spec.containers;
-const team = host(value(mcpContainers, "ACCESS_TEAM_URL"));
 assert.deepEqual(find("CiliumNetworkPolicy", "matrix-mcp").spec, {
   endpointSelector: { matchLabels: app("matrix-mcp") },
   ingress: [

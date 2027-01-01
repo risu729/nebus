@@ -11,7 +11,6 @@ mcp=ghcr.io/mindroom-ai/matrix-mcp:v0.13.1@sha256:94a9ec2c08312a8060a11cf6439a6e
 rclone=docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
 python=docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 caddy=docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-cloudflared=docker.io/cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
 prefix=matrix-trial-$$
 work=$(mktemp -d)
 
@@ -78,16 +77,13 @@ start_proxy() {
 		"${caddy}" caddy run --config=/work/Caddyfile >/dev/null
 }
 
-# Tuwunel, the bridge, the proxy and the relay share a network like the containers of a pod.
+# Tuwunel, the bridge and the proxy share a network like the containers of a pod. The
+# WARP client is not here, because it needs a real account.
 start_pod() {
 	run --detach --name "${prefix}-pod" --network-alias pod.test \
 		--entrypoint sleep "${caddy}" infinity >/dev/null
+	docker network connect "${prefix}-services" "${prefix}-pod"
 	start_proxy synthetic-secret
-	network="container:${prefix}-pod" run --detach --name "${prefix}-relay" \
-		--user 1004:2000 "${restricted[@]}" --env SSL_CERT_FILE=/work/ca.pem \
-		--env TUNNEL_SERVICE_TOKEN_ID=synthetic.relay \
-		--env TUNNEL_SERVICE_TOKEN_SECRET=synthetic-relay-secret "${cloudflared}" \
-		access tcp --hostname=relay.test --url=127.0.0.1:8118 >/dev/null
 	network="container:${prefix}-pod" start_tuwunel "$1" --detach \
 		--name "${prefix}-tuwunel" "${tuwunel}" >/dev/null
 	network="container:${prefix}-pod" run --detach --name "${prefix}-bridge" \
@@ -96,24 +92,23 @@ start_pod() {
 		--env BRIDGE_APPSERVICE__AS_TOKEN_FILE=/secrets/as-token \
 		--env BRIDGE_APPSERVICE__HS_TOKEN_FILE=/secrets/hs-token \
 		--env BRIDGE_PROVISIONING__SHARED_SECRET_FILE=/secrets/shared-secret \
-		--env SSL_CERT_FILE=/work/ca.pem --env HTTPS_PROXY=http://127.0.0.1:8118 \
+		--env SSL_CERT_FILE=/work/ca.pem \
 		--entrypoint mautrix-slack \
 		"${slack}" --no-update --config=/work/slack.yaml >/dev/null
 }
 
 stop_pod() {
-	docker rm --force "${prefix}"-{bridge,tuwunel,proxy,relay,pod} >/dev/null
+	docker rm --force "${prefix}"-{bridge,tuwunel,proxy,pod} >/dev/null
 }
 
 docker network create "${prefix}" >/dev/null
-# The pod is not in this one, so the bridge reaches the services only through the relay.
 docker network create "${prefix}-services" >/dev/null
 for volume in shared secrets data restored mcp; do
 	docker volume create --label "${prefix}" "${prefix}-${volume}" >/dev/null
 done
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=slack.com \
-	-addext 'subjectAltName=DNS:slack.com,DNS:*.slack.com,DNS:relay.test' \
+	-addext 'subjectAltName=DNS:slack.com,DNS:*.slack.com' \
 	-keyout "${work}/ca.key" -out "${work}/ca.pem" 2>/dev/null
 cp ../../kubernetes/matrix/config/* ./*.py "${work}/"
 cd "${work}"
@@ -155,8 +150,6 @@ for host in slack.com {app,edgeapi,files,wss-primary,team-one,team-two}.slack.co
 done
 network="${prefix}-services" run --detach "${aliases[@]}" --user 0 \
 	--volume "${prefix}-shared:/shared" --entrypoint python "${mcp}" /work/stand_in_slack.py >/dev/null
-run --detach --network-alias relay.test --network "${prefix}-services" --user 0 \
-	--volume "${prefix}-shared:/shared" --entrypoint python "${mcp}" /work/stand_in_relay.py >/dev/null
 run --detach --network-alias access.test --user 0 --volume "${prefix}-shared:/shared" \
 	--entrypoint python "${mcp}" /work/stand_in_access.py >/dev/null
 

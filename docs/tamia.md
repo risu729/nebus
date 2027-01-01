@@ -22,7 +22,6 @@ owner's Bitwarden secure note `tamia age key (SOPS)`.
 | [`cloudflared-egress.nix`](../hosts/tamia/cloudflared-egress.nix) | Keeps `cloudflared` from the home network ([firewall](#the-connectors-firewall)) |
 | [`chrome.nix`](../hosts/tamia/chrome.nix) | `linuxserver/chrome` in Podman, in container `warp`'s network namespace, its extension folder and managed policy |
 | [`chrome-warp.nix`](../hosts/tamia/chrome-warp.nix) | Container `warp`: Cloudflare WARP for Chrome only, Selkies' publish on 127.0.0.1:3000, `chrome-warp` |
-| [`matrix-relay.nix`](../hosts/tamia/matrix-relay.nix) | Not imported yet: the way out of the [chat bridges](matrix.md#way-out-through-tamia) |
 | [`maintenance.nix`](../hosts/tamia/maintenance.nix) | Time zone, reboot at 16:55 UTC (01:55 JST), reboot on a [Wi-Fi hang](#wi-fi-hangs), hardware watchdog, Nix garbage collection |
 
 - SSH: only over WARP, through Access for Infrastructure target `tamia`

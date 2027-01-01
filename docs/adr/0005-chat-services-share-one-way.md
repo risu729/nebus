@@ -1,6 +1,7 @@
 # ADR 0005: All chat services share one sign-in Worker and leave through tamia
 
-- Status: accepted (owner decision of 2026-12-29 04:57 UTC (13:57 JST)). It
+- Status: accepted (owner decision of 2026-12-29 04:57 UTC (13:57 JST)). The
+  way out was changed by the owner on 2027-01-01 14:35 UTC (23:35 JST). It
   changes the sign-in and the network of
   [ADR 0004](0004-slack-through-matrix.md); the rest of that ADR stays.
 - Date: 2026-12-29
@@ -39,7 +40,9 @@ How to leave through tamia:
 
 | Option | Why not |
 | --- | --- |
-| [Cloudflare Mesh](https://developers.cloudflare.com/mesh/) on this cluster | Needs `NET_ADMIN`, `NET_RAW` and `/dev/net/tun`, which the namespace's Restricted level forbids |
+| An HTTPS proxy on tamia, reached through Access with `cloudflared access tcp` | The first decision. It adds a proxy, a hostname and an Access application, and LinkedIn's sign-in with a password and LINE's receiving ignore proxy settings |
+| The SOCKS proxy built into tamia's `cloudflared` | It [refuses everything](https://github.com/cloudflare/cloudflared/blob/2026.12.2/ingress/ingress.go#L396) without `ipRules`, which the OpenTofu provider cannot set |
+| A [Cloudflare Mesh](https://developers.cloudflare.com/mesh/) node in the pod | It [cannot choose a virtual network](https://developers.cloudflare.com/cloudflare-wan/reference/virtual-networks/) |
 | The WARP client as a local proxy | It [drops requests](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/configure/modes/) that take longer than 10 seconds. A waiting LINE request takes about 110 |
 | The bridges on tamia | The cluster's volume, backup, policies and delivery would not cover them |
 
@@ -55,11 +58,14 @@ How to leave through tamia:
 - **Pod.** Each bridge is one more container, with its own files, user ID,
   registration and shared secret. The proxy passes a report only from the bridge
   that it names.
-- **Way out.** The bridges use an HTTPS proxy on tamia, through `cloudflared` in
-  the pod, Access and tunnel `tamia`. The proxy allows only the services' names.
-  It is a NixOS service, because the owner decided on 2026-12-29 at 14:09 UTC
-  (23:09 JST) that tamia does not become a cluster. If it is down, the bridges
-  are offline. The pod has no other way to the services.
+- **Way out.** A WARP client in the pod sends all traffic that leaves the
+  cluster through the virtual network `tamia-exit`, which already leads to
+  tunnel `tamia`. Nothing is added on tamia. A Gateway rule allows only the
+  services' names. The pod's policy allows no other way, so the bridges are
+  offline while WARP or tamia is down.
+- **Namespace.** The WARP client needs more rights than Restricted or Baseline
+  allow, so the namespace is Privileged and an admission policy requires
+  Restricted of every other container.
 - **Order.** Slack, LINE, LinkedIn. Each sign-in to a real account is approved
   on its own, including whether agents may write there.
 
@@ -73,22 +79,21 @@ How to leave through tamia:
   [LINE may delete one](../matrix-line.md#account-risk).
 - tamia's restarts and outages interrupt all bridges. It restarts every day, and
   its Wi-Fi was down for 76 minutes on 2026-12-27.
-- Cloudflare
-  [recommends WARP](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/protocols/)
-  over `cloudflared access tcp` for connections that stay open for long. Slack
-  shows first whether they hold.
-- A policy covers the whole pod and the proxy on tamia cannot tell the bridges
-  apart, so a bridge that is taken over can also reach the other services. It
-  cannot read the other bridges' files.
-- LinkedIn is served through Cloudflare, like the relay and the Worker. A bridge
-  that is taken over could probably reach it from this cluster's address,
-  because the policy knows only names and addresses. `serverNames` has to close
-  that before LinkedIn is added.
+- The WARP client can read what the containers of the pod send each other, which
+  is not encrypted, and it holds a key for a device of the account. Its image
+  comes from Cloudflare, which carries the traffic anyway.
+- A mistake in the admission policy would leave the namespace without the
+  protection that the other namespaces get from Kubernetes itself.
+- A policy covers the whole pod and Gateway sees one device, so a bridge that is
+  taken over can also reach the other services. It cannot read the other
+  bridges' files.
+- Reports of a sign-out and backups need tamia too.
 
 ## Verification
 
-The [trial](../matrix-slack-trial.md) runs the Slack bridge through the real
-`cloudflared access tcp`, with stand-ins for Access, the tunnel and the proxy.
-The proxy's own configuration was tested in a virtual machine. The steps of
-LinkedIn and LINE were read in the source code. No real account or tunnel was
-used, and nothing ran on tamia.
+The [trial](../matrix-slack-trial.md) ran the Slack bridge with stand-ins and
+the earlier way out. In a local cluster, the WARP client started with the rights
+of the manifests, and the admission policy accepted the two pods and refused 20
+changed ones. **The client has never connected**, so the way through
+`tamia-exit`, the Gateway rule and the device profile are untested. The steps of
+LinkedIn and LINE were read in the source code. No real account was used.

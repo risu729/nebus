@@ -456,8 +456,6 @@ def step_hosts():
     lines = (SHARED / "slack.jsonl").read_text().splitlines()
     hosts = {json.loads(line)["host"] for line in lines}
     print("hosts:", *sorted(hosts))
-    relayed = set((SHARED / "relay.log").read_text().split())
-    check("the bridge used the relay for each of them", hosts <= relayed)
 
 
 for step in sys.argv[1:]:
