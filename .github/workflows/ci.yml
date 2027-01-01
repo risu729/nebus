@@ -54,7 +54,7 @@ jobs:
             echo 'preview=true' >> "${GITHUB_OUTPUT}"
           fi
       - name: Install locked tools
-        uses: jdx/mise-action@v5.8.0
+        uses: jdx/mise-action@v5.9.0
         with:
           version: 2026.12.23
       - name: Test OCI plan policy
@@ -127,7 +127,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install locked tools
-        uses: jdx/mise-action@v5.8.0
+        uses: jdx/mise-action@v5.9.0
         with:
           version: 2026.12.23
       - name: Plan with read-only credentials
