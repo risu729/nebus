@@ -368,20 +368,35 @@ lost again, and the pod started without the copy.
 
 ## Trial with a proxy on tamia
 
-This way out was [replaced](adr/0005-chat-services-share-one-way.md) on
-2027-01-01. The rest of the trial still applies. The script no longer has the
-parts for the proxy, and was not run in full since. Run on 2026-12-29 from 05:14
-to 05:16 UTC (14:14 to 14:16 JST) with
-[`.github/matrix/run.sh`](../.github/matrix/run.sh). The bridge had no way to
-the stand-in for Slack except through the real `cloudflared access tcp` and a
-stand-in for Access, the tunnel and the proxy on tamia.
-**No real account or tunnel was used.**
+This way out and the proxy were
+[replaced](adr/0005-chat-services-share-one-way.md) on 2027-01-01. The run of
+2026-12-29 passed all 63 checks.
 
-- All 63 checks passed. The bridge signed in, loaded the history, sent messages
-  and kept its websocket open through that way, and reached all five
-  [hosts](#hosts) through it.
-- A report without the right path or token gets 404 from the proxy, and one
-  bridge's API answers only under its own path.
+## Trial without the proxy
+
+Run on 2027-01-01 from 15:39 to 15:40 UTC (2027-01-02 00:39 to 00:40 JST) with
+[`.github/matrix/run.sh`](../.github/matrix/run.sh).
+**No real account, tunnel or WARP client was used**, and the bridge reached the
+stand-in for Slack directly. All checks passed. New in this run:
+
+- The bridge reports straight to the stand-in for the Worker, which compares the
+  SHA-256 of its `as_token`. After a change of the hash the reports get 401 and
+  the bridge repeats them.
+- A message deleted in Slack stays in Matrix, because Tuwunel refuses.
+- Tuwunel notifies the stand-in for tayori once about a new message. The request
+  has the push key and the IDs, not the text, and the IDs lead to the message.
+- The newest 3 backups stay.
+
+The network policy was tried in a kind cluster with Cilium 1.20.6 and the
+cluster's settings:
+
+- `POST` to `login/start`, `login/step` and `login/cancel` arrives. Other
+  methods and paths get 403, also `logout`, `whoami`, Tuwunel's own path and
+  paths with `..`. Another pod cannot connect.
+- Only a TLS handshake with R2's name leaves the cluster. Another name, no name
+  or plain HTTP is refused.
+- An answer that takes 70 seconds passes. A request answered with 500 is
+  repeated three times.
 
 ## Trial of the WARP client
 
@@ -390,7 +405,7 @@ organization. **It never connected**, because that needs a real device.
 
 - The container starts as in the manifests: only `NET_ADMIN` and `NET_RAW`, a
   read-only root filesystem, and `/dev/net/tun` and the volume mounted. It reads
-  its file and reports the mode `TunnelOnly`.
+  its file and reports the mode `TunnelOnly`, which was the plan then.
 - While it is not connected, the pod stays at `Init` and the next container does
   not start.
 - It used 0.35% of a core and about 60 MiB while it tried to register.

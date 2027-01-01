@@ -24,11 +24,13 @@ database:
 homeserver:
   address: http://127.0.0.1:8008
   domain: matrix.risunosu.com
-  # Caddy forwards the reports to the sign-in Worker (Caddyfile).
-  status_endpoint: http://localhost:9100/slack
+  # The sign-in Worker. It knows the bridge by its as_token.
+  status_endpoint: https://aikagi.takuk.me/report/slack
 appservice:
   address: http://127.0.0.1:29335
-  hostname: 127.0.0.1
+  # The sign-in Worker connects too. The network policy limits it to the paths
+  # of a sign-in.
+  hostname: 0.0.0.0
   port: 29335
 provisioning:
   allow_matrix_auth: false

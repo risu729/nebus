@@ -21,7 +21,7 @@ configMapGenerator:
     files:
       - config/tuwunel.toml
       - config/slack.yaml
-      - config/Caddyfile
+      - config/warp-resolv.conf
       - config/first-start.sh
       - config/snapshot.py
       - config/upload.sh

@@ -3,10 +3,12 @@
 Design for reading and writing the owner's messages in Slack, LINE and LinkedIn
 from AI agents. The decisions and the options are in
 [ADR 0004](adr/0004-slack-through-matrix.md) and
-[ADR 0005](adr/0005-chat-services-share-one-way.md). **Nothing here is
-deployed.** The [manifests](../kubernetes/matrix) hold Slack, the first service.
-They are ready except for [what is missing](#before-deployment), and Flux does
-not use them yet.
+[ADR 0005](adr/0005-chat-services-share-one-way.md).
+**Nothing here is deployed yet.** The [manifests](../kubernetes/matrix) hold
+Slack, the first service. They are ready except for
+[what is missing](#before-deployment), and Flux does not use them yet. The owner
+asked for the deployment with Slack on 2027-01-01 at 15:34 UTC (2027-01-02 00:34
+JST).
 
 ## Design
 
@@ -15,9 +17,11 @@ agent -> MCP Portal -> Access -> tunnel nebus -> matrix-mcp -> Tuwunel <- bridge
                                                                (one pod)
 
 bridge -> WARP in the pod -> tamia-exit -> tunnel tamia -> service
+backup -> R2, straight from this cluster
+Tuwunel -> WARP -> tamia-exit -> tayori -> Muse: a new message
 
-sign-in Worker -> tunnel nebus -> proxy in the pod -> bridge
-  ^ bridge -> proxy in the pod -> Access: a session ended
+sign-in Worker -> Workers VPC -> tunnel nebus -> bridge
+  ^ bridge -> WARP -> tamia-exit: a session ended
   ^ vault (Recludat): addresses, TOTP codes, LinkedIn's password
   ^ mail (fumi): Slack's code
   ^ owner, on the Worker's page: QR code, PIN and the rest
@@ -26,14 +30,14 @@ sign-in Worker -> tunnel nebus -> proxy in the pod -> bridge
 ### Pod
 
 - A StatefulSet with one replica and these containers: Tuwunel, one bridge for
-  each service, the proxy, the [WARP client](#way-out-through-tamia) and
+  each service, the [WARP client](#way-out-through-tamia) and
   [two for the backup](#backup). They share one 5 GB volume of the
   StorageClass [`replicated`](vaultwarden.md#piraeus-on-the-cluster), and each
   container sees only its own part. Only the one that takes snapshots and the
   one that restores a backup see all of it.
 - The bridges are in Tuwunel's pod because each message passes between the two,
-  and neither is useful alone. They talk over localhost in plain HTTP, so
-  neither the text nor the bridges' ports leave the pod. A bridge also stores
+  and neither is useful alone. They talk over localhost in plain HTTP, so the
+  text does not leave the pod. A bridge also stores
   which message in Matrix belongs to which one in the service, so both share a
   volume and one backup. In return, an update of one container restarts all of
   them. A crash restarts only its own container.
@@ -64,43 +68,84 @@ sign-in Worker -> tunnel nebus -> proxy in the pod -> bridge
   Tuwunel first and then the one of matrix-mcp.
 - The server name `matrix.risunosu.com` is part of every ID and cannot change
   later. It is only a name: nothing resolves it and it is not published.
-- Secrets are SOPS files.
+- Secrets are SOPS files. The registration and its two tokens come from
+  `mautrix-slack -g` with our settings, the password and the push key are
+  random.
 - The bridges log from `warn` on. At `info` they log every step of a sign-in, in
   LINE's case with the QR code and the PIN.
 
-### Proxy
+### Reports and sign-in
 
-[Caddy](https://caddyserver.com/) with a
-[configuration file](../kubernetes/matrix/config/Caddyfile) and no code of our
-own. It has two jobs.
+Nothing stands between a bridge and the [sign-in Worker](#sign-in-worker).
 
 **Reports of the bridges.** A bridge posts each change of its state to
-`homeserver.status_endpoint` and repeats it until it is accepted. Caddy listens
-on localhost and forwards `POST /<service>` to `/report/<service>` of the
-Worker.
+`homeserver.status_endpoint`, here `https://<Worker>/report/<service>`, and
+repeats it until it gets a 2xx answer. It sends its `as_token` with it and can
+[send nothing else](https://github.com/mautrix/go/blob/v0.34.0/bridgev2/status/bridgestate.go#L199).
+The Worker knows the SHA-256 of each bridge's token and answers 401 to any
+other, so one bridge cannot report for another. Access lets this path through.
+It would need a header that the bridge cannot send, and so a proxy in the pod.
+The hash changes together with the token.
 
-- It passes a report on only if `Authorization` holds the `as_token` of the
-  bridge for this service, so one bridge cannot report for another.
-- It removes that header and adds the two headers of the Access service token.
-  Only this container mounts that token.
-- It answers the bridge with 502 for anything but a 2xx answer. The bridge
-  follows redirects, and in the trial it took Access's login page as success.
+**The sign-in API.** The bridges have no public hostname. The Worker reaches
+them through
+[Workers VPC](https://developers.cloudflare.com/workers-vpc/configuration/vpc-services/):
+one VPC Service for each bridge names the tunnel `nebus`, the host
+`matrix.matrix.svc.cluster.local` and the bridge's port. `cloudflared` gets the
+destination from Cloudflare with each request. The tunnel's ingress rules, which
+lead public hostnames such as matrix-mcp's to their Services, play no part.
 
-**The sign-in API.** Caddy passes only `/<service>/_matrix/provision/v3/whoami`
-and `/<service>/_matrix/provision/v3/login/*` to the bridge of that service and
-answers 404 for the rest, such as `logout`. This is the only way from
-`cloudflared` to the bridges.
+- The pod's [policy](../kubernetes/matrix/policy.yaml) lets `cloudflared` only
+  `POST` to `/_matrix/provision/v3/login/` with `start`, `step` or `cancel`.
+  Cilium answers 403 to everything else, such as `logout`.
+- Each bridge accepts one shared secret of its own, because `allow_matrix_auth`
+  is false. Other Workers of the account that may use the tunnel could reach the
+  port too, but not without the secret.
+- Cilium's proxy
+  [repeats a request](../omni/cilium/cilium.yaml) that the bridge answers with a
+  5xx status up to three times. For a step this is harmless, because the bridge
+  [remembers how a sign-in failed](https://github.com/mautrix/go/blob/v0.34.0/bridgev2/matrix/provisioninglogin.go#L779)
+  and gives the same answer again.
+- A workflow in infra creates the secrets, stores them in the Worker and prints
+  them encrypted for this cluster. They never enter OpenTofu's state. To rotate
+  one, run the workflow again, merge the new file and delete the pod. Sign-ins
+  fail in between.
 
-Each bridge accepts one shared secret of its own, because `allow_matrix_auth` is
-false. How the Worker reaches this port is
-[not settled](https://github.com/risu729/infra/pull/911). ADR 0004 says Workers
-VPC, where the secret is the only lock: Access does not cover it, and other
-Workers of the account that may use the tunnel could reach the port. The
-Worker's code uses a hostname behind Access instead, which waits for the owner.
-A workflow in infra creates the secrets, stores them in the Worker and prints
-them encrypted for this cluster. They never enter OpenTofu's state. To rotate
-one, run the workflow again, merge the new file and delete the pod. Sign-ins
-fail in between.
+### New messages
+
+Tuwunel tells [tayori](https://github.com/risu729/tayori) about every new
+message at once, and tayori passes it on to Muse (owner, 2027-01-01 15:34 UTC
+(2027-01-02 00:34 JST)). It is a
+[pusher](https://spec.matrix.org/latest/client-server-api/#push-notifications)
+of the owner's account with the format `event_id_only`: the request holds the
+IDs of the room and the event, not the text. tayori knows the sender by the
+`pushkey` in the request, a random secret. Access is not in front of that path,
+because Tuwunel cannot add a header. The agent reads the message through
+matrix-mcp.
+
+- [matrix-mcp's start script](../kubernetes/matrix/config/sign_in_matrix_mcp.py)
+  sets the pusher at each start, because Tuwunel removes it together with the
+  device that set it.
+- Every new message counts, in every channel, also Slack's notes about a huddle.
+  Edits and reactions do not. What the owner writes in Slack's own app counts
+  too, because the bridge shows it under the name of the Slack account.
+- `PUSH_URL` stays empty until the first history is here. Tuwunel does not know
+  which messages are old, so each would be a notification. When a channel is
+  added later, its last 50 messages are.
+
+### Deleted messages
+
+Tuwunel has `disable_local = true` under `rooms.redaction` and refuses every
+deletion (owner, 2027-01-01 15:25 UTC (2027-01-02 00:25 JST)). If somebody
+unsends a message in LINE or deletes one in Slack, the bridge asks Tuwunel to
+delete it, gets 403, and the message stays.
+
+- This covers reactions as well. A removed one stays, and a changed one appears
+  beside the old one.
+- Agents cannot unsend a message. The owner does that in the service's own app.
+- What was unsent before the bridge read it is not there.
+- An edit arrives as a new event, and agents see the new text. Slack edits a
+  message instead of deleting it if it has replies.
 
 ### Way out through tamia
 
@@ -119,25 +164,35 @@ provider.
 - TLS runs from the bridge to the service and is not opened on the way, as long
   as TLS decryption in Gateway is off for this device. Today it is off for the
   account. Gateway's log holds the names and addresses, not the contents.
-- It carries everything that the pod sends outside the cluster, also the reports
-  and the backup. Two ways out would need rules that tell them apart.
-  While tamia is down, a bridge repeats its reports, and a backup that fails is
-  made up for by the next one.
-- The pod's [policy](#network) allows only the WARP client's own connections. If
-  WARP or tamia is down, the bridges are offline and connect again later. They
-  do not fall back to this cluster's address, because a change of address may
-  look suspicious.
-- The names are checked twice. The policy answers DNS only for the names below,
-  the Worker and R2. A Gateway rule refuses this device any other name in the
-  TLS handshake, and everything that is not TLS on port 443. This stops mistakes
-  and unexpected connections, but not a bridge that is taken over: it can write
-  an allowed name into the handshake and connect to any address, though only
-  through tamia.
+- It carries everything that the pod sends outside the cluster except the
+  backup, also the reports and the notifications. While tamia is down, a bridge
+  repeats its reports.
+- **The backup must not go through tamia** (owner, 2027-01-01 15:10 UTC
+  (2027-01-02 00:10 JST)). The device's profile excludes R2's hostname from the
+  tunnel
+  ([Split Tunnels by domain](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/configure/route-traffic/split-tunnels/#domain-based-split-tunnels)),
+  so it leaves this cluster directly, whatever address the name has. Gateway
+  blocks that hostname for this device. If the exclusion is ever missing, the
+  backup fails instead of going through tamia.
+- The pod's [policy](#network) allows only the WARP client's own connections and
+  R2. If WARP or tamia is down, the bridges are offline and connect again later.
+  They do not fall back to this cluster's address, because a change of address
+  may look suspicious.
+- A Gateway rule refuses this device any name in the TLS handshake but the ones
+  below, the Worker and tayori, and everything that is not TLS on port 443. This
+  stops mistakes and unexpected connections, but not a bridge that is taken
+  over: it can write an allowed name into the handshake and connect to any
+  address, through tamia or, with R2's name, from this cluster.
 - IPv6 must stay out of the tunnel, because on `tamia-exit` it leaves through
   [another machine](exit.md). The device's profile excludes `::/0`, and the
   pod's policy then drops it.
-- DNS stays with the cluster (`tunnelonly`). Otherwise the client would answer
-  it and the policy would not see the names.
+- The client also answers the pod's DNS, which the exclusion by name needs. It
+  listens on `127.0.2.2` and `127.0.2.3`, and the pod has `dnsPolicy: None` with
+  these two addresses. It asks Gateway inside the tunnel.
+- The client itself must find `risu729.cloudflareaccess.com` for its first
+  registration, when it cannot answer yet. Only its container therefore gets
+  [a `resolv.conf`](../kubernetes/matrix/config/warp-resolv.conf) with the
+  cluster's DNS, and the policy answers only for that name.
 - The registration stays on the volume, in a folder that is not backed up. A new
   volume adds a new device. Remove the old one in Cloudflare then.
 - The client writes detailed logs with names and addresses to the same folder,
@@ -171,7 +226,7 @@ Its Secret holds this file:
   <key>auth_client_secret</key><string>(its secret)</string>
   <key>auto_connect</key><integer>1</integer>
   <key>onboarding</key><false/>
-  <key>service_mode</key><string>tunnelonly</string>
+  <key>service_mode</key><string>warp</string>
 </dict>
 ```
 
@@ -209,15 +264,16 @@ them needs. Separate mounts protect the secrets.
 
 | From | To |
 | --- | --- |
-| `cloudflared` | Caddy's port for the sign-in API, matrix-mcp |
+| `cloudflared` | The bridges' ports, only the [paths of a sign-in](#reports-and-sign-in), and matrix-mcp |
 | matrix-mcp | Tuwunel, the certificates of Access |
 | The node | Health checks |
-| The pod | DNS for the allowed names, and the [WARP client's own connections](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/): the tunnel, the API for devices and the team's sign-in |
+| The pod | R2, and the [WARP client's own connections](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/): the tunnel, the API for devices and the team's sign-in |
 
 The policy sees only the tunnel, not what is inside. Gateway limits that
-([way out](#way-out-through-tamia)). Many customers of Cloudflare share the
-addresses of the sign-in's hostname, so the policy also compares the name in the
-TLS handshake.
+([way out](#way-out-through-tamia)). For R2 and the team's sign-in the policy
+compares the name in the TLS handshake. Many customers of Cloudflare share the
+addresses of the second, and it cannot know those of the first, because the
+client resolves that name inside the tunnel.
 
 ### Sign-in Worker
 
@@ -226,15 +282,15 @@ It lives in infra. One Durable Object runs one sign-in at a time.
 | Path | Access application | Who may call it |
 | --- | --- | --- |
 | The whole hostname, for `/mcp` | One with Managed OAuth | Only the owner, through the MCP Portal |
-| `/report/<service>` | A second one for `/report`, which answers 401 instead of redirecting | Only the proxy's service token |
+| `/report/<service>` | A second one for `/report` that lets everyone through | Only the bridge of this service, by the hash of its `as_token` |
 | `/page` | A third one, without Managed OAuth | Only the owner's browser |
 
 The page needs its own application. With the one of `/mcp`, an agent that has
 the owner's permission for the tools could open the page and read a QR code.
 
-The Worker checks the signature, issuer and audience on all three. For reports
-it also compares `common_name` with the token's Client ID, and for `/mcp` and
-`/page` it requires the owner's identity. A form must come from the page itself.
+For `/mcp` and `/page` the Worker checks the signature, issuer and audience of
+Access's JWT and requires the owner's identity. A form must come from the page
+itself.
 `workers.dev` and preview URLs are off.
 
 It accepts every valid report, stores it and only then answers 2xx, because the
@@ -279,18 +335,16 @@ It never logs a code, a password, a QR code or a PIN, or gives one to an agent,
 and it never sees a service's own token. Agents can start a sign-in and read its
 state, nothing else.
 
-### Service tokens
+### Service token
 
-One is for the reports, one for the WARP client. They reach this cluster like
+The WARP client registers with one. It reaches this cluster like
 [the backup tokens of Vaultwarden](https://github.com/risu729/infra/blob/main/docs/adr/0018-nebus-r2-tokens.md):
-OpenTofu creates them, a workflow in infra replaces their secrets and encrypts
-the new ones for the cluster, and a PR adds the files here. They do not expire,
-because an expired token would silently stop the reports or cut off the bridges.
-For the same reason,
-Access's setting that disables unused service tokens stays off.
+OpenTofu creates it, a workflow in infra replaces its secret and encrypts the
+new one for the cluster, and a PR adds the file here. It does not expire,
+because a new volume could not register with an expired one. For the same
+reason, Access's setting that disables unused service tokens stays off.
 
-- After the PR is merged, delete the pod so that it reads the new secret. A
-  bridge repeats its reports until then.
+- After the PR is merged, delete the pod so that it reads the new secret.
 - The first rotation ends the old secret at once, because that one is in
   OpenTofu's state. Later ones can keep the old secret valid for a while.
 - After a rotation, change none of the token's settings in OpenTofu. The
@@ -302,8 +356,8 @@ Access's setting that disables unused service tokens stays off.
 
 Once a day a copy goes to R2, encrypted by rclone. The key is a SOPS file, so a
 restore needs only this repository, the [recovery key](bootstrap.md) of SOPS and
-the bucket. The encryption and the 7 days below are proposals that the owner has
-not approved yet.
+the bucket. The owner approved the encryption and the numbers below on
+2027-01-01 at 15:25 UTC (2027-01-02 00:25 JST).
 
 1. [`snapshot.py`](../kubernetes/matrix/config/snapshot.py) copies the SQLite
    database of every bridge, a Tuwunel checkpoint and the media, in that order,
@@ -324,15 +378,23 @@ not approved yet.
    encrypted file, reads it back and compares it. Only then it adds a file with
    the checksum, which marks the copy as good.
    - Each file has a new name, because the bucket's lock refuses to overwrite or
-     delete a file for 7 days.
-   - It keeps the newest 7 good copies, however old they are. If new copies
-     stop, the last good one does not expire. The bucket has no lifecycle rule
-     for the same reason.
+     delete a file for 3 days.
+   - It keeps the newest 3 good copies, however old they are, and everything
+     from the last 4 days. If new copies stop, the last good one does not
+     expire. The bucket has no lifecycle rule for the same reason.
+   - Each copy holds all messages so far, so older copies add no messages. They
+     only help if the data was damaged before the newest copy was made.
+
+A [monitor](https://developers.cloudflare.com/notifications/monitors/) in infra
+sends the owner mail when no checksum file arrived for 26 hours, as for
+[Vaultwarden](vaultwarden.md#alert). Cloudflare records the operations on the
+bucket with their object names, so the pod sends no extra sign. This covers a
+failed snapshot, a failed upload and a pod that does not run.
 
 #### Restore
 
 If the volume is empty but R2 has a copy, the pod does not start. Otherwise new
-copies would replace the good ones after a week. Decide in a PR:
+copies would replace the good ones after four days. Decide in a PR:
 
 1. Set `RESTORE` in [`rclone.env`](../kubernetes/matrix/config/rclone.env) to
    the name of the newest `.tar` file that has a `.sha256` beside it. The names
@@ -355,13 +417,12 @@ cluster:
 | --- | --- | --- | --- |
 | Tuwunel | 2m | All it gets, 1 core | 46 MiB idle, 166 MiB loading |
 | mautrix-slack | under 1m | 0.3 core | 15 MiB idle, 56 MiB loading |
-| Caddy | under 1m | under 1m | 11 MiB |
 | WARP client | 0.35%, not connected | not measured | about 60 MiB, not connected |
 | Snapshot | under 1m | not measured | 9 MiB |
 | Upload | under 1m | not measured | under 1 MiB idle |
 | matrix-mcp | 2m | not measured | about 100 MiB |
 
-The pod requests 35m and matrix-mcp 10m, and both prefer `nebus-1`. Loading a
+The pod requests 30m and matrix-mcp 10m, and both prefer `nebus-1`. Loading a
 workspace is slow with little CPU, but it happens once. While `nebus-1` is down,
 [25m are free on `nebus-3`](arc.md) beside a runner, so the pod may have to wait
 for a node.
@@ -374,13 +435,14 @@ would deploy the manifests. These come from infra first:
 | Missing | Used as |
 | --- | --- |
 | The bucket and its token | `nebus-matrix-backup-write` with `access-key-id` and `secret-access-key` |
-| The service token for reports | `nebus-matrix-report` with `client-id` and `client-secret` |
 | The service token for the WARP client | `nebus-matrix-warp` with `mdm.xml`, as shown [above](#way-out-through-tamia) |
 | A policy for that token on the Access application for enrolling devices | The first start of the pod |
-| A device profile for that token: virtual network `tamia-exit` alone, MASQUE, and private ranges and `::/0` excluded | The same |
-| Gateway rules for this device: allow the services' names, the Worker, R2 and [WARP's own check](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/) (`connectivity.cloudflareclient.com`, `162.159.197.4`), and block the rest on every port | The same. Without the check, the client may never count as connected |
+| A device profile for that token: virtual network `tamia-exit` alone, MASQUE, mode "Traffic and DNS", and R2's hostname, private ranges and `::/0` excluded | The same |
+| Gateway rules for this device: allow the services' names, the Worker, tayori and [WARP's own check](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/) (`connectivity.cloudflareclient.com`, `162.159.197.4`), and block the rest on every port | The same. Without the check, the client may never count as connected |
 | The shared secrets of the sign-in API | `nebus-matrix-sign-in` with `slack-shared-secret` |
-| The Worker's hostname | `aikagi.takuk.me` is a placeholder in `server.yaml` and `policy.yaml` |
+| The Worker's hostname | `aikagi.takuk.me` is a placeholder in `slack.yaml` |
+| The SHA-256 of the bridge's `as_token`, in the Worker's configuration | `as-token` in `matrix.sops.yaml` |
+| The Worker's VPC Service for Slack | The Service `matrix`, port 29335 |
 | The audience tag of matrix-mcp's Access application | `ACCESS_AUDIENCE` in `matrix-mcp.yaml` |
 
 The PR that deploys them adds the Flux Kustomization and one egress rule for
@@ -389,11 +451,10 @@ each of the two ports to
 
 ### Another service
 
-A service gets its own container, settings file, registration, `as_token`,
-shared secret and folder under `bridge`, an entry in `snapshot.py`, two lines in
-the [`Caddyfile`](../kubernetes/matrix/config/Caddyfile), an entry in the
-Worker's configuration, its names in the pod's policy and the Gateway rule, and
-more in the quota.
+A service gets its own container, settings file, port, registration, `as_token`,
+shared secret and folder under `bridge`, an entry in `snapshot.py`, its port in
+the Service and both network policies, a VPC Service, an entry in the Worker's
+configuration, its names in the Gateway rule, and more in the quota.
 What it needs from the vault or from fumi is released there. matrix-mcp and the
 page stay as they are.
 
@@ -408,13 +469,14 @@ page stay as they are.
 
 | Repository | Change |
 | --- | --- |
-| infra | The Worker, its hostname and Access applications, the WARP client's enrollment policy, device profile and Gateway rule, the service tokens and the shared secrets with their workflows, the Worker's way to the bridges, matrix-mcp's hostname, Access application and Portal entry, the R2 bucket and its tokens |
+| infra | The Worker, its hostname and Access applications, the WARP client's enrollment policy, device profile and Gateway rules, the service token and the shared secrets with their workflows, the VPC Services, matrix-mcp's hostname, Access application and Portal entry, the R2 bucket, its tokens and the monitor |
+| tayori | An entrance for Tuwunel's notifications that checks the `pushkey` and passes them to Muse |
 | [recludat](https://github.com/risu729/recludat) | Allow the Worker to read the marked logins. LinkedIn's need a binding of their own that includes the password |
 | [fumi](https://github.com/risu729/fumi) | Register the Worker as a plugin after Pateat |
 
 ### Permissions that the owner must approve
 
-- With Workers VPC, infra's token needs `Connectivity Directory Admin` to create
+- infra's token needs `Connectivity Directory Admin` to create
   the VPC service, and its plan token `Connectivity Directory Read`. Admin
   covers every tunnel of the account.
 - infra's token needs access to the new Worker, whose name the owner approves.
@@ -428,15 +490,16 @@ infra takes this over (owner, 2026-12-28 02:27 UTC (11:27 JST)), once the design
 and the trial results are merged.
 
 1. Prepare the PRs in each repository.
-2. Deploy, after the owner's approval. The Worker, Access and the service token
-   come before the pod, because the bridge waits for them.
+2. Deploy. The Worker, Access and the service token come before the pod, because
+   the bridge waits for them. The owner approved this for Slack on 2027-01-01 at
+   15:34 UTC (2027-01-02 00:34 JST).
 3. Check the WARP client first, without any account: the address that the pod
-   shows to the internet, IPv6, the refusal of other names, and what happens
-   when tamia is down.
-4. Sign in to one Slack workspace, after the owner's approval. Watch it and its
-   connections through tamia for a few days before adding others.
-5. Add LINE, then LinkedIn. Before each first sign-in the owner is asked again,
-   also whether agents may write there.
+   shows to the internet, IPv6, the refusal of other names, the way of the
+   backup, and what happens when tamia is down.
+4. Sign in to Slack with the logins from the vault, which the same approval
+   covers.
+5. Send new messages to Muse through tayori.
+6. Add LINE, then LinkedIn. The owner wants to approve each of them first.
 
 ## Open
 
@@ -445,6 +508,7 @@ and the trial results are merged.
   was [tried](matrix-slack-trial.md#trial-of-the-warp-client). Talos has to
   offer `/dev/net/tun`. The policy does not answer DNS for
   `api.devices.cloudflare.com`, whose addresses the client should know itself.
+- Whether the client keeps R2 out of the tunnel by name on Linux in a pod.
 - How long connections through WARP and tamia stay open, and how much memory the
   client needs then.
 - Whether Gateway can tell this device from others that use a service token.
@@ -461,7 +525,5 @@ and the trial results are merged.
   `gravatar.com`.
 - Whether LINE and LinkedIn continue after a restore. Their bridges replace
   their tokens and cookies from time to time, and the copy may hold old ones.
-- Whether rclone's encryption and 7 days are right for the backup.
-- How the owner is told that backups stopped.
 - The bridge reports a sign-out when its connection to Slack is refused. While
   the connection stays open, refused API calls alone produce no report.

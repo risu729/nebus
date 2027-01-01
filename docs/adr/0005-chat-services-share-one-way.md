@@ -1,7 +1,8 @@
 # ADR 0005: All chat services share one sign-in Worker and leave through tamia
 
 - Status: accepted (owner decision of 2026-12-29 04:57 UTC (13:57 JST)). The
-  way out was changed by the owner on 2027-01-01 14:35 UTC (23:35 JST). It
+  way out was changed by the owner on 2027-01-01 14:35 UTC (23:35 JST), and the
+  proxy beside the bridges was dropped at 15:25 UTC (2027-01-02 00:25 JST). It
   changes the sign-in and the network of
   [ADR 0004](0004-slack-through-matrix.md); the rest of that ADR stays.
 - Date: 2026-12-29
@@ -46,6 +47,14 @@ How to leave through tamia:
 | The WARP client as a local proxy | It [drops requests](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/configure/modes/) that take longer than 10 seconds. A waiting LINE request takes about 110 |
 | The bridges on tamia | The cluster's volume, backup, policies and delivery would not cover them |
 
+How a bridge and the Worker reach each other:
+
+| Option | Why not |
+| --- | --- |
+| A proxy in the pod that adds an Access service token to the reports | The first decision. One more program and one more token, only because a bridge cannot send Access's headers. The Worker can check the bridge's own token |
+| The Worker asks each bridge for its state from time to time | The owner wants no scheduled jobs |
+| The bridges' API on a public hostname behind Access | Workers VPC needs no hostname |
+
 ## Decision
 
 - **Sign-in.** One Worker follows the steps that a bridge returns. A short table
@@ -56,13 +65,20 @@ How to leave through tamia:
 - **The page** has its own Access application, so that an agent with the owner's
   permission for the tools cannot read a QR code.
 - **Pod.** Each bridge is one more container, with its own files, user ID,
-  registration and shared secret. The proxy passes a report only from the bridge
-  that it names.
+  registration and shared secret.
+- **Reports.** A bridge posts to the Worker itself with its `as_token`. The
+  Worker knows only the token's SHA-256, and Access lets the path through.
+- **Sign-in API.** The Worker reaches the bridges through Workers VPC. The
+  cluster's network policy allows only the paths of a sign-in.
 - **Way out.** A WARP client in the pod sends all traffic that leaves the
-  cluster through the virtual network `tamia-exit`, which already leads to
-  tunnel `tamia`. Nothing is added on tamia. Gateway rules allow only the
-  services' names. The pod's policy allows no other way, so the bridges are
-  offline while WARP or tamia is down.
+  cluster, except the backup, through the virtual network `tamia-exit`, which
+  already leads to tunnel `tamia`. It also answers the pod's DNS. Nothing is
+  added on tamia. Gateway rules allow only the services' names. The pod's policy
+  allows no other way, so the bridges are offline while WARP or tamia is down.
+- **Backup.** It goes to R2 straight from the cluster and must never pass tamia.
+  It is encrypted, and the newest 3 copies stay.
+- **Deletions.** Tuwunel refuses them, so a message that somebody unsends stays.
+- **New messages.** Tuwunel notifies tayori at once, which passes them to Muse.
 - **Namespace.** The WARP client needs more rights than Restricted or Baseline
   allow, so the namespace is Privileged and an admission policy requires
   Restricted of every other container.
@@ -88,7 +104,10 @@ How to leave through tamia:
   taken over can reach the other services, and any address on the internet if it
   writes an allowed name into the TLS handshake, all from the home address. It
   cannot read the other bridges' files.
-- Reports of a sign-out and backups need tamia too.
+- Reports of a sign-out and notifications need tamia too.
+- `/report` is open to the internet. Somebody who guesses a 64-character token
+  could start a sign-in, nothing more.
+- Agents cannot unsend a message.
 
 ## Verification
 

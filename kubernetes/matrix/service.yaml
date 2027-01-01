@@ -9,5 +9,5 @@ spec:
   ports:
     - name: matrix
       port: 8008
-    - name: sign-in
-      port: 29336
+    - name: slack
+      port: 29335

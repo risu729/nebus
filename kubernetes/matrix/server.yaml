@@ -45,11 +45,13 @@ spec:
                     operator: In
                     values:
                       - nebus-1
-      # The network policy allows few names, so do not try search domains.
+      # The WARP client answers DNS at these addresses, and keeps R2 out of the
+      # tunnel by its name (docs/matrix.md#way-out-through-tamia).
+      dnsPolicy: None
       dnsConfig:
-        options:
-          - name: ndots
-            value: '1'
+        nameservers:
+          - 127.0.2.2
+          - 127.0.2.3
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -59,10 +61,10 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        # Carries all traffic of the pod that leaves the cluster
-        # (docs/matrix.md#way-out-through-tamia). It keeps running beside the
-        # others, which start once it is connected. Only it has more rights than
-        # Restricted allows (admission.yaml).
+        # Carries all traffic of the pod that leaves the cluster, except to R2,
+        # and answers its DNS (docs/matrix.md#way-out-through-tamia). It keeps
+        # running beside the others, which start once it is connected. Only it
+        # has more rights than Restricted allows (admission.yaml).
         - name: warp
           restartPolicy: Always
           image: >-
@@ -113,6 +115,11 @@ spec:
             - name: warp
               mountPath: /var/lib/cloudflare-warp/mdm.xml
               subPath: mdm.xml
+              readOnly: true
+            # It has to find the team's sign-in before it can answer DNS itself.
+            - name: config
+              mountPath: /etc/resolv.conf
+              subPath: warp-resolv.conf
               readOnly: true
             - name: tmp
               mountPath: /tmp
@@ -333,60 +340,6 @@ spec:
               subPath: slack
             - name: files
               mountPath: /files
-        - name: proxy
-          image: >-
-            docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-          args:
-            - caddy
-            - run
-            - --config=/config/Caddyfile
-          env:
-            - name: WORKER_ORIGIN
-              value: https://aikagi.takuk.me
-            - name: REPORT_PATH
-              value: /report
-            - name: SLACK_AS_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: matrix
-                  key: as-token
-            - name: CF_ACCESS_CLIENT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: nebus-matrix-report
-                  key: client-id
-            - name: CF_ACCESS_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: nebus-matrix-report
-                  key: client-secret
-          securityContext:
-            runAsUser: 1002
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-          resources:
-            requests:
-              cpu: 5m
-              memory: 16Mi
-              ephemeral-storage: 16Mi
-            limits:
-              cpu: 200m
-              memory: 64Mi
-              ephemeral-storage: 64Mi
-          ports:
-            - containerPort: 29336
-          readinessProbe:
-            tcpSocket:
-              port: 29336
-          volumeMounts:
-            - name: config
-              mountPath: /config
-            - name: tmp
-              mountPath: /tmp
-              subPath: proxy
         - name: snapshot
           image: >-
             docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b

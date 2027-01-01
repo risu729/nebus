@@ -1,7 +1,7 @@
 # shellcheck shell=sh
 # Encrypt each snapshot, send it to R2 and read it back (docs/matrix.md#backup).
 # The checksum beside a file says that it arrived whole. Never overwrite a file,
-# because the bucket refuses that for 7 days.
+# because the bucket refuses that for 3 days.
 set -u -o pipefail
 : "${KEEP:?}" "${KEEP_DAYS:?}"
 umask 077
@@ -60,7 +60,7 @@ if [ "${1:-}" = once ]; then
 fi
 trap 'exit 0' TERM
 while :; do
-	# A failed copy also stays in R2 for 7 days, so do not try again soon.
+	# A failed copy also stays in R2 for 3 days, so do not try again soon.
 	if send_new; then pause=60; else pause=3600; fi
 	sleep "${pause}" &
 	wait $!

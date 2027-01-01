@@ -58,6 +58,11 @@ spec:
               value: owner
             - name: MATRIX_PASSWORD_FILE
               value: /password/owner-password
+            # Empty until tayori has the entrance and Slack's history is here.
+            - name: PUSH_URL
+              value: ''
+            - name: PUSH_KEY_FILE
+              value: /password/push-key
             - name: XDG_CONFIG_HOME
               value: /session
           securityContext:
@@ -153,3 +158,5 @@ spec:
             items:
               - key: owner-password
                 path: owner-password
+              - key: push-key
+                path: push-key

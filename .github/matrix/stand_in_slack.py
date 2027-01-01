@@ -159,6 +159,24 @@ def control(name, query):
                 "text": query["text"],
             }
         )
+    elif name == "delete":
+        team, channel = query["team"], query["channel"]
+        messages = new_messages[team + channel]
+        found = next(m for m in messages if m["text"] == query["text"])
+        messages.remove(found)
+        event = {
+            "type": "message",
+            "subtype": "message_deleted",
+            "hidden": True,
+            "channel": channel,
+            "ts": f"{time.time():.6f}",
+            "deleted_ts": found["ts"],
+            "previous_message": found,
+            "team": team,
+        }
+        for connection, token in list(sockets.items()):
+            if tokens[token] == team:
+                send_frame(connection, event)
     elif name == "image":
         url = "https://files.slack.com/files/a.png"
         file = {

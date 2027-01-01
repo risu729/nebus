@@ -19,8 +19,8 @@ from shared import totp
 SHARED = Path("/shared")
 BUCKET = SHARED / "bucket/nebus-matrix-backup"
 OWNER = "@owner:matrix.risunosu.com"
-PROXY = "http://pod.test:29336"
-API = f"{PROXY}/slack/_matrix/provision/v3"
+BRIDGE = "http://pod.test:29335"
+API = f"{BRIDGE}/_matrix/provision/v3"
 MATRIX = "http://pod.test:8008/_matrix/client"
 MCP = "http://mcp.test:8000/mcp"
 bridge = httpx.Client(
@@ -191,18 +191,15 @@ def step_api():
     check("whoami is open", status("GET", "whoami") == 200)
     wrong = {"Authorization": "Bearer wrong"}
     check("it needs the shared secret", status("GET", "whoami", headers=wrong) == 401)
-    for path in ("logout/T1-U0", "create_dm/U1", "login%2f..%2flogout/T1-U0"):
-        check(f"{path} is closed", status("POST", path) == 404)
-    for path in ("/_matrix/provision/v3/whoami", "/line/_matrix/provision/v3/whoami"):
-        check(f"{path} is closed", bridge.get(f"{PROXY}{path}").status_code == 404)
+    check(
+        "a sign-out needs it too",
+        status("POST", "logout/T1-U0", headers=wrong) == 401,
+    )
+    # The policy of the cluster closes this path to others.
+    events = f"{BRIDGE}/_matrix/app/v1/transactions/trial"
+    answer = bridge.put(events, json={"events": []})
+    check("it is no key for Tuwunel's way in", answer.status_code in (401, 403))
     check("both are still signed in", len(states()) == 2)
-    for port in (9100, 29335):
-        try:
-            httpx.get(f"http://pod.test:{port}/")
-        except httpx.ConnectError:
-            print(f"ok  port {port} is closed to other pods")
-        else:
-            raise AssertionError(f"port {port} is open")
 
 
 def step_messages():
@@ -223,6 +220,17 @@ def step_messages():
     send(client, "Matrixからの返信")
 
 
+def step_deleted():
+    client = matrix()
+    where = {"team": "T1", "channel": "C1"}
+    control("message", **where, text="to be deleted")
+    wait("a message arrives", lambda: count(client, "to be deleted") == 1)
+    control("delete", **where, text="to be deleted")
+    control("message", **where, text="after the deletion")
+    wait("the next one arrives", lambda: count(client, "after the deletion") == 1)
+    check("the deleted one stays", count(client, "to be deleted") == 1)
+
+
 def step_sign_out():
     before = len(reports())
     control("revoke", team="T1")
@@ -235,10 +243,6 @@ def step_sign_out():
         (bad[0]["login"], bad[0]["action"]) == ("T1-U0", "RELOGIN"),
     )
     check(
-        "the as_token stays in the pod",
-        all(r["authorization"] is None for r in reports()),
-    )
-    check(
         "each report names its service",
         {r["path"] for r in reports()} == {"/report/slack"},
     )
@@ -249,7 +253,7 @@ def step_sign_out():
 def step_wrong_token():
     before = len(reports())
     wait(
-        "reports with a wrong service token are repeated",
+        "reports with a token that the Worker does not know are repeated",
         lambda: len(reports()) >= before + 2,
     )
     check("none is accepted", not any(r["accepted"] for r in reports()[before:]))
@@ -384,6 +388,24 @@ def step_mcp_restarted():
 
     asyncio.run(use_tools())
 
+    pushes = SHARED / "pushes.jsonl"
+    check("nobody was notified before", not pushes.exists())
+    control("message", team="T1", channel="C1", text="to be notified")
+    wait("a new message notifies", pushes.exists)
+    client = matrix()
+    wait("it is in Matrix", lambda: count(client, "to be notified") == 1)
+    (line,) = pushes.read_text().splitlines()
+    push = json.loads(line)
+    check(
+        "the notification carries the key",
+        push["devices"][0]["pushkey"] == "synthetic-push-key",
+    )
+    check("it does not carry the text", "to be notified" not in line)
+    path = "/".join(urllib.parse.quote(push[key]) for key in ("room_id", "event_id"))
+    room, event = path.split("/")
+    answer = client.get(f"{MATRIX}/v3/rooms/{room}/event/{event}").json()
+    check("its IDs lead to it", answer["content"]["body"] == "to be notified")
+
 
 def step_during_backup():
     wait("the first copy is done", (SHARED / "first-copy-done").exists)
@@ -409,8 +431,8 @@ def step_uploaded():
     files = sorted(BUCKET.iterdir())
     good = [f for f in files if f.name.endswith(".tar.sha256.bin")]
     copies = [f for f in files if f.name.endswith(".tar.bin")]
-    check("the newest 7 backups stay", len(good) == len(copies) == 7)
-    check("the oldest are deleted", files[0].name.startswith("20000103"))
+    check("the newest 3 backups stay", len(good) == len(copies) == 3)
+    check("the oldest are deleted", files[0].name.startswith("20000107"))
     check("the new one is encrypted", b"slack.db" not in copies[-1].read_bytes())
     for file in (good[-1], copies[-1]):
         file.chmod(0o644)

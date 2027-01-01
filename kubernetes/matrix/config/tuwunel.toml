@@ -14,6 +14,11 @@ grant_admin_to_first_user = false
 [global.admin]
 signal_execute = ["server checkpoint-database --path /data/checkpoint"]
 
+# What somebody deletes or unsends in a service stays here
+# (docs/matrix.md#deleted-messages).
+[global.rooms.redaction]
+disable_local = true
+
 [global.rooms.invites]
 auto_accept = true
 auto_accept_local_only = true

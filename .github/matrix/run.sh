@@ -10,7 +10,6 @@ slack=dock.mau.dev/mautrix/slack@sha256:8e60f13bc33996542fdd565fc3ca61ff8ca02a2d
 mcp=ghcr.io/mindroom-ai/matrix-mcp:v0.13.1@sha256:94a9ec2c08312a8060a11cf6439a6e4310405c470a1a2a6b8985e7a4b4e1ad94
 rclone=docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
 python=docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
-caddy=docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 prefix=matrix-trial-$$
 work=$(mktemp -d)
 
@@ -42,10 +41,12 @@ checks() {
 # Add the volume, `volume-subpath` and `dst`. It mounts a folder like `subPath`.
 folder=type=volume,volume-nocopy,src=${prefix}-
 
+# By default Tuwunel sends no notification to a private address, such as the stand-in's.
 start_tuwunel() {
 	run --user 1000:2000 "${restricted[@]}" --mount "${folder}$1,volume-subpath=tuwunel,dst=/data" \
 		--mount "${folder}secrets,volume-subpath=appservices,dst=/appservices" \
-		--env TUWUNEL_CONFIG=/work/tuwunel.toml "${@:2}"
+		--env TUWUNEL_CONFIG=/work/tuwunel.toml \
+		--env TUWUNEL_NETWORK__HTTP__IP_RANGE_DENYLIST='[]' "${@:2}"
 }
 
 create_account() {
@@ -69,22 +70,12 @@ start_rclone() {
 		--volume "${prefix}-shared:/shared" --workdir /shared/bucket --entrypoint sh "$@"
 }
 
-start_proxy() {
-	network="container:${prefix}-pod" run --detach --name "${prefix}-proxy" \
-		--user 1002:1002 "${restricted[@]}" \
-		--env WORKER_ORIGIN=http://access.test:8080 --env REPORT_PATH=/report \
-		--env CF_ACCESS_CLIENT_ID=synthetic.access --env "CF_ACCESS_CLIENT_SECRET=$1" \
-		--env "SLACK_AS_TOKEN=${as_token}" \
-		"${caddy}" caddy run --config=/work/Caddyfile >/dev/null
-}
-
-# Tuwunel, the bridge and the proxy share a network like the containers of a pod. The
-# WARP client is not here, because it needs a real account.
+# Tuwunel and the bridge share a network like the containers of a pod. The WARP client is
+# not here, because it needs a real account, and neither is the cluster's network policy.
 start_pod() {
 	run --detach --name "${prefix}-pod" --network-alias pod.test \
-		--entrypoint sleep "${caddy}" infinity >/dev/null
+		--entrypoint sleep "${python}" infinity >/dev/null
 	docker network connect "${prefix}-services" "${prefix}-pod"
-	start_proxy synthetic-secret
 	network="container:${prefix}-pod" start_tuwunel "$1" --detach \
 		--name "${prefix}-tuwunel" "${tuwunel}" >/dev/null
 	network="container:${prefix}-pod" run --detach --name "${prefix}-bridge" \
@@ -93,13 +84,14 @@ start_pod() {
 		--env BRIDGE_APPSERVICE__AS_TOKEN_FILE=/secrets/as-token \
 		--env BRIDGE_APPSERVICE__HS_TOKEN_FILE=/secrets/hs-token \
 		--env BRIDGE_PROVISIONING__SHARED_SECRET_FILE=/secrets/shared-secret \
+		--env BRIDGE_HOMESERVER__STATUS_ENDPOINT=http://access.test:8080/report/slack \
 		--env SSL_CERT_FILE=/work/ca.pem \
 		--entrypoint mautrix-slack \
 		"${slack}" --no-update --config=/work/slack.yaml >/dev/null
 }
 
 stop_pod() {
-	docker rm --force "${prefix}"-{bridge,tuwunel,proxy,pod} >/dev/null
+	docker rm --force "${prefix}"-{bridge,tuwunel,pod} >/dev/null
 }
 
 docker network create "${prefix}" >/dev/null
@@ -114,6 +106,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=slack.com \
 cp ../../kubernetes/matrix/config/* ./*.py "${work}/"
 cd "${work}"
 echo synthetic-owner >"${work}/owner-password"
+echo synthetic-push-key >"${work}/push-key"
 chmod -R a+rX "${work}"
 
 backup_password=$(docker run --rm "${rclone}" obscure synthetic-backup)
@@ -127,10 +120,11 @@ root --volume "${prefix}-secrets:/secrets" "${slack}" -c '
 	sed -n "s/^hs_token: //p" /secrets/appservices/slack.yaml >/secrets/hs-token
 	echo synthetic-shared-secret >/secrets/shared-secret
 	chmod -R a+rX /secrets' >/dev/null
-root --volume "${prefix}-secrets:/secrets" "${slack}" -c 'cat /secrets/as-token' >"${work}/as-token"
-as_token=$(<"${work}/as-token")
+# What the Worker knows of it.
+root --volume "${prefix}-secrets:/secrets" --volume "${prefix}-shared:/shared" "${slack}" -c \
+	'tr -d "\n" </secrets/as-token | sha256sum | cut -d " " -f 1 >/shared/slack-report-sha256'
 root --volume "${prefix}-data:/volumes/data" --volume "${prefix}-restored:/volumes/restored" \
-	--volume "${prefix}-shared:/shared" --volume "${prefix}-mcp:/mcp" "${caddy}" -c '
+	--volume "${prefix}-shared:/shared" --volume "${prefix}-mcp:/mcp" "${python}" -c '
 		cd /volumes
 		mkdir -p data/tuwunel data/bridge/slack data/snapshots
 		mkdir -p restored/tuwunel restored/bridge/slack restored/snapshots
@@ -155,18 +149,14 @@ run --detach --network-alias access.test --user 0 --volume "${prefix}-shared:/sh
 	--entrypoint python "${mcp}" /work/stand_in_access.py >/dev/null
 
 start_pod data
-checks start sign_in api messages sign_out
+checks start sign_in api messages deleted sign_out
 
-# A bridge must not report for another one.
-for request in 'slack wrong' "line ${as_token}"; do
-	answer=$(docker exec "${prefix}-pod" wget -O /dev/null --post-data '{}' \
-		--header "Authorization: Bearer ${request#* }" \
-		"http://localhost:9100/${request% *}" 2>&1 || true)
-	if [[ ${answer} != *' 404 '* ]]; then
-		echo "A report for ${request% *} must get 404: ${answer}" >&2
-		exit 1
-	fi
-done
+# The message stayed because Tuwunel refused, not because the bridge never asked.
+docker logs "${prefix}-bridge" >"${work}/bridge.log" 2>&1
+if ! grep -q 'Failed to redact message part' "${work}/bridge.log"; then
+	echo 'The bridge did not try to delete the message' >&2
+	exit 1
+fi
 
 matrix_mcp() {
 	run --user 10001:10001 "${restricted[@]}" --network-alias mcp.test \
@@ -174,7 +164,8 @@ matrix_mcp() {
 }
 sign_in_matrix_mcp() {
 	matrix_mcp --rm --env MATRIX_URL=http://pod.test:8008 --env MATRIX_USER=owner \
-		--env MATRIX_PASSWORD_FILE=/work/owner-password --entrypoint python \
+		--env MATRIX_PASSWORD_FILE=/work/owner-password --env PUSH_KEY_FILE=/work/push-key \
+		--env "PUSH_URL=$1" --entrypoint python \
 		"${mcp}" /work/sign_in_matrix_mcp.py
 }
 serve_matrix_mcp() {
@@ -182,12 +173,12 @@ serve_matrix_mcp() {
 		--env "ACCESS_AUDIENCE=$1" "${@:2}" --entrypoint python \
 		"${mcp}" /work/serve_matrix_mcp.py >/dev/null
 }
-sign_in_matrix_mcp
+sign_in_matrix_mcp ''
 serve_matrix_mcp trial --name "${prefix}-mcp"
 checks mcp
-root --volume "${prefix}-mcp:/config" --volume "${prefix}-shared:/shared" "${caddy}" -c \
+root --volume "${prefix}-mcp:/config" --volume "${prefix}-shared:/shared" "${python}" -c \
 	'cp /config/matrix-mcp/config.json /shared/old-session.json'
-sign_in_matrix_mcp
+sign_in_matrix_mcp http://access.test:8080/in/matrix/_matrix/push/v1/notify
 docker restart "${prefix}-mcp" >/dev/null
 checks mcp_restarted
 serve_matrix_mcp '' --name "${prefix}-no-audience"
@@ -235,7 +226,7 @@ if [[ ${result} != 1 ]]; then
 	echo 'An empty volume must not start while there is a backup' >&2
 	exit 1
 fi
-root --volume "${prefix}-shared:/shared" "${caddy}" -c 'cat /shared/newest' >"${work}/newest"
+root --volume "${prefix}-shared:/shared" "${python}" -c 'cat /shared/newest' >"${work}/newest"
 first_start "$(<"${work}/newest")"
 # The volume is in use now, so nothing happens.
 first_start ''
@@ -243,7 +234,8 @@ create_account restored synthetic-owner
 start_pod restored
 checks restored
 
-docker rm --force "${prefix}-proxy" >/dev/null
-start_proxy wrong
+# As if the Worker still knew the token before a change.
+root --volume "${prefix}-shared:/shared" "${python}" -c \
+	'echo other | sha256sum | cut -d " " -f 1 >/shared/slack-report-sha256'
 docker restart "${prefix}-bridge" >/dev/null
 checks wrong_token hosts

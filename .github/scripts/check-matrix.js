@@ -115,7 +115,6 @@ assert.ok(bridges.length > 0);
 for (const { name } of bridges) assert.equal(folders[name].subPath, `bridge/${name}`);
 assert.equal(folders.upload.subPath, "snapshots");
 assert.equal(folders.upload.readOnly, true);
-assert.equal(folders.proxy, undefined);
 assert.equal(folders.snapshot.subPath, undefined);
 // Which container reads which Secret, from its environment or a volume.
 const secrets = {};
@@ -146,11 +145,6 @@ assert.deepEqual(secrets, {
     "matrix/hs-token",
     "nebus-matrix-sign-in/slack-shared-secret",
   ],
-  "matrix/proxy": [
-    "matrix/as-token",
-    "nebus-matrix-report/client-id",
-    "nebus-matrix-report/client-secret",
-  ],
   "matrix/warp": ["nebus-matrix-warp/mdm.xml"],
   "matrix/upload": backup,
   "matrix-mcp/sign-in": ["matrix/owner-password"],
@@ -174,6 +168,16 @@ for (const c of [...pod.initContainers.slice(1), ...pod.containers]) {
   assert.notEqual(c.securityContext.runAsUser, 0);
   assert.ok(!c.volumeMounts.some((m) => m.name === "tun" || m.subPath?.startsWith("warp")));
 }
+// Every container asks the WARP client for names, which alone asks the cluster.
+assert.equal(pod.dnsPolicy, "None");
+assert.deepEqual(pod.dnsConfig, { nameservers: ["127.0.2.2", "127.0.2.3"] });
+const resolvers = [...pod.initContainers, ...pod.containers].filter((c) =>
+  c.volumeMounts.some((m) => m.mountPath.startsWith("/etc")),
+);
+assert.deepEqual(
+  resolvers.map((c) => c.name),
+  ["warp"],
+);
 // At a lower level this container prints the password.
 const account = pod.initContainers.find((c) => c.name === "account");
 assert.equal(account.env.find((e) => e.name === "TUWUNEL_LOG").value, "error");
@@ -181,7 +185,8 @@ assert.equal(account.env.find((e) => e.name === "TUWUNEL_LOG").value, "error");
 // The owner's account must not control the bridge or the server.
 const config = objects.find((o) => o.kind === "ConfigMap" && o.data["slack.yaml"]).data;
 const tuwunel = Bun.TOML.parse(config["tuwunel.toml"]).global;
-const proxy = pod.containers.find((c) => c.name === "proxy");
+const ports = [];
+const reports = new Set();
 for (const { name } of bridges) {
   const bridge = Bun.YAML.parse(config[`${name}.yaml`]);
   assert.deepEqual(bridge.bridge.permissions, {
@@ -193,18 +198,23 @@ for (const { name } of bridges) {
     },
   });
   assert.equal(bridge.homeserver.domain, tuwunel.server_name);
-  assert.equal(bridge.homeserver.status_endpoint, `http://localhost:9100/${name}`);
+  const report = new URL(bridge.homeserver.status_endpoint);
+  assert.equal(report.protocol, "https:");
+  assert.equal(report.pathname, `/report/${name}`);
+  reports.add(report.hostname);
   assert.equal(bridge.provisioning.allow_matrix_auth, false);
-  assert.equal(bridge.appservice.hostname, "127.0.0.1");
+  // The sign-in Worker connects to this port. The policy below limits the paths.
+  assert.equal(bridge.appservice.hostname, "0.0.0.0");
+  ports.push(bridge.appservice.port);
   // Below this level a bridge logs QR codes and PINs.
   assert.equal(bridge.logging.min_level, "warn");
-  // Only the bridge itself can report for its service.
-  const token = `${name.toUpperCase()}_AS_TOKEN`;
-  assert.ok(proxy.env.some((e) => e.name === token));
-  assert.ok(config.Caddyfile.includes(`import report ${name} {$${token}}\n`));
-  assert.ok(config.Caddyfile.includes(`import signin ${name} ${bridge.appservice.port}\n`));
 }
-assert.ok(config.Caddyfile.includes('header Authorization "Bearer {args[1]}"\n'));
+assert.equal(reports.size, 1, "One Worker takes all reports");
+assert.equal(new Set(ports).size, bridges.length, "Each bridge needs a port of its own");
+assert.deepEqual(
+  find("Service", "matrix").spec.ports.map(({ port }) => port),
+  [8008, ...ports],
+);
 // The backup has them all.
 const [, copied] = /^BRIDGES = \((.*)\)$/m.exec(config["snapshot.py"]);
 assert.deepEqual(
@@ -212,10 +222,12 @@ assert.deepEqual(
   bridges.map(({ name }) => name).sort(),
 );
 assert.equal(tuwunel.allow_federation, false);
+// Nobody can delete a message, so what is unsent in a service stays.
+assert.deepEqual(tuwunel.rooms.redaction, { disable_local: true });
 assert.equal(tuwunel.registration.grant_admin_to_first_user, false);
 assert.equal(config.RESTORE, "");
 assert.equal(config.RCLONE_CONFIG_BACKUP_TYPE, "crypt");
-assert.ok(Number(config.KEEP_DAYS) > 7, "The bucket refuses to delete newer files");
+assert.ok(Number(config.KEEP_DAYS) > 3, "The bucket refuses to delete newer files");
 
 // Who may connect, and where the pods may connect to.
 const toPorts = (...ports) => [
@@ -254,29 +266,33 @@ assert.deepEqual(find("CiliumNetworkPolicy", "default").spec, {
 });
 const mcpContainers = mcp.spec.template.spec.containers;
 const team = host(value(mcpContainers, "ACCESS_TEAM_URL"));
-// Names may be looked up, but connections are open only to what the WARP client
-// itself needs. A service must not see this cluster's address.
-const outside = [
-  "slack.com",
-  "**.slack.com",
-  "**.slack-edge.com",
-  host(value(pod.containers, "WORKER_ORIGIN")),
-  host(config.RCLONE_CONFIG_R2_ENDPOINT),
-  team,
-];
+// Open only to what the WARP client itself needs, and to R2. A service must not see
+// this cluster's address.
+const byName = (name) => [{ ...toPorts(443)[0], serverNames: [name] }];
+const api = "/_matrix/provision/v3/login";
+const signIn = ["(start|cancel)/[^/?]+([?].*)?", "step/[^/?]+/[^/?]+/[^/?]+([?].*)?"];
 const quic = { port: "443", protocol: "UDP" };
 assert.deepEqual(find("CiliumNetworkPolicy", "matrix").spec, {
   endpointSelector: { matchLabels: app("matrix") },
   ingress: [
-    { fromEntities: ["host"], toPorts: toPorts(8008, 29336) },
+    { fromEntities: ["host"], toPorts: toPorts(8008) },
     { fromEndpoints: endpoint(app("matrix-mcp")), toPorts: toPorts(8008) },
-    { fromEndpoints: cloudflared, toPorts: toPorts(29336) },
+    {
+      fromEndpoints: cloudflared,
+      toPorts: [
+        {
+          ...toPorts(...ports)[0],
+          rules: { http: signIn.map((path) => ({ method: "POST", path: `${api}/${path}` })) },
+        },
+      ],
+    },
   ],
   egress: [
-    dns(outside),
+    dns([team]),
     { toCIDR: ["162.159.197.0/24"], toPorts: [{ ports: [quic, ...toPorts(443)[0].ports] }] },
     { toCIDR: ["162.159.137.105/32", "162.159.138.105/32"], toPorts: toPorts(443) },
-    { ...web([team]), toPorts: [{ ...toPorts(443)[0], serverNames: [team] }] },
+    { ...web([team]), toPorts: byName(team) },
+    { toEntities: ["world"], toPorts: byName(host(config.RCLONE_CONFIG_R2_ENDPOINT)) },
   ],
 });
 assert.deepEqual(find("CiliumNetworkPolicy", "matrix-mcp").spec, {
