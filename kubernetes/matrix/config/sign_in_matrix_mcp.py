@@ -1,5 +1,6 @@
-# Sign in to Matrix for serve_matrix_mcp.py and save the token. Runs before it, so
-# that the password stays out of the container that takes requests from outside.
+# Sign in to Matrix for serve_matrix_mcp.py and save the token, and have Tuwunel tell
+# tayori about new messages. Runs before it, so that the password stays out of the
+# container that takes requests from outside.
 import os
 from pathlib import Path
 
@@ -38,3 +39,29 @@ MatrixMCPConfig(
     device_id=session["device_id"],
     access_token=session["access_token"],
 ).save()
+
+# Tuwunel removes this with the device that set it, so every start sets it again
+# (docs/matrix.md#new-messages).
+if url := os.environ.get("PUSH_URL"):
+    # Slack's huddles are notices, for which Matrix does not notify by itself.
+    matrix.put(
+        "/pushrules/global/override/.m.rule.suppress_notices/enabled",
+        json={"enabled": False},
+    ).raise_for_status()
+    post(
+        "/pushers/set",
+        {
+            "kind": "http",
+            "app_id": "tayori",
+            "app_display_name": "tayori",
+            "device_display_name": NAME,
+            "lang": "en",
+            "pushkey": Path(os.environ["PUSH_KEY_FILE"]).read_text().strip(),
+            "data": {
+                "url": url,
+                "format": "event_id_only",
+                # Otherwise it also sends a count without a message.
+                "disable_badge_count": True,
+            },
+        },
+    )

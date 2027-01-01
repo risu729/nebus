@@ -60,6 +60,7 @@ and picks:
 | `betterleaks` | Secret scanning |
 | `sops`, `sops-tests` | [SOPS envelope checks](#secrets) and synthetic regression tests |
 | `cloudflared` | Offline checks of the [application tunnel](tunnel.md) and the [internet exit](exit.md) |
+| `matrix` | Offline checks of the [chat bridges](matrix.md), and that nothing deploys it |
 | `piraeus` | Offline checks of [Piraeus](vaultwarden.md#piraeus-on-the-cluster) against the chart's own schemas, without the pod templates, and the Omni template |
 | `renovate` | Shared preset policy and strict configuration validation |
 

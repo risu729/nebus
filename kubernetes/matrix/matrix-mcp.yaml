@@ -1,0 +1,162 @@
+# docs/matrix.md#matrix-mcp
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: matrix-mcp
+  namespace: matrix
+spec:
+  replicas: 1
+  # A new pod signs the old one out.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: matrix-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: matrix-mcp
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The other nodes have little CPU left beside a runner.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nebus-1
+      # The network policy allows few names, so do not try search domains.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: '1'
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Kubelet starts it again until Tuwunel answers.
+        - name: sign-in
+          image: >-
+            ghcr.io/mindroom-ai/matrix-mcp:v0.13.1@sha256:94a9ec2c08312a8060a11cf6439a6e4310405c470a1a2a6b8985e7a4b4e1ad94
+          command:
+            - python
+            - -B
+            - /config/sign_in_matrix_mcp.py
+          env:
+            - name: MATRIX_URL
+              value: http://matrix.matrix.svc.cluster.local:8008
+            - name: MATRIX_USER
+              value: owner
+            - name: MATRIX_PASSWORD_FILE
+              value: /password/owner-password
+            # Empty until tayori has the entrance and Slack's history is here.
+            - name: PUSH_URL
+              value: ''
+            - name: PUSH_KEY_FILE
+              value: /password/push-key
+            - name: XDG_CONFIG_HOME
+              value: /session
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 1
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: password
+              mountPath: /password
+              readOnly: true
+            - name: session
+              mountPath: /session
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: matrix-mcp
+          image: >-
+            ghcr.io/mindroom-ai/matrix-mcp:v0.13.1@sha256:94a9ec2c08312a8060a11cf6439a6e4310405c470a1a2a6b8985e7a4b4e1ad94
+          command:
+            - python
+            - -B
+            - /config/serve_matrix_mcp.py
+          env:
+            - name: ACCESS_TEAM_URL
+              value: https://risu729.cloudflareaccess.com
+            # The audience tag of the Access application. The server does not
+            # start without it.
+            - name: ACCESS_AUDIENCE
+              value: ''
+            - name: XDG_CONFIG_HOME
+              value: /session
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+          ports:
+            - containerPort: 8000
+          # Every path needs a JWT.
+          startupProbe:
+            tcpSocket:
+              port: 8000
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: 8000
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: session
+              mountPath: /session
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: config
+          configMap:
+            name: mcp
+        - name: session
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: password
+          secret:
+            secretName: matrix
+            defaultMode: 288  # 0440
+            items:
+              - key: owner-password
+                path: owner-password
+              - key: push-key
+                path: push-key

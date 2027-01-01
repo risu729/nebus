@@ -41,6 +41,7 @@ or the namespace of a controller that holds their credentials.
 | `cloudflared` | Require Restricted. The [connector](tunnel.md) holds the tunnel token and no API token. |
 | `piraeus-datastore` | Privileged. The [storage pods](vaultwarden.md#piraeus-on-the-cluster) reach the disks, the kernel and, for the operator and controllers, the API. |
 | `vaultwarden` | Require Restricted. The [server](vaultwarden.md#vaultwarden-on-the-cluster) holds R2 keys and its signing key, and no API token. It reaches only R2. |
+| `matrix` | Privileged, but an [admission policy](../kubernetes/matrix/admission.yaml) requires Restricted of every container except the WARP client. Not deployed yet. The [chat bridges](matrix.md) hold the sessions of the chat services, an R2 key and an Access token, and no API token. They leave only through [WARP and tamia](matrix.md#way-out-through-tamia), except to R2. |
 | `nebus-exit` | Require Restricted. The [connector](exit.md) holds its own tunnel token and no API token. |
 
 Each application owns its namespace and policies. Set CPU, memory and
@@ -53,7 +54,8 @@ The
 [pod policy engine](https://github.com/cilium/cilium/blob/v1.20.6/pkg/policy/repository.go#L395-L401)
 does not protect the host with the current host firewall setting. Never grant
 application pods host networking, host namespaces, host volumes or privileged
-containers. A host compromise or an administrator who can change these policies
+containers. The only exception is the device `/dev/net/tun` for the WARP client
+in `matrix`. A host compromise or an administrator who can change these policies
 is outside this boundary.
 
 ## Verification

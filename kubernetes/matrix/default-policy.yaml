@@ -1,0 +1,12 @@
+# A pod that the other policies do not select may not connect at all.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default
+  namespace: matrix
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - {}

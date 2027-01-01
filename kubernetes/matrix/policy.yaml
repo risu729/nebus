@@ -1,0 +1,96 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: matrix
+  namespace: matrix
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: matrix
+  ingress:
+    # Kubelet probes.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: '8008'
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: matrix-mcp
+      toPorts:
+        - ports:
+            - port: '8008'
+              protocol: TCP
+    # The sign-in API of the bridges, through Workers VPC, and only the paths
+    # that the sign-in Worker uses. Tuwunel is not published.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cloudflared
+            k8s:app.kubernetes.io/name: cloudflared
+      toPorts:
+        - ports:
+            - port: '29335'
+              protocol: TCP
+          rules:
+            http:
+              - method: POST
+                path: >-
+                  /_matrix/provision/v3/login/(start|cancel)/[^/?]+([?].*)?
+              - method: POST
+                path: >-
+                  /_matrix/provision/v3/login/step/[^/?]+/[^/?]+/[^/?]+([?].*)?
+  egress:
+    # The WARP client's own connections and, outside the tunnel, R2. Everything
+    # else goes through the tunnel, where a Gateway rule decides which services
+    # the bridges reach (docs/matrix.md#way-out-through-tamia).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: '53'
+              protocol: UDP
+            - port: '53'
+              protocol: TCP
+          rules:
+            dns:
+              - matchName: risu729.cloudflareaccess.com
+    # The tunnel.
+    - toCIDR:
+        - 162.159.197.0/24
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: UDP
+            - port: '443'
+              protocol: TCP
+    # The API for devices.
+    - toCIDR:
+        - 162.159.137.105/32
+        - 162.159.138.105/32
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP
+    # The first registration, with a service token. Many sites share these
+    # addresses, so the name in the TLS handshake has to match too.
+    - toFQDNs:
+        - matchName: risu729.cloudflareaccess.com
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP
+          serverNames:
+            - risu729.cloudflareaccess.com
+    # The backup. The client resolves the name inside the tunnel, where this
+    # policy does not see it, so only the name in the TLS handshake counts.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP
+          serverNames:
+            - 59ea63cc00914b30ca410b062ae2bb7f.r2.cloudflarestorage.com

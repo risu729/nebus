@@ -1,0 +1,45 @@
+# The bridge fills in its defaults for everything else. It reads secrets from
+# the files named by BRIDGE_* variables (server.yaml).
+env_config_prefix: BRIDGE_
+network:
+  # Two workspaces can have channels or people with the same name. A direct
+  # message takes the name of the person.
+  displayname_template: >-
+    {{or .Profile.DisplayName .Profile.RealName .Name}}{{if .IsBot}}
+    (bot){{end}} ({{.Team.Name}})
+  channel_name_template: >-
+    {{if and .IsChannel (not .IsPrivate)}}#{{end}}{{.Name}}{{if
+    .IsNoteToSelf}} (you){{end}} ({{.Team.Name}})
+bridge:
+  # Agents use the owner's account, so it must not sign the bridge in or out.
+  permissions:
+    '@owner:matrix.risunosu.com':
+      send_events: true
+      commands: false
+      login: true
+      double_puppet: true
+database:
+  type: sqlite3-fk-wal
+  uri: file:/data/slack.db?_txlock=immediate
+homeserver:
+  address: http://127.0.0.1:8008
+  domain: matrix.risunosu.com
+  # The sign-in Worker. It knows the bridge by its as_token.
+  status_endpoint: https://aikagi.takuk.me/report/slack
+appservice:
+  address: http://127.0.0.1:29335
+  # The sign-in Worker connects too. The network policy limits it to the paths
+  # of a sign-in.
+  hostname: 0.0.0.0
+  port: 29335
+provisioning:
+  allow_matrix_auth: false
+backfill:
+  enabled: true
+logging:
+  # At info the bridges log each step of a sign-in, for LINE with the QR code
+  # and the PIN.
+  min_level: warn
+  writers:
+    - type: stdout
+      format: json

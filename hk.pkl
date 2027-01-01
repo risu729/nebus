@@ -109,6 +109,16 @@ steps = (picked) {
       )
     check = "bun .github/scripts/check-vaultwarden.js"
   }
+  ["matrix"] = new Step {
+    glob =
+      List(
+        "kubernetes/**",
+        "omni/**",
+        ".github/scripts/check-inactive.js",
+        ".github/scripts/check-matrix.js",
+      )
+    check = "bun .github/scripts/check-matrix.js"
+  }
   ["piraeus"] = new Step {
     glob =
       List(

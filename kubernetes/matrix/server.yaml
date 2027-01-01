@@ -1,0 +1,483 @@
+# Design and restore: docs/matrix.md
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: matrix
+  namespace: matrix
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  replicas: 1
+  # With the default, a pod that never became ready is not replaced after a fix.
+  podManagementPolicy: Parallel
+  serviceName: matrix
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: matrix
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: replicated
+        resources:
+          requests:
+            storage: 5Gi
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: matrix
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The snapshot container sends a signal to Tuwunel. They have the same
+      # user ID, so they can read each other's files. The others can not.
+      shareProcessNamespace: true
+      # The other nodes have little CPU left beside a runner.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nebus-1
+      # The WARP client answers DNS at these addresses, and keeps R2 out of the
+      # tunnel by its name (docs/matrix.md#way-out-through-tamia).
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 127.0.2.2
+          - 127.0.2.3
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # The WARP client writes its own addresses into resolv.conf. It cannot
+        # write the one that Kubernetes mounts, so this makes another.
+        - name: resolv-conf
+          image: >-
+            docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+          command:
+            - sh
+            - -c
+            - >-
+                touch /tmp/resolv.conf
+                && chmod 0666 /tmp/resolv.conf
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ephemeral-storage: 16Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+              subPath: warp-dns
+        # Carries all traffic of the pod that leaves the cluster, except to R2,
+        # and answers its DNS (docs/matrix.md#way-out-through-tamia). It keeps
+        # running beside the others, which start once it is connected. Only it
+        # has more rights than Restricted allows (admission.yaml).
+        - name: warp
+          restartPolicy: Always
+          image: >-
+            docker.io/cloudflare/mesh:2026.10.0@sha256:19d8a76ab667c14e399266fe301081f6913fefa0e40b35b2adc58452878ed365
+          # The image's own start script registers a Mesh node, which cannot
+          # choose a virtual network. The daemon logs every connection, also to
+          # a file in its folder.
+          command:
+            - sh
+            - -c
+            - >-
+                cat /config/warp-resolv.conf >/etc/resolv.conf
+                && exec warp-svc >/dev/null
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - NET_ADMIN
+                - NET_RAW
+          resources:
+            requests:
+              cpu: 5m
+              memory: 64Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+          startupProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - warp-cli --accept-tos status | grep -q Connected
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          volumeMounts:
+            - name: tun
+              mountPath: /dev/net/tun
+            # The registration. Without it each start would add a device.
+            - name: data
+              mountPath: /var/lib/cloudflare-warp
+              subPath: warp
+            - name: warp
+              mountPath: /var/lib/cloudflare-warp/mdm.xml
+              subPath: mdm.xml
+              readOnly: true
+            # It has to find the team's sign-in before it can answer DNS itself.
+            - name: config
+              mountPath: /config
+            - name: tmp
+              mountPath: /etc/resolv.conf
+              subPath: warp-dns/resolv.conf
+            - name: tmp
+              mountPath: /tmp
+              subPath: warp
+            - name: tmp
+              mountPath: /run
+              subPath: warp-run
+        - name: first-start
+          image: >-
+            docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+          command:
+            - sh
+            - /config/first-start.sh
+          envFrom:
+            - configMapRef:
+                name: config
+          env:
+            - name: RCLONE_CONFIG_R2_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-matrix-backup-write
+                  key: access-key-id
+            - name: RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-matrix-backup-write
+                  key: secret-access-key
+            - name: RCLONE_CONFIG_BACKUP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backup-key
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 1
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /volume
+            - name: config
+              mountPath: /config
+            - name: tmp
+              mountPath: /tmp
+              subPath: first-start
+        # Create the owner's account and give it the password of the Secret.
+        # Later starts cannot create it again, so ignore errors. At this log
+        # level Tuwunel does not print the password. Arguments would show it to
+        # the WARP client, because the pod shares its process list.
+        - name: account
+          image: >-
+            ghcr.io/matrix-construct/tuwunel:v2.1.1@sha256:9f6c4e472b63fb0be4c81ad346c32cd596adc9a4370e7b455a7d4c481d869c42
+          args:
+            - --maintenance
+          env:
+            - name: TUWUNEL_CONFIG
+              value: /config/tuwunel.toml
+            - name: TUWUNEL_LOG
+              value: error
+            - name: TUWUNEL_ADMIN__EXECUTE_ERRORS_IGNORE
+              value: 'true'
+            - name: OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: matrix
+                  key: owner-password
+            - name: TUWUNEL_ADMIN__EXECUTE
+              value: >-
+                ["users create-user owner $(OWNER_PASSWORD)",
+                "users reset-password --no-logout-devices owner
+                $(OWNER_PASSWORD)",
+                "users clear-one-time-keys", "server shutdown"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 1
+              memory: 512Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: tuwunel
+            - name: config
+              mountPath: /config
+            - name: matrix
+              mountPath: /appservices/slack.yaml
+              subPath: registration.yaml
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+              subPath: account
+      containers:
+        - name: tuwunel
+          image: >-
+            ghcr.io/matrix-construct/tuwunel:v2.1.1@sha256:9f6c4e472b63fb0be4c81ad346c32cd596adc9a4370e7b455a7d4c481d869c42
+          env:
+            - name: TUWUNEL_CONFIG
+              value: /config/tuwunel.toml
+            - name: TUWUNEL_LOG
+              value: warn
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 1
+              memory: 512Mi
+              ephemeral-storage: 64Mi
+          ports:
+            - containerPort: 8008
+          startupProbe:
+            httpGet:
+              path: /_matrix/client/versions
+              port: 8008
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 150
+          readinessProbe:
+            httpGet:
+              path: /_matrix/client/versions
+              port: 8008
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: tuwunel
+            - name: config
+              mountPath: /config
+            - name: matrix
+              mountPath: /appservices/slack.yaml
+              subPath: registration.yaml
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+              subPath: tuwunel
+        # No probe: the bridge waits until the Worker accepts its first report,
+        # and the pod must stay reachable meanwhile.
+        - name: slack
+          image: >-
+            dock.mau.dev/mautrix/slack@sha256:8e60f13bc33996542fdd565fc3ca61ff8ca02a2d5056b19b7168ffb7f9b46323
+          command:
+            - mautrix-slack
+            - --no-update
+            - --config=/config/slack.yaml
+          workingDir: /tmp
+          env:
+            # Each larger file from Slack is stored here on its way to Tuwunel.
+            - name: TMPDIR
+              value: /files
+            - name: BRIDGE_APPSERVICE__AS_TOKEN_FILE
+              value: /matrix/as-token
+            - name: BRIDGE_APPSERVICE__HS_TOKEN_FILE
+              value: /matrix/hs-token
+            - name: BRIDGE_PROVISIONING__SHARED_SECRET_FILE
+              value: /sign-in/shared-secret
+          securityContext:
+            runAsUser: 1001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 576Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: bridge/slack
+            - name: config
+              mountPath: /config
+            - name: matrix
+              mountPath: /matrix/as-token
+              subPath: as-token
+              readOnly: true
+            - name: matrix
+              mountPath: /matrix/hs-token
+              subPath: hs-token
+              readOnly: true
+            - name: sign-in
+              mountPath: /sign-in/shared-secret
+              subPath: slack-shared-secret
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+              subPath: slack
+            - name: files
+              mountPath: /files
+        - name: snapshot
+          image: >-
+            docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+          command:
+            - python
+            - -I
+            - -B
+            - /config/snapshot.py
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /volume
+            - name: config
+              mountPath: /config
+            - name: tmp
+              mountPath: /tmp
+              subPath: snapshot
+        - name: upload
+          image: >-
+            docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+          command:
+            - sh
+            - /config/upload.sh
+          envFrom:
+            - configMapRef:
+                name: config
+          env:
+            - name: RCLONE_CONFIG_R2_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-matrix-backup-write
+                  key: access-key-id
+            - name: RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nebus-matrix-backup-write
+                  key: secret-access-key
+            - name: RCLONE_CONFIG_BACKUP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backup-key
+                  key: password
+          securityContext:
+            runAsUser: 1003
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /snapshots
+              subPath: snapshots
+              readOnly: true
+            - name: config
+              mountPath: /config
+            - name: tmp
+              mountPath: /tmp
+              subPath: upload
+      volumes:
+        - name: tun
+          hostPath:
+            path: /dev/net/tun
+            type: CharDevice
+        - name: warp
+          secret:
+            secretName: nebus-matrix-warp
+            defaultMode: 256  # 0400
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: files
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: config
+          configMap:
+            name: config
+        - name: matrix
+          secret:
+            secretName: matrix
+            defaultMode: 288  # 0440
+        - name: sign-in
+          secret:
+            secretName: nebus-matrix-sign-in
+            defaultMode: 288  # 0440

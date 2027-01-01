@@ -205,8 +205,10 @@ and the vault, with invented accounts and secrets. The names of Slack's servers
 pointed to the stand-in. **No real account was used.**
 
 [`.github/matrix/run.sh`](../.github/matrix/run.sh) repeats the trial with
-Docker in under a minute and removes everything it created. It checks the
-sign-in, the reports while the Worker is down or the service token is wrong, the
+Docker in under a minute and removes everything it created. Since the
+[third trial](#third-trial) it uses the cluster's own configuration and scripts,
+with a local folder in the place of R2. It checks the
+sign-in, the reports while the Worker is down or its `as_token` is unknown, the
 paths of the API, messages in both directions, an image, the sign-out, the
 Access JWT, and the backup and restore. All other results below were checked by
 hand. It starts from a small history of 6 channels and 2 direct messages in each
@@ -286,10 +288,10 @@ the second room, although the agent had been told that it was the first
 ([id_state.py](https://github.com/mindroom-ai/matrix-mcp/blob/f85f3f3/src/matrix_mcp/id_state.py#L45-L78),
 version 0.13.1, with a stand-in for the Matrix server).
 
-[serve_matrix_mcp.py](../.github/matrix/serve_matrix_mcp.py) therefore uses the
-tools of the HTTP mode, which take only full room IDs, for the one account. They
-also cannot attach a file from the container. The trial was repeated with it on
-the same day:
+[serve_matrix_mcp.py](../kubernetes/matrix/config/serve_matrix_mcp.py) therefore
+uses the tools of the HTTP mode, which take only full room IDs, for the one
+account. They also cannot attach a file from the container. The trial was
+repeated with it on the same day:
 
 - It refuses a number and a file path.
 - Channels and direct messages with the same name in both workspaces have
@@ -317,11 +319,96 @@ The bridge contacted `slack.com`, `app.slack.com`, `edgeapi.slack.com`,
 `ca.slack-edge.com` and `emoji.slack-edge.com`. Caddy contacted only the
 Worker's address.
 
+## Third trial
+
+Run on 2026-12-28 from 03:49 to 04:00 UTC (12:49 to 13:00 JST) with the
+[manifests](../kubernetes/matrix), in a local kind cluster with one x86 node,
+Kubernetes 1.37.0 and this cluster's Cilium 1.20.6 configuration. The same
+stand-ins ran outside the cluster behind TLS, and `rclone serve s3` stood in for
+R2. Its bucket had no lock. The trial used synthetic Secrets, and the node's
+local disk in the place of the replicated volume. **No real account was used.**
+
+| Case | Result |
+| --- | --- |
+| Checks of the second trial: sign-in, reports, API, messages, sign-out, matrix-mcp | Passed |
+| Pod Security `restricted` and the quota | Both pods admitted |
+| A volume owned by root with mode 2775 and group 2000, as `fsGroup` leaves it | Every container could write its own folder |
+| Snapshot, encrypted upload, reading back | Done one minute after the start |
+| Empty volume while there is a copy | The pod did not start |
+| `RESTORE` with the name of a copy | Started with the messages, the image and both Slack sessions. A later message was fetched again |
+| `RESTORE=empty` | Started without messages |
+
+Connections that worked, from a pod with cloudflared's labels: the sign-in port
+and matrix-mcp. From matrix-mcp: Tuwunel and the certificates of Access. From
+the pod: Slack, the Worker and R2. These did not work:
+
+- cloudflared to Tuwunel or the bridge's own port
+- another pod to any port of either pod
+- the pod or matrix-mcp to the Kubernetes API, or to a name that is not in its
+  policy
+
+Except for the two containers with Tuwunel's user ID, no container could read
+the files or environment of another one through the shared process namespace.
+
+The trial showed one trap: `RESTORE=empty` was still set when the volume was
+lost again, and the pod started without the copy.
+
 ## Not checked
 
 - Real Slack, and how long a session lasts there.
+- R2, its lock and the replicated volume with these manifests.
+- The pod in a cluster since it leaves through tamia: the new network policy,
+  quota and folders. What was tried of the WARP client is
+  [below](#trial-of-the-warp-client).
 - Speed and memory on this cluster's nodes.
 - Tuwunel with the bridges for LINE, LinkedIn and Discord.
 - Threads, and files sent to Slack. An image from Slack arrived.
 - Whether an open connection shows the person as active or changes the phone's
   notifications.
+
+## Trial with a proxy on tamia
+
+This way out and the proxy were
+[replaced](adr/0005-chat-services-share-one-way.md) on 2027-01-01. The run of
+2026-12-29 passed all 63 checks.
+
+## Trial without the proxy
+
+Run on 2027-01-01 from 15:39 to 15:40 UTC (2027-01-02 00:39 to 00:40 JST) with
+[`.github/matrix/run.sh`](../.github/matrix/run.sh).
+**No real account, tunnel or WARP client was used**, and the bridge reached the
+stand-in for Slack directly. All checks passed. New in this run:
+
+- The bridge reports straight to the stand-in for the Worker, which compares the
+  SHA-256 of its `as_token`. After a change of the hash the reports get 401 and
+  the bridge repeats them.
+- A message deleted in Slack stays in Matrix, because Tuwunel refuses.
+- Tuwunel notifies the stand-in for tayori once about a new message. The request
+  has the push key and the IDs, not the text, and the IDs lead to the message.
+- The newest 3 backups stay.
+
+The network policy was tried in a kind cluster with Cilium 1.20.6 and the
+cluster's settings:
+
+- `POST` to `login/start`, `login/step` and `login/cancel` arrives. Other
+  methods and paths get 403, also `logout`, `whoami`, Tuwunel's own path and
+  paths with `..`. Another pod cannot connect.
+- Only a TLS handshake with R2's name leaves the cluster. Another name, no name
+  or plain HTTP is refused.
+- An answer that takes 70 seconds passes. A request answered with 500 is
+  repeated three times.
+
+## Trial of the WARP client
+
+Run on 2027-01-01 in a kind cluster (Kubernetes 1.37.0) with a made-up
+organization. **It never connected**, because that needs a real device.
+
+- The container starts as in the manifests: only `NET_ADMIN` and `NET_RAW`, a
+  read-only root filesystem, and `/dev/net/tun` and the volume mounted. It reads
+  its file and reports the mode `TunnelOnly`, which was the plan then.
+- While it is not connected, the pod stays at `Init` and the next container does
+  not start.
+- It used 0.35% of a core and about 60 MiB while it tried to register.
+- The admission policy accepts both pods of the manifests and refuses 24 changed
+  ones, such as a bridge with `NET_ADMIN`, another path of the node or a
+  privileged WARP client. Pods of another namespace are not affected.
