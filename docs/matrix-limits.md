@@ -1,8 +1,9 @@
 # What agents cannot do through the bridges
 
 Recorded on 2027-01-01 at the owner's request (17:59 UTC (2027-01-02 02:59
-JST)). It covers the [chat services through Matrix](matrix.md). Read in the
-source code and our settings. **Nothing was run and no real account was used.**
+JST)). It covers the [chat services through Matrix](matrix.md), which are **not
+deployed yet**. Read in the source code and our settings. Nothing was run and no
+real account was used.
 
 | Part | Version |
 | --- | --- |
@@ -16,9 +17,9 @@ source code and our settings. **Nothing was run and no real account was used.**
 LINE and LinkedIn have no settings file yet. For them this page assumes the same
 settings as [Slack's](../kubernetes/matrix/config/slack.yaml).
 
-Reading, sending, replying and adding a reaction work in all three services. For
-the functions below, a bridge has the code but an agent cannot use it. There are
-three reasons.
+All three bridges have code for reading, sending, replying and adding a
+reaction, and matrix-mcp has the tools. For the functions below, a bridge has
+the code but an agent cannot use it. There are three reasons.
 
 ## matrix-mcp has no tool
 
@@ -32,10 +33,13 @@ enough. None is planned yet.
 | Delete a chat on the own side | LINE, LinkedIn | `com.beeper.delete_chat` |
 | Accept a request without answering it | LINE group invitations. Sending a message accepts them too | `com.beeper.accept_message_request` |
 | Send a sticker | LINE, only stickers that the account owns | `m.sticker` |
-| Send a voice message | Slack, LinkedIn. LINE takes a normal audio file | `m.audio` with `org.matrix.msc3245.voice` |
+| Send a voice message | Slack, LinkedIn. LINE takes a normal audio file, LinkedIn refuses one | `m.audio` with `org.matrix.msc3245.voice` |
 | Send a location | LINE | `m.location` |
 | Post a thread reply in the channel too | Slack | A field of the message that [the bridge reads](https://github.com/mautrix/slack/blob/a45ed0a/pkg/msgconv/from-matrix.go#L135) |
+| Send a file with a text | Slack, LinkedIn. LINE takes none | A `body` that differs from `filename` |
 | Show that somebody is typing | Slack, LinkedIn | The typing call of the Matrix API |
+
+Deleting a chat also deletes its room in Matrix, and with it the saved messages.
 
 The names with `com.beeper.` are
 [additions by Beeper](https://github.com/mautrix/go/blob/v0.34.0/event/type.go#L248-L250),
@@ -58,7 +62,11 @@ field, and an agent sees only its file name.
 | --- | --- |
 | Unsend a message, remove a reaction | `disable_local = true` in Tuwunel ([deleted messages](matrix.md#deleted-messages)) |
 | Leave a chat in the service | `bridge_matrix_leave` is false by default, so `matrix_leave_room` leaves only the Matrix room |
+| Start a direct chat, add a person to a chat | `commands: false`. The bridge then [rejects every invitation](https://github.com/mautrix/go/blob/v0.34.0/bridgev2/queue.go#L97) of a person from a service, and `matrix_create_dm` and `matrix_invite_user` send one |
 | Create a group, search for people | `commands: false`, and the bridge's API is open [only for a sign-in](matrix.md#reports-and-sign-in) |
+
+`commands: true` would allow invitations, but also the chat commands that sign a
+bridge in and out. That is [why it is off](matrix.md#pod).
 
 ## Matrix does not pass it on
 
@@ -71,8 +79,9 @@ Beeper's own server adds the field
 [`com.beeper.room_account_data`](https://github.com/mautrix/go/blob/v0.34.0/appservice/protocol.go#L29),
 and the bridges read nothing else. Tuwunel
 [does not send it](https://github.com/matrix-construct/tuwunel/blob/v2.1.1/src/service/sending/sender/dispatch/appservice.rs#L180-L188).
-The change stays in Matrix and never reaches Slack or LinkedIn. The LINE bridge
-has no code for sending these.
+The change stays in Matrix and never reaches the service. LinkedIn's bridge has
+code for all three, Slack's for starring and marking as unread, and LINE's for
+none.
 
 ## Limits of what works
 

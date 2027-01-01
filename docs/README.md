@@ -12,7 +12,7 @@
 | [Internet exit](exit.md) | How clients reach the internet from OCI Osaka, and what the connector may reach |
 | [Vaultwarden](vaultwarden.md) | Design, trial results, recovery and the order of work |
 | [Chat services through Matrix](matrix.md) | Design for reading and writing Slack, LINE and LinkedIn from AI agents. Not deployed |
-| [Limits of the chat bridges](matrix-limits.md) | What agents cannot do through the bridges, and why |
+| [Limits of the chat bridges](matrix-limits.md) | What agents cannot do through the bridges, and why. Not deployed |
 | [Matrix bridges](matrix-bridges.md) | Study of reading LINE, Discord, LinkedIn and Slack through Matrix. Not deployed |
 | [Slack bridge trial](matrix-slack-trial.md) | Trial of the bridge with a stand-in for Slack, and the owner's decisions |
 | [LINE feasibility](matrix-line.md) | What unofficial LINE clients can do, and the account risk |
