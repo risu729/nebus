@@ -8,6 +8,13 @@ allow_federation = false
 trusted_servers = []
 appservice_dir = "/appservices"
 
+# While a notification or a message to a bridge fails, the others of the same
+# receiver wait, first this long and then up to the limit, in seconds. The defaults
+# are 180 and 86400.
+[global.sending]
+timeout = 10
+retry_backoff_limit = 300
+
 [global.registration]
 grant_admin_to_first_user = false
 

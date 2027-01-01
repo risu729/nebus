@@ -102,8 +102,8 @@ How a bridge and the Worker reach each other:
   protection that the other namespaces get from Kubernetes itself.
 - A policy covers the whole pod and Gateway sees one device. A bridge that is
   taken over can reach the other services, and any address on the internet if it
-  writes an allowed name into the TLS handshake, all from the home address. It
-  cannot read the other bridges' files.
+  writes an allowed name into the TLS handshake, from the home address or, with
+  R2's name, from the cluster. It cannot read the other bridges' files.
 - Reports of a sign-out and notifications need tamia too.
 - `/report` is open to the internet. Somebody who guesses a 64-character token
   could start a sign-in, nothing more.

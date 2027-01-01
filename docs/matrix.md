@@ -129,6 +129,9 @@ matrix-mcp.
 - Every new message counts, in every channel, also Slack's notes about a huddle.
   Edits and reactions do not. What the owner writes in Slack's own app counts
   too, because the bridge shows it under the name of the Slack account.
+- If tayori does not answer, for example while tamia restarts, Tuwunel tries
+  again after 10 seconds and then at most every 5 minutes, and the other
+  notifications wait as well.
 - `PUSH_URL` stays empty until the first history is here. Tuwunel does not know
   which messages are old, so each would be a notification. When a channel is
   added later, its last 50 messages are.
@@ -171,17 +174,19 @@ provider.
   (2027-01-02 00:10 JST)). The device's profile excludes R2's hostname from the
   tunnel
   ([Split Tunnels by domain](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/configure/route-traffic/split-tunnels/#domain-based-split-tunnels)),
-  so it leaves this cluster directly, whatever address the name has. Gateway
-  blocks that hostname for this device. If the exclusion is ever missing, the
-  backup fails instead of going through tamia.
+  so it leaves this cluster directly, whatever address the name has. A
+  Gateway network rule blocks that hostname for this device. If the exclusion is
+  ever missing, the backup fails instead of going through tamia. DNS still goes
+  through the client, so without WARP there is no backup, and the next one makes
+  up for it.
 - The pod's [policy](#network) allows only the WARP client's own connections and
   R2. If WARP or tamia is down, the bridges are offline and connect again later.
   They do not fall back to this cluster's address, because a change of address
   may look suspicious.
-- A Gateway rule refuses this device any name in the TLS handshake but the ones
-  below, the Worker and tayori, and everything that is not TLS on port 443. This
-  stops mistakes and unexpected connections, but not a bridge that is taken
-  over: it can write an allowed name into the handshake and connect to any
+- A Gateway network rule refuses this device any name in the TLS handshake but
+  the ones below, the Worker and tayori, and everything that is not TLS on port
+  443. This stops mistakes and unexpected connections, but not a bridge that is
+  taken over: it can write an allowed name into the handshake and connect to any
   address, through tamia or, with R2's name, from this cluster.
 - IPv6 must stay out of the tunnel, because on `tamia-exit` it leaves through
   [another machine](exit.md). The device's profile excludes `::/0`, and the
@@ -192,7 +197,8 @@ provider.
 - The client itself must find `risu729.cloudflareaccess.com` for its first
   registration, when it cannot answer yet. Only its container therefore gets
   [a `resolv.conf`](../kubernetes/matrix/config/warp-resolv.conf) with the
-  cluster's DNS, and the policy answers only for that name.
+  cluster's DNS, and the policy answers only for that name. Once connected, the
+  client writes its own addresses into that file, so it has to be writable.
 - The registration stays on the volume, in a folder that is not backed up. A new
   volume adds a new device. Remove the old one in Cloudflare then.
 - The client writes detailed logs with names and addresses to the same folder,
@@ -438,7 +444,7 @@ would deploy the manifests. These come from infra first:
 | The service token for the WARP client | `nebus-matrix-warp` with `mdm.xml`, as shown [above](#way-out-through-tamia) |
 | A policy for that token on the Access application for enrolling devices | The first start of the pod |
 | A device profile for that token: virtual network `tamia-exit` alone, MASQUE, mode "Traffic and DNS", and R2's hostname, private ranges and `::/0` excluded | The same |
-| Gateway rules for this device: allow the services' names, the Worker, tayori and [WARP's own check](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/) (`connectivity.cloudflareclient.com`, `162.159.197.4`), and block the rest on every port | The same. Without the check, the client may never count as connected |
+| Gateway network rules for this device, none for DNS: allow the services' names, the Worker, tayori and [WARP's own check](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/) (`connectivity.cloudflareclient.com`, `162.159.197.4`), and block the rest on every port | The same. Without the check, the client may never count as connected |
 | The shared secrets of the sign-in API | `nebus-matrix-sign-in` with `slack-shared-secret` |
 | The Worker's hostname | `aikagi.takuk.me` is a placeholder in `slack.yaml` |
 | The SHA-256 of the bridge's `as_token`, in the Worker's configuration | `as-token` in `matrix.sops.yaml` |

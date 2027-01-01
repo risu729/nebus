@@ -208,7 +208,7 @@ pointed to the stand-in. **No real account was used.**
 Docker in under a minute and removes everything it created. Since the
 [third trial](#third-trial) it uses the cluster's own configuration and scripts,
 with a local folder in the place of R2. It checks the
-sign-in, the reports while the Worker is down or the service token is wrong, the
+sign-in, the reports while the Worker is down or its `as_token` is unknown, the
 paths of the API, messages in both directions, an image, the sign-out, the
 Access JWT, and the backup and restore. All other results below were checked by
 hand. It starts from a small history of 6 channels and 2 direct messages in each

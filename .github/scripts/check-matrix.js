@@ -121,9 +121,10 @@ const secrets = {};
 for (const { metadata, spec } of [server, mcp]) {
   const { initContainers, containers, volumes } = spec.template.spec;
   for (const { name, env = [], volumeMounts } of [...initContainers, ...containers]) {
-    const mounted = volumeMounts.map((m) => {
+    const mounted = volumeMounts.flatMap((m) => {
       const { secret } = volumes.find((v) => v.name === m.name) ?? {};
-      return secret && `${secret.secretName}/${m.subPath ?? secret.items?.[0].key ?? "*"}`;
+      const keys = m.subPath ? [m.subPath] : (secret?.items?.map((item) => item.key) ?? ["*"]);
+      return secret ? keys.map((key) => `${secret.secretName}/${key}`) : [];
     });
     const refs = env.map(({ valueFrom }) => valueFrom?.secretKeyRef);
     const read = refs.map((ref) => ref && `${ref.name}/${ref.key}`);
@@ -147,12 +148,12 @@ assert.deepEqual(secrets, {
   ],
   "matrix/warp": ["nebus-matrix-warp/mdm.xml"],
   "matrix/upload": backup,
-  "matrix-mcp/sign-in": ["matrix/owner-password"],
+  "matrix-mcp/sign-in": ["matrix/owner-password", "matrix/push-key"],
 });
 // The others start once the WARP client is connected. It alone has more rights, and
 // its folder is not in the backup.
-const [warp] = pod.initContainers;
-assert.equal(warp.name, "warp");
+const [resolvConf, warp] = pod.initContainers;
+assert.deepEqual([resolvConf.name, warp.name], ["resolv-conf", "warp"]);
 assert.equal(warp.restartPolicy, "Always");
 assert.ok(warp.startupProbe);
 assert.deepEqual(warp.securityContext, {
@@ -163,10 +164,10 @@ assert.deepEqual(warp.securityContext, {
   capabilities: { drop: ["ALL"], add: ["NET_ADMIN", "NET_RAW"] },
 });
 assert.equal(warp.volumeMounts.find((m) => m.name === "data").subPath, "warp");
-for (const c of [...pod.initContainers.slice(1), ...pod.containers]) {
+for (const c of [...pod.initContainers.filter((c) => c !== warp), ...pod.containers]) {
   assert.deepEqual(c.securityContext.capabilities, { drop: ["ALL"] });
   assert.notEqual(c.securityContext.runAsUser, 0);
-  assert.ok(!c.volumeMounts.some((m) => m.name === "tun" || m.subPath?.startsWith("warp")));
+  assert.ok(!c.volumeMounts.some((m) => m.name === "tun" || m.subPath === "warp"));
 }
 // Every container asks the WARP client for names, which alone asks the cluster.
 assert.equal(pod.dnsPolicy, "None");

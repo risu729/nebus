@@ -57,6 +57,11 @@ if url := os.environ.get("PUSH_URL"):
             "device_display_name": NAME,
             "lang": "en",
             "pushkey": Path(os.environ["PUSH_KEY_FILE"]).read_text().strip(),
-            "data": {"url": url, "format": "event_id_only"},
+            "data": {
+                "url": url,
+                "format": "event_id_only",
+                # Otherwise it also sends a count without a message.
+                "disable_badge_count": True,
+            },
         },
     )

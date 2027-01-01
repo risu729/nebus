@@ -405,6 +405,15 @@ def step_mcp_restarted():
     room, event = path.split("/")
     answer = client.get(f"{MATRIX}/v3/rooms/{room}/event/{event}").json()
     check("its IDs lead to it", answer["content"]["body"] == "to be notified")
+    send(client, "not to be notified")
+    control("message", team="T1", channel="C1", text="notified again")
+    wait("the next one notifies", lambda: len(pushes.read_text().splitlines()) > 1)
+    time.sleep(1)
+    lines = [json.loads(line) for line in pushes.read_text().splitlines()]
+    check(
+        "the owner's own message does not",
+        len(lines) == 2 and all("event_id" in line for line in lines),
+    )
 
 
 def step_during_backup():
