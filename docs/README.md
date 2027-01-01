@@ -52,14 +52,14 @@ deployed and verified.
   revocation and the checks on both sides of it.
 - **Actions runners.** The [infra scale set](arc.md#activation-on-2026-12-21)
   runs up to three jobs at once for
-  [all infra workflows](arc.md#workflow-migration), each in a disposable Arm64
-  pod.
+  [all infra jobs except verification](arc.md#workflow-migration), each in a
+  disposable Arm64 pod.
   [Load tests](arc-trials.md#memory-backed-workspace-at-400m) covered two bursts
-  and concurrent PRs. [Production jobs](arc-trials.md#production-jobs)
-  include verified GitHub and Cloudflare applies. Track the remaining
+  and concurrent PRs. [Production jobs](arc-trials.md#production-jobs) include
+  verified GitHub and Cloudflare applies. Track the remaining
   [credentialed jobs](https://github.com/risu729/nebus/issues/195) during
-  authorized operations. Public nebus workflows stay on GitHub-hosted
-  runners for recovery.
+  authorized operations. Public nebus workflows stay on GitHub-hosted runners
+  for recovery.
 - **Ingress and storage.** The
   [application tunnel](https://github.com/risu729/nebus/issues/196) and the
   [recovery rehearsal](https://github.com/risu729/nebus/issues/200) come before
