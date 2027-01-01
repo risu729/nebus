@@ -63,6 +63,16 @@ spec:
         && variables.containers.all(c, c.name == 'warp'
         || (c.?securityContext.?runAsNonRoot.orValue(true)
         && c.?securityContext.?runAsUser.orValue(1) != 0))
+    # The node would connect to it, outside the network policy.
+    - message: A probe or hook must not name a host.
+      expression: >-
+        variables.containers.all(c,
+        [c.?livenessProbe, c.?readinessProbe, c.?startupProbe].all(p,
+        p.?httpGet.?host.orValue('') == ''
+        && p.?tcpSocket.?host.orValue('') == '')
+        && [c.?lifecycle.?postStart, c.?lifecycle.?preStop].all(h,
+        h.?httpGet.?host.orValue('') == ''
+        && h.?tcpSocket.?host.orValue('') == ''))
     - message: No container may raise its rights or leave the default profiles.
       expression: >-
         variables.containers.all(c,
@@ -83,4 +93,4 @@ spec:
     - message: The container warp must be Cloudflare's image.
       expression: >-
         variables.containers.all(c, c.name != 'warp'
-        || c.image.startsWith('docker.io/cloudflare/mesh:'))
+        || c.image.matches('^docker[.]io/cloudflare/mesh:[^@]+@sha256:'))

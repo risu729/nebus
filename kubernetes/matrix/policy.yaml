@@ -73,10 +73,13 @@ spec:
         - ports:
             - port: '443'
               protocol: TCP
-    # The first registration, with a service token.
+    # The first registration, with a service token. Many sites share these
+    # addresses, so the name in the TLS handshake has to match too.
     - toFQDNs:
         - matchName: risu729.cloudflareaccess.com
       toPorts:
         - ports:
             - port: '443'
               protocol: TCP
+          serverNames:
+            - risu729.cloudflareaccess.com

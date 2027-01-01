@@ -60,7 +60,7 @@ How to leave through tamia:
   that it names.
 - **Way out.** A WARP client in the pod sends all traffic that leaves the
   cluster through the virtual network `tamia-exit`, which already leads to
-  tunnel `tamia`. Nothing is added on tamia. A Gateway rule allows only the
+  tunnel `tamia`. Nothing is added on tamia. Gateway rules allow only the
   services' names. The pod's policy allows no other way, so the bridges are
   offline while WARP or tamia is down.
 - **Namespace.** The WARP client needs more rights than Restricted or Baseline
@@ -84,16 +84,17 @@ How to leave through tamia:
   comes from Cloudflare, which carries the traffic anyway.
 - A mistake in the admission policy would leave the namespace without the
   protection that the other namespaces get from Kubernetes itself.
-- A policy covers the whole pod and Gateway sees one device, so a bridge that is
-  taken over can also reach the other services. It cannot read the other
-  bridges' files.
+- A policy covers the whole pod and Gateway sees one device. A bridge that is
+  taken over can reach the other services, and any address on the internet if it
+  writes an allowed name into the TLS handshake, all from the home address. It
+  cannot read the other bridges' files.
 - Reports of a sign-out and backups need tamia too.
 
 ## Verification
 
 The [trial](../matrix-slack-trial.md) ran the Slack bridge with stand-ins and
 the earlier way out. In a local cluster, the WARP client started with the rights
-of the manifests, and the admission policy accepted the two pods and refused 20
+of the manifests, and the admission policy accepted the two pods and refused 24
 changed ones. **The client has never connected**, so the way through
 `tamia-exit`, the Gateway rule and the device profile are untested. The steps of
 LinkedIn and LINE were read in the source code. No real account was used.

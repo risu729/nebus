@@ -394,6 +394,6 @@ organization. **It never connected**, because that needs a real device.
 - While it is not connected, the pod stays at `Init` and the next container does
   not start.
 - It used 0.35% of a core and about 60 MiB while it tried to register.
-- The admission policy accepts both pods of the manifests and refuses 20 changed
+- The admission policy accepts both pods of the manifests and refuses 24 changed
   ones, such as a bridge with `NET_ADMIN`, another path of the node or a
   privileged WARP client. Pods of another namespace are not affected.

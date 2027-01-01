@@ -50,10 +50,11 @@ start_tuwunel() {
 
 create_account() {
 	start_tuwunel "$1" --rm --env TUWUNEL_LOG=error \
-		--env TUWUNEL_ADMIN__EXECUTE_ERRORS_IGNORE=true "${tuwunel}" --maintenance \
-		--execute "users create-user owner $2" \
-		--execute "users reset-password --no-logout-devices owner $2" \
-		--execute 'users clear-one-time-keys' --execute 'server shutdown' \
+		--env TUWUNEL_ADMIN__EXECUTE_ERRORS_IGNORE=true \
+		--env "TUWUNEL_ADMIN__EXECUTE=[\"users create-user owner $2\",
+			\"users reset-password --no-logout-devices owner $2\",
+			\"users clear-one-time-keys\", \"server shutdown\"]" \
+		"${tuwunel}" --maintenance \
 		>"${work}/account.log" 2>&1
 	if grep -q "$2" "${work}/account.log"; then
 		echo 'Tuwunel printed the password' >&2

@@ -116,8 +116,9 @@ provider.
   connections to the internet, and
   [tamia's firewall](tamia.md#the-connectors-firewall) keeps it from the home
   network. Nothing is added on tamia.
-- TLS runs from the bridge to the service and is not opened on the way.
-  Gateway's log holds the names and addresses, not the contents.
+- TLS runs from the bridge to the service and is not opened on the way, as long
+  as TLS decryption in Gateway is off for this device. Today it is off for the
+  account. Gateway's log holds the names and addresses, not the contents.
 - It carries everything that the pod sends outside the cluster, also the reports
   and the backup. Two ways out would need rules that tell them apart.
   While tamia is down, a bridge repeats its reports, and a backup that fails is
@@ -128,8 +129,10 @@ provider.
   look suspicious.
 - The names are checked twice. The policy answers DNS only for the names below,
   the Worker and R2. A Gateway rule refuses this device any other name in the
-  TLS handshake. Without that rule a bridge that is taken over could reach any
-  address on the internet, though only through tamia.
+  TLS handshake, and everything that is not TLS on port 443. This stops mistakes
+  and unexpected connections, but not a bridge that is taken over: it can write
+  an allowed name into the handshake and connect to any address, though only
+  through tamia.
 - IPv6 must stay out of the tunnel, because on `tamia-exit` it leaves through
   [another machine](exit.md). The device's profile excludes `::/0`, and the
   pod's policy then drops it.
@@ -148,12 +151,13 @@ provider.
 | LINE | To be found in a trial |
 
 Setting up an interface needs `NET_ADMIN`, `NET_RAW`, root and the node's device
-`/dev/net/tun`. Pod Security Admission forbids them at the levels Restricted and
-Baseline and knows no exception for one container. The namespace therefore has
-the level Privileged, and an
+`/dev/net/tun`. Pod Security Admission forbids them at the level Restricted, and
+all but root at Baseline, and knows no exception for one container. The
+namespace therefore has the level Privileged, and an
 [admission policy](../kubernetes/matrix/admission.yaml) repeats the rules of
-Restricted for every container but `warp`. `warp` gets these four things and
-nothing else. The capabilities count only inside the pod's own network.
+Restricted for every container but `warp`. The manifest gives `warp` these four
+things and its own Secret. The capabilities count only inside the pod's own
+network.
 
 The container starts first and the others wait until it is connected. After a
 later loss of the connection they keep running.
@@ -211,8 +215,9 @@ them needs. Separate mounts protect the secrets.
 | The pod | DNS for the allowed names, and the [WARP client's own connections](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/): the tunnel, the API for devices and the team's sign-in |
 
 The policy sees only the tunnel, not what is inside. Gateway limits that
-([way out](#way-out-through-tamia)). Of the sign-in's hostname, the policy knows
-only the addresses, which many customers of Cloudflare share.
+([way out](#way-out-through-tamia)). Many customers of Cloudflare share the
+addresses of the sign-in's hostname, so the policy also compares the name in the
+TLS handshake.
 
 ### Sign-in Worker
 
@@ -373,7 +378,7 @@ would deploy the manifests. These come from infra first:
 | The service token for the WARP client | `nebus-matrix-warp` with `mdm.xml`, as shown [above](#way-out-through-tamia) |
 | A policy for that token on the Access application for enrolling devices | The first start of the pod |
 | A device profile for that token: virtual network `tamia-exit` alone, MASQUE, and private ranges and `::/0` excluded | The same |
-| A Gateway rule that allows this device only the services' names, the Worker and R2 | The same |
+| Gateway rules for this device: allow the services' names, the Worker, R2 and [WARP's own check](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/) (`connectivity.cloudflareclient.com`, `162.159.197.4`), and block the rest on every port | The same. Without the check, the client may never count as connected |
 | The shared secrets of the sign-in API | `nebus-matrix-sign-in` with `slack-shared-secret` |
 | The Worker's hostname | `aikagi.takuk.me` is a placeholder in `server.yaml` and `policy.yaml` |
 | The audience tag of matrix-mcp's Access application | `ACCESS_AUDIENCE` in `matrix-mcp.yaml` |
@@ -438,7 +443,8 @@ and the trial results are merged.
 - How often Slack asks for a CAPTCHA from the home address.
 - Whether the WARP client connects from a pod of this cluster. Only its start
   was [tried](matrix-slack-trial.md#trial-of-the-warp-client). Talos has to
-  offer `/dev/net/tun`.
+  offer `/dev/net/tun`. The policy does not answer DNS for
+  `api.devices.cloudflare.com`, whose addresses the client should know itself.
 - How long connections through WARP and tamia stay open, and how much memory the
   client needs then.
 - Whether Gateway can tell this device from others that use a service token.

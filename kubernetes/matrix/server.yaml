@@ -170,20 +170,13 @@ spec:
               subPath: first-start
         # Create the owner's account and give it the password of the Secret.
         # Later starts cannot create it again, so ignore errors. At this log
-        # level Tuwunel does not print the password.
+        # level Tuwunel does not print the password. Arguments would show it to
+        # the WARP client, because the pod shares its process list.
         - name: account
           image: >-
             ghcr.io/matrix-construct/tuwunel:v2.1.1@sha256:9f6c4e472b63fb0be4c81ad346c32cd596adc9a4370e7b455a7d4c481d869c42
           args:
             - --maintenance
-            - --execute
-            - users create-user owner $(OWNER_PASSWORD)
-            - --execute
-            - users reset-password --no-logout-devices owner $(OWNER_PASSWORD)
-            - --execute
-            - users clear-one-time-keys
-            - --execute
-            - server shutdown
           env:
             - name: TUWUNEL_CONFIG
               value: /config/tuwunel.toml
@@ -196,6 +189,12 @@ spec:
                 secretKeyRef:
                   name: matrix
                   key: owner-password
+            - name: TUWUNEL_ADMIN__EXECUTE
+              value: >-
+                ["users create-user owner $(OWNER_PASSWORD)",
+                "users reset-password --no-logout-devices owner
+                $(OWNER_PASSWORD)",
+                "users clear-one-time-keys", "server shutdown"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

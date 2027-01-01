@@ -276,7 +276,7 @@ assert.deepEqual(find("CiliumNetworkPolicy", "matrix").spec, {
     dns(outside),
     { toCIDR: ["162.159.197.0/24"], toPorts: [{ ports: [quic, ...toPorts(443)[0].ports] }] },
     { toCIDR: ["162.159.137.105/32", "162.159.138.105/32"], toPorts: toPorts(443) },
-    web([team]),
+    { ...web([team]), toPorts: [{ ...toPorts(443)[0], serverNames: [team] }] },
   ],
 });
 assert.deepEqual(find("CiliumNetworkPolicy", "matrix-mcp").spec, {
