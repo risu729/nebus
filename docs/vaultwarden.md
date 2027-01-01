@@ -15,7 +15,7 @@ client -> vault.risunosu.com -> Cloudflare -> cloudflared (2) -> Vaultwarden (1 
 volume   Piraeus: the same data on two nodes, the third only votes
 backup   Litestream: database changes to R2 about every second, 30 days
          rclone: attachments and file Sends to R2 every minute
-nightly  Job: restore from R2 and check the database
+nightly  Job: restore from R2, compare, check the copies
 ```
 
 - Vaultwarden is a StatefulSet with one replica, a volume claim template and a
@@ -30,6 +30,11 @@ nightly  Job: restore from R2 and check the database
 - Clients connect to the public hostname without WARP. Two-factor
   authentication and rate limits protect the login. Registration stays closed
   once the owner has an account, and the admin page always.
+- When Access is removed, a Cloudflare custom rule challenges visitors of the
+  web vault's pages. The owner opens them only by hand (owner, 2026-12-29 18:22
+  UTC (2026-12-30 03:22 JST)). The rule leaves out the API, because apps cannot
+  answer a challenge. Bot Fight Mode would cover all of risunosu.com and
+  [allows no exception](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/).
 - Browser and desktop clients keep a WebSocket open. Mobile clients get changes
   through Bitwarden's push service, which needs an installation ID and key from
   [bitwarden.com/host](https://bitwarden.com/host).
@@ -76,7 +81,8 @@ not hold when full.
 
 LINSTOR's API and the satellites have no authentication or encryption. The
 [network policy](../kubernetes/piraeus/network.yaml) admits only Piraeus's own
-pods and the nodes to the API. The satellites listen on the nodes, port 3366,
+pods, the nodes and, for two lists, the [nightly check](#nightly-check) to the
+API. The satellites listen on the nodes, port 3366,
 where no policy applies to them. Every application namespace must therefore deny
 egress to the nodes. The runners, both tunnel connectors and ARC do. Only system
 pods in `flux-system` and `kube-system` can connect. The
@@ -141,14 +147,55 @@ nightly job:
 - `first-start` refuses to start an empty server while R2 has a backup.
 - `litestream` sends database changes, and `files` copies attachments and file
   Sends every minute. It skips files younger than a minute.
-- `restore-check` restores the database at 18:17 UTC (03:17 JST) into a
-  temporary directory with the read-only token, checks its integrity, and fails
-  if R2 lacks a file or has one of another size.
+- `restore-check` runs at 18:17 UTC (03:17 JST), beside the server. It saves the
+  running database, waits a minute and restores the backup from R2 with the
+  read-only token. It then runs [four checks](#nightly-check).
 
-The restore check compares R2 with itself, so it passes even if the backup
-stopped weeks ago. The sidecars only log their errors. Nothing reports either to
-the owner yet. An upload that a client broke off can leave a row without a file.
-The check then fails until the item is deleted.
+### Nightly check
+
+The [script](../kubernetes/vaultwarden/backup/restore-check.py) fails if:
+
+- the restored database is damaged or holds no item;
+- R2 lacks a file that the database names, or has one of another size;
+- a row that was in the running database before and after the restore is not in
+  the restored one. This shows a backup that stopped;
+- a node has no working LINSTOR pool, or a volume lacks one of its two current
+  copies or the vote on the third node. Vaultwarden keeps running then, but the
+  next failure stops it.
+
+An upload that a client broke off can leave a row without a file. The check then
+fails until the item is deleted.
+
+The volume is attached to one node, so the Job runs there and mounts it
+read-only. LINSTOR's API has no authentication. Its
+[network policy](../kubernetes/piraeus/network.yaml) lets the Job read the lists
+of pools and volumes and nothing else. The list of volumes includes the shared
+secret with which the nodes replicate. The script does not print it.
+
+### Alert
+
+Only after every check passed, the last container asks R2 for the object
+`nightly-check-passed`. It does not exist. The request itself is the sign,
+because Cloudflare records the operations on the bucket with their object names.
+A [monitor](https://developers.cloudflare.com/notifications/monitors/) in
+[infra](https://github.com/risu729/infra) counts them and sends mail to the
+owner when there was none for 26 hours. So a failed check, a check that never
+ran and a lost cluster all reach the owner, and the Job needs no key that can
+write. A check started by hand sends the same sign, so it can delay the mail
+about a missed nightly one by up to a day.
+
+The owner approved this on 2026-12-31 at 12:42 UTC (21:42 JST): the check stays
+a CronJob, and the alert adds no other service and no Worker of our own.
+GitHub's mails stay off.
+
+The monitor started on 2026-12-31, before the cluster had sent a sign. Its first
+mail reached the owner's mailbox at 13:48 UTC (22:48 JST), 30 minutes after it
+was created. The
+[first check](https://github.com/risu729/nebus/actions/runs/52981431455) on the
+cluster passed at 14:31 UTC (23:31 JST) in 260 seconds. Two minutes later
+Cloudflare had recorded all three requests. In a local cluster, a
+stopped backup and a volume copy that was not current each failed the check, and
+no sign was sent.
 
 The sidecars read their R2 key when they start. After
 [replacing a key](https://github.com/risu729/infra/blob/main/docs/token-management.md#replace-a-nebus-r2-token),
@@ -277,8 +324,8 @@ are still in use.
   request per 1,000 files. Count them during the trial.
 - A rule may later cover only the database prefix, with an age well above the
   30-day lock. It never covers attachments or file Sends.
-- Before enabling it, the nightly check must report a newest snapshot that is
-  too old, and that report must reach the owner.
+- Before enabling it, the [nightly check](#nightly-check) must also report a
+  newest snapshot that is too old.
 - A lock based on age stops protecting an attachment 30 days after its upload.
   Give attachments a longer or indefinite lock when the bucket is created.
 - With that lock, a cut-off copy could never be replaced. Vaultwarden
@@ -440,39 +487,43 @@ with Vaultwarden and synthetic data in step 8.
    registration for one synthetic account. Published on 2026-12-27, approved at
    11:46 UTC (20:46 JST): the
    [connector's access](https://github.com/risu729/nebus/pull/350) at 11:50 UTC
-   (20:50 JST) and the
-   [hostname](https://github.com/risu729/infra/pull/902) at 11:56 UTC (20:56
-   JST). Without an Access sign-in, every tried path led to the sign-in page,
-   also the registration API. With it, the web vault opened and a WebSocket
-   connected. Passkeys are bound to the hostname, so it is hard to change later.
+   (20:50 JST) and the [hostname](https://github.com/risu729/infra/pull/902) at
+   11:56 UTC (20:56 JST). Without an Access sign-in, every tried path led to the
+   sign-in page, also the registration API. With it, the web vault opened and a
+   WebSocket connected. Passkeys are bound to the hostname, so it is hard to
+   change later.
 
-   Still to do: the checks below with a synthetic account. Native clients cannot
-   sign in through Access, so checks with desktop and mobile apps wait for
-   step 9.
+   A synthetic account exists since 2026-12-29 18:24 UTC (2026-12-30 03:24 JST).
+   Its item and a 21 KB attachment were saved in the web vault. The attachment
+   reached R2 with its full size, 88 seconds after the database change. The
+   [restore check](https://github.com/risu729/nebus/actions/runs/52589364468)
+   passed. It fails on a database without an item, so the item came back too.
+
+   Still to do: the checks below. Native clients cannot sign in through Access,
+   so checks with desktop and mobile apps wait for step 9.
 
 9. Switch to the real backup path without copying test data into it, because the
    locks would keep it there and `first-start` would then refuse an empty
    server. In this order: suspend the Flux Kustomization `vaultwarden`, scale
-   the server to zero, delete its claim, remove `trial/` from the [backup
-   settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
+   the server to zero, delete its claim, remove `trial/` from the
+   [backup settings](../kubernetes/vaultwarden/backup/) in Git, and resume. The
    StorageClass keeps the test volume, so delete that too. The owner registers
-   through Access. Then set `SIGNUPS_ALLOWED` to `false`, make the [static
-   check](../.github/scripts/check-vaultwarden.js) require that, and only then
+   through Access. The restore check, and so the storage check, fails until the
+   owner's first item is in the backup. Then set `SIGNUPS_ALLOWED` to `false`,
+   make the [static check](../.github/scripts/check-vaultwarden.js) require
+   that. Add the login rate limit and the challenge in infra, and only then
    remove Access, so that the apps can connect.
 
 Before the owner's data goes in, verify on this cluster:
 
 - speed on Arm64 with real R2
-- that Cloudflare adds no
-  [analytics script](https://github.com/risu729/infra/blob/main/docs/zone-common-settings.md#web-analytics-on-personal-takukme-hosts)
-  to the pages. It does so for every host of risunosu.com, and Vaultwarden's
-  content security policy blocks it on most pages only
 - a move after a node failure with Cilium
 - opening a backup with two-factor authentication on another computer
 - that mobile apps keep their copy while the server is down
 - that Litestream continues correctly after a power loss and a network failure
 - that attachments survive a power loss
-- that a stopped backup, nightly check or replication is noticed
+- that the [nightly check](#nightly-check) also fails on this cluster after a
+  stopped backup and a lost copy. The mail itself has [arrived](#alert)
 - that a change reaches browser, desktop and mobile clients at once
 - the bucket locks together with Litestream and rclone, with an attachment
   upload that is cut off

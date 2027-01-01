@@ -213,38 +213,38 @@ url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-darwin-aa
 url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900958532"
 
 [[tools.flux-operator]]
-version = "0.65.0"
+version = "0.66.0"
 backend = "aqua:controlplaneio-fluxcd/flux-operator"
-specifiers = ["0.65.0"]
+specifiers = ["0.66.0"]
 
 [tools.flux-operator."platforms.linux-arm64"]
-checksum = "sha256:f112ee1a96e735a492b39f82b7084e4c1146f601dece3919e3c283bd0af190b7"
-url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.65.0/flux-operator_0.65.0_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/860863018"
+checksum = "sha256:d00e79647cdbb7e7f296d9ddc0a8cdf2e76faffdd6709f0d6656771b091ca303"
+url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.66.0/flux-operator_0.66.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/971612500"
 provenance = "github-attestations"
 
 [tools.flux-operator."platforms.linux-arm64-musl"]
-checksum = "sha256:f112ee1a96e735a492b39f82b7084e4c1146f601dece3919e3c283bd0af190b7"
-url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.65.0/flux-operator_0.65.0_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/860863018"
+checksum = "sha256:d00e79647cdbb7e7f296d9ddc0a8cdf2e76faffdd6709f0d6656771b091ca303"
+url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.66.0/flux-operator_0.66.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/971612500"
 provenance = "github-attestations"
 
 [tools.flux-operator."platforms.linux-x64"]
-checksum = "sha256:c80fbf938cb8e107b397805d5d2407ad2eb64250c5e9a6c5343f99d2a79be2a2"
-url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.65.0/flux-operator_0.65.0_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/860863016"
+checksum = "sha256:8657f7efa18ac6622f9917ab3aa753f03fb879b51987c72dc9489f730c732930"
+url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.66.0/flux-operator_0.66.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/971612495"
 provenance = "github-attestations"
 
 [tools.flux-operator."platforms.linux-x64-musl"]
-checksum = "sha256:c80fbf938cb8e107b397805d5d2407ad2eb64250c5e9a6c5343f99d2a79be2a2"
-url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.65.0/flux-operator_0.65.0_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/860863016"
+checksum = "sha256:8657f7efa18ac6622f9917ab3aa753f03fb879b51987c72dc9489f730c732930"
+url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.66.0/flux-operator_0.66.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/971612495"
 provenance = "github-attestations"
 
 [tools.flux-operator."platforms.macos-arm64"]
-checksum = "sha256:8fa11434e2a2fc6c7a796126dc63bc3fc40e9c6c7ce784996a6fbab6dd1e291f"
-url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.65.0/flux-operator_0.65.0_darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/860863042"
+checksum = "sha256:127b9b7defa1e7ae7d51722416695f79def84775f4638c45147a055673616bcb"
+url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.66.0/flux-operator_0.66.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/971612504"
 provenance = "github-attestations"
 
 [[tools.gh-actions-lock]]
@@ -428,10 +428,10 @@ checksum = "sha256:61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6
 url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz"
 
 [[tools."npm:renovate"]]
-version = "45.57.0"
-aube = { path = ".mise/locks/npm-renovate/45.57.0~aa673d8d", digest = "sha256:746b1f8af8e58e959b328982ee86ad98988a73df78ed688e333fe7ff6bfd27d2" }
+version = "45.60.5"
+aube = { path = ".mise/locks/npm-renovate/45.60.5~aa673d8d", digest = "sha256:6cdd350239ff8e72e5062d6a0a43a7e97618c6d415f507c885887e36ffcb1af6" }
 backend = "npm:renovate"
-specifiers = ["45.57.0"]
+specifiers = ["45.60.5"]
 
 [tools."npm:renovate".options]
 trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
@@ -475,39 +475,39 @@ url = "https://github.com/siderolabs/omni/releases/download/v1.15.2/omnictl-darw
 url_api = "https://api.github.com/repos/siderolabs/omni/releases/assets/929910085"
 
 [[tools.opentofu]]
-version = "1.13.13"
+version = "1.13.14"
 backend = "aqua:opentofu/opentofu"
-specifiers = ["1.13.13"]
+specifiers = ["1.13.14"]
 
 [tools.opentofu."platforms.linux-arm64"]
-checksum = "sha256:379df860e3b0961bb78d25762a6ef2b670a461cf40df4da9684221b4d9625a8e"
+checksum = "sha256:e266cf6a58b8e03c4ea49c1a8e56b764864f95ce2235cfbd56bf67478bf112fa"
 checksum_source = "mise-versions"
-url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922255874"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.13.14/tofu_1.13.14_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/960001763"
 
 [tools.opentofu."platforms.linux-arm64-musl"]
-checksum = "sha256:379df860e3b0961bb78d25762a6ef2b670a461cf40df4da9684221b4d9625a8e"
+checksum = "sha256:e266cf6a58b8e03c4ea49c1a8e56b764864f95ce2235cfbd56bf67478bf112fa"
 checksum_source = "mise-versions"
-url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922255874"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.13.14/tofu_1.13.14_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/960001763"
 
 [tools.opentofu."platforms.linux-x64"]
-checksum = "sha256:a3abfbe70027d0fe860b3c47d8fb4cdc7c306a74cc7ffaf1761cd7a99234088f"
+checksum = "sha256:6edc1135bf241ebed97821e0e818fdc0ce4e374e1650af6591002811b3a8b09c"
 checksum_source = "mise-versions"
-url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922254670"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.13.14/tofu_1.13.14_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/959999243"
 
 [tools.opentofu."platforms.linux-x64-musl"]
-checksum = "sha256:a3abfbe70027d0fe860b3c47d8fb4cdc7c306a74cc7ffaf1761cd7a99234088f"
+checksum = "sha256:6edc1135bf241ebed97821e0e818fdc0ce4e374e1650af6591002811b3a8b09c"
 checksum_source = "mise-versions"
-url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922254670"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.13.14/tofu_1.13.14_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/959999243"
 
 [tools.opentofu."platforms.macos-arm64"]
-checksum = "sha256:adc367bc4250e6654d937750c45c9d07eab312ada42dabbb9c5d52faaa0e1268"
+checksum = "sha256:69c4cf501e9baf654238978d96f5fef4d08c9be5e012d22a7c259f3928114047"
 checksum_source = "mise-versions"
-url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922252302"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.13.14/tofu_1.13.14_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/959996704"
 
 [[tools.pkl]]
 version = "0.33.2"
@@ -580,38 +580,38 @@ url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/896881325
 provenance = "github-attestations"
 
 [[tools.rumdl]]
-version = "0.4.4"
+version = "0.5.0"
 backend = "aqua:rvben/rumdl"
-specifiers = ["0.4.4"]
+specifiers = ["0.5.0"]
 
 [tools.rumdl."platforms.linux-arm64"]
-checksum = "sha256:3da7d55102f93641d27953b262a2f8dd4a7b6b56101744d5cad55d0bf80cb9a9"
-url = "https://github.com/rvben/rumdl/releases/download/v0.4.4/rumdl-v0.4.4-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/930763903"
+checksum = "sha256:c5147629950087c186ad5f7f2fe983f9b468d6ba03c7813b15037c32811eeacb"
+url = "https://github.com/rvben/rumdl/releases/download/v0.5.0/rumdl-v0.5.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/977996828"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.linux-arm64-musl"]
-checksum = "sha256:d7ac186cd48b5f7740c985f1106a4f1be761e852d273aa1d1bd2d6b29547b45a"
-url = "https://github.com/rvben/rumdl/releases/download/v0.4.4/rumdl-v0.4.4-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/930763899"
+checksum = "sha256:a07301e82731e438f6cec0d688b215775ba19df85acce8c867cba4c1ab75fc51"
+url = "https://github.com/rvben/rumdl/releases/download/v0.5.0/rumdl-v0.5.0-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/977996821"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.linux-x64"]
-checksum = "sha256:ca0b6e1508e57ff0dfb370ac6567e08a969a8e89354b31ab41bbf3554e68388e"
-url = "https://github.com/rvben/rumdl/releases/download/v0.4.4/rumdl-v0.4.4-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/930763908"
+checksum = "sha256:f591571e2916a23e4c4b6235d338e4a51b5502fd158c2831cb0dc908cc023f96"
+url = "https://github.com/rvben/rumdl/releases/download/v0.5.0/rumdl-v0.5.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/977996822"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.linux-x64-musl"]
-checksum = "sha256:790ee6380c6dc5488f66eb8bfdcf0148132641cd797db89f2b7ad75a950f88c0"
-url = "https://github.com/rvben/rumdl/releases/download/v0.4.4/rumdl-v0.4.4-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/930763906"
+checksum = "sha256:f660601f20a11ed80117a208ecee1d63cf8a7dae5296710353e42c15cc9c52b4"
+url = "https://github.com/rvben/rumdl/releases/download/v0.5.0/rumdl-v0.5.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/977996825"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.macos-arm64"]
-checksum = "sha256:6ee1a1063538cc8d999634d050540ce52f9dc4b166fc667d140d5703bfd0ff92"
-url = "https://github.com/rvben/rumdl/releases/download/v0.4.4/rumdl-v0.4.4-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/930763905"
+checksum = "sha256:8c2f7b8fb0803966ca4cc3e0a037bcffef89aba862a1ba8f03d72d5aeee25dca"
+url = "https://github.com/rvben/rumdl/releases/download/v0.5.0/rumdl-v0.5.0-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/977996830"
 provenance = "github-attestations"
 
 [[tools.shellcheck]]
@@ -790,36 +790,36 @@ url_api = "https://api.github.com/repos/terraform-linters/tflint/releases/assets
 provenance = "github-attestations"
 
 [[tools.tombi]]
-version = "1.12.10"
+version = "1.12.11"
 backend = "aqua:tombi-toml/tombi"
-specifiers = ["1.12.10"]
+specifiers = ["1.12.11"]
 
 [tools.tombi."platforms.linux-arm64"]
-checksum = "sha256:a168fd635fc52626bd634f7b254e5af51f7847f16a0e21485e572a2433bad4a0"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006580"
+checksum = "sha256:2fa68baebde8f731a87d0e897cb8fc305945674855adb41275a6f42c190ef639"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.11/tombi-cli-1.12.11-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/963102678"
 provenance = "github-attestations"
 
 [tools.tombi."platforms.linux-arm64-musl"]
-checksum = "sha256:a168fd635fc52626bd634f7b254e5af51f7847f16a0e21485e572a2433bad4a0"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006580"
+checksum = "sha256:2fa68baebde8f731a87d0e897cb8fc305945674855adb41275a6f42c190ef639"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.11/tombi-cli-1.12.11-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/963102678"
 provenance = "github-attestations"
 
 [tools.tombi."platforms.linux-x64"]
-checksum = "sha256:632201daaf811923bce6a8104da1f4a62fdf2e0a443b840904dc07a73cf39a64"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006775"
+checksum = "sha256:526c5f97d356a40d0d242b9c8c967065918f8a9d62a2a88285ca68052a51a2a3"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.11/tombi-cli-1.12.11-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/963102808"
 provenance = "github-attestations"
 
 [tools.tombi."platforms.linux-x64-musl"]
-checksum = "sha256:632201daaf811923bce6a8104da1f4a62fdf2e0a443b840904dc07a73cf39a64"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006775"
+checksum = "sha256:526c5f97d356a40d0d242b9c8c967065918f8a9d62a2a88285ca68052a51a2a3"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.11/tombi-cli-1.12.11-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/963102808"
 provenance = "github-attestations"
 
 [tools.tombi."platforms.macos-arm64"]
-checksum = "sha256:5eb6e8b18ecfb828964ec1ca51763f6039a760768bdbcc1c458b2b4efd3f183e"
-url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.10/tombi-cli-1.12.10-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/958006593"
+checksum = "sha256:c18679afac44e373d49ba75b9d1cff0878f4b615866809ca9441a4314d59b654"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.11/tombi-cli-1.12.11-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/963102672"
 provenance = "github-attestations"

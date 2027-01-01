@@ -9,9 +9,12 @@ serves [infra](https://github.com/risu729/infra) only.
 ## Workflow migration
 
 On 2026-12-21 at 01:13 UTC (10:13 JST), the owner chose to move all infra jobs
-to ARC. Review queue times, reliability and usage with the owner at the next
-GitHub-hosted allowance reset. A reset or an ARC outage leaves the routing
-unchanged. Keep public nebus workflows on GitHub-hosted runners for
+to ARC. After the GitHub-hosted allowance reset, the owner chose on 2027-01-01
+at 09:48 UTC (18:48 JST) to
+[run only verification on hosted runners](https://github.com/risu729/infra/blob/main/docs/delivery.md#verification-on-github-hosted-runners).
+It returns to ARC through a PR when the allowance runs out. All other jobs stay
+on ARC. A reset or an ARC outage never changes the routing by itself. Keep
+public nebus workflows on GitHub-hosted runners for
 [independent recovery](flux.md#recover-without-arc).
 
 At 01:49 UTC (10:49 JST) the owner confirmed that other infra PRs must
@@ -26,8 +29,8 @@ required checks and approval rules.
 
 Since [infra PR 667](https://github.com/risu729/infra/pull/667) the Worker,
 Cloudflare, GitHub and Google jobs select the [Terraform set](#capacity). All
-other jobs select `nebus-infra`. When reviewing a change, count the `runs-on`
-entries in the
+other jobs on ARC select `nebus-infra`. When reviewing a change, count the
+`runs-on` entries in the
 [workflow files](https://github.com/risu729/infra/tree/main/.github/workflows)
 and follow reusable calls to the workflow that starts the runner.
 [Terraform verification](https://github.com/risu729/infra/blob/4dd84de/.github/workflows/terraform.yml#L54-L59)
