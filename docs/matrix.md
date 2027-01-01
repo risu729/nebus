@@ -258,6 +258,8 @@ valid Access JWT for its application.
   token on a volume in memory. Only this container mounts the password, which
   can also remove devices. It signs out the devices of earlier starts, because
   their tokens never expire.
+- [What agents cannot do](matrix-limits.md), such as blocking a person or seeing
+  a picture, is mostly a missing tool.
 - One replica with `strategy: Recreate`, because a new pod signs the old one
   out. After Tuwunel is restored from a backup, replace the pod.
 - Tuwunel allows an account five sign-ins at once and then one about every five
