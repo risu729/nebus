@@ -37,9 +37,9 @@ Track applied revisions and live checks in the
   UI runs here. The controllers can reach each other. Disable cross-namespace
   metrics access.
 - The
-  [operator build](https://github.com/controlplaneio-fluxcd/flux-operator/blob/v0.65.0/internal/controller/fluxinstance_controller.go)
+  [operator build](https://github.com/controlplaneio-fluxcd/flux-operator/blob/v0.66.0/internal/controller/fluxinstance_controller.go)
   uses the distribution embedded in the digest-pinned image. Review its
-  [component digests](https://github.com/controlplaneio-fluxcd/flux-operator/blob/v0.65.0/config/data/flux-images/v2.10.2/upstream-alpine.yaml)
+  [component digests](https://github.com/controlplaneio-fluxcd/flux-operator/blob/v0.66.0/config/data/flux-images/v2.10.2/upstream-alpine.yaml)
   on upgrade. The local CLI uses the corresponding
   [manifest artifact](../checks/flux.yaml) and renders controller tags. The live
   check separately requires deployed images to have digests. Four Pods reserve
