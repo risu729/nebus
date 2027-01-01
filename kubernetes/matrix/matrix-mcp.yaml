@@ -46,7 +46,7 @@ spec:
         # Kubelet starts it again until Tuwunel answers.
         - name: sign-in
           image: >-
-            ghcr.io/mindroom-ai/matrix-mcp:v0.13.1@sha256:94a9ec2c08312a8060a11cf6439a6e4310405c470a1a2a6b8985e7a4b4e1ad94
+            ghcr.io/mindroom-ai/matrix-mcp:v0.13.2@sha256:5ece5a63e8699a0a40288219dfc7557323c875cecbef1983f21d525e6e9d2d10
           command:
             - python
             - -B
@@ -93,7 +93,7 @@ spec:
       containers:
         - name: matrix-mcp
           image: >-
-            ghcr.io/mindroom-ai/matrix-mcp:v0.13.1@sha256:94a9ec2c08312a8060a11cf6439a6e4310405c470a1a2a6b8985e7a4b4e1ad94
+            ghcr.io/mindroom-ai/matrix-mcp:v0.13.2@sha256:5ece5a63e8699a0a40288219dfc7557323c875cecbef1983f21d525e6e9d2d10
           command:
             - python
             - -B
