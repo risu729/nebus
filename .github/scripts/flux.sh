@@ -116,9 +116,17 @@ check)
 		jq -r '.items[] | "\(.kind) \(.metadata.name) \(.status.capacity // "" | if . == "" then "no capacity" else . end): " +
       ([.status.conditions[]? | "\(.type)=\(.status) (\(.reason))"] | join(", "))' ||
 		echo 'The LINSTOR resources could not be read.'
+	# The state of each container, for the same reason. No log, event or address.
+	kubectl -n matrix --request-timeout=20s get pods -o json 2>/dev/null |
+		jq -r '.items[] | .metadata.name as $pod | .status |
+      "\($pod): \(.phase)\(if any(.conditions[]?; .type == "PodScheduled" and .status == "False") then ", not scheduled" else "" end)",
+      ((.initContainerStatuses // []) + (.containerStatuses // []) | .[] |
+        "  \(.name): \(.state | to_entries[0] | "\(.key) \(.value.reason // "") \(.value.exitCode // "")"), " +
+        "ready=\(.ready), restarts=\(.restartCount)")' ||
+		echo 'The pods of the chat bridges could not be read.'
 	# Ready includes the health of the connector pods, the LINSTOR cluster, the
-	# storage pool on every node and Vaultwarden.
-	for name in cloudflared exit piraeus piraeus-cluster vaultwarden; do
+	# storage pool on every node, Vaultwarden and the chat bridges.
+	for name in cloudflared exit piraeus piraeus-cluster vaultwarden matrix; do
 		wait_for "kustomizations.kustomize.toolkit.fluxcd.io/${name}" True \
 			'(.status.lastAppliedRevision | endswith(env.GITHUB_SHA))'
 	done

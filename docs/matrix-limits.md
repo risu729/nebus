@@ -1,9 +1,8 @@
 # What agents cannot do through the bridges
 
 Recorded on 2027-01-01 at the owner's request (17:59 UTC (2027-01-02 02:59
-JST)). It covers the [chat services through Matrix](matrix.md), which are **not
-deployed yet**. Read in the source code and our settings. Nothing was run and no
-real account was used.
+JST)). It covers the [chat services through Matrix](matrix.md). Read in the
+source code and our settings. Nothing was run and no real account was used.
 
 | Part | Version |
 | --- | --- |

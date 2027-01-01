@@ -37,8 +37,8 @@ neither the reader account nor the one-way settings are used. What remains is:
 Messages, edits, reactions and read receipts sent through this account appear in
 Slack as the owner's own.
 
-It will run on this cluster (owner, 2026-12-27 04:20 UTC (13:20 JST)). Nothing
-is deployed yet. [Slack through Matrix](matrix.md) is the design.
+It runs on this cluster (owner, 2026-12-27 04:20 UTC (13:20 JST)).
+[Slack through Matrix](matrix.md) is the design.
 
 ## Matrix server
 

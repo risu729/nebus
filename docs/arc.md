@@ -197,9 +197,11 @@ host they can stay on another one. A runner then does not fit if both CoreDNS
 pods are there too. Piraeus pods have a system priority, so they can evict a
 runner that takes their place. Vaultwarden takes 65m and also prefers `nebus-1`.
 After a restart of that host it can stay on another one and evict the runner
-there. Delete its pod once `nebus-1` is back, and it returns there. Count new
-pods against this before adding them, including where they move when `nebus-1`
-is down. At 07:26 UTC (16:26 JST) on 2026-12-27, 25m were
+there. Delete its pod once `nebus-1` is back, and it returns there. The two pods
+of the [chat bridges](matrix.md) take 40m, prefer `nebus-1` too and have no
+priority, so on another host they can block a runner until they are deleted.
+Count new pods against this before adding them, including where they move when
+`nebus-1` is down. At 07:26 UTC (16:26 JST) on 2026-12-27, 25m were
 [free on `nebus-3`](https://github.com/risu729/nebus/actions/runs/52074858928)
 beside a runner. A
 runner then started 44 seconds after its job, once that check's probes were

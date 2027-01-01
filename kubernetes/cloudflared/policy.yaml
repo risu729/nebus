@@ -33,6 +33,23 @@ spec:
         - ports:
             - port: '8080'
               protocol: TCP
+    # The bridges' sign-in API, through Workers VPC.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: matrix
+            k8s:app.kubernetes.io/name: matrix
+      toPorts:
+        - ports:
+            - port: '29335'
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: matrix
+            k8s:app.kubernetes.io/name: matrix-mcp
+      toPorts:
+        - ports:
+            - port: '8000'
+              protocol: TCP
     # 7844 reaches Cloudflare's edge. 443 fetches the keys that verify Access
     # tokens and serves cloudflared's own startup calls. Private, link-local,
     # special-use and VCN addresses are excluded.

@@ -4,11 +4,9 @@ Design for reading and writing the owner's messages in Slack, LINE and LinkedIn
 from AI agents. The decisions and the options are in
 [ADR 0004](adr/0004-slack-through-matrix.md) and
 [ADR 0005](adr/0005-chat-services-share-one-way.md).
-**Nothing here is deployed yet.** The [manifests](../kubernetes/matrix) hold
-Slack, the first service. They are ready except for
-[what is missing](#before-deployment), and Flux does not use them yet. The owner
-asked for the deployment with Slack on 2027-01-01 at 15:34 UTC (2027-01-02 00:34
-JST).
+Flux applies the [manifests](../kubernetes/matrix), which hold Slack, the first
+service (owner, 2027-01-01 15:34 UTC (2027-01-02 00:34 JST)). What is done and
+what is left is under [Order of work](#order-of-work).
 
 ## Design
 
@@ -435,27 +433,21 @@ workspace is slow with little CPU, but it happens once. While `nebus-1` is down,
 [25m are free on `nebus-3`](arc.md) beside a runner, so the pod may have to wait
 for a node.
 
-### Before deployment
+### From infra
 
-[`check-matrix.js`](../.github/scripts/check-matrix.js) fails if Flux or Omni
-would deploy the manifests. These come from infra first:
-
-| Missing | Used as |
+| Made in infra | Used here as |
 | --- | --- |
 | The bucket and its token | `nebus-matrix-backup-write` with `access-key-id` and `secret-access-key` |
 | The service token for the WARP client | `nebus-matrix-warp` with `mdm.xml`, as shown [above](#way-out-through-tamia) |
-| A policy for that token on the Access application for enrolling devices | The first start of the pod |
-| A device profile for that token: virtual network `tamia-exit` alone, MASQUE, mode "Traffic and DNS", and R2's hostname, private ranges and `::/0` excluded | The same |
-| Gateway network rules for this device, none for DNS: allow the services' names, the Worker, tayori and [WARP's own check](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/) (`connectivity.cloudflareclient.com`, `162.159.197.4`), and block the rest on every port | The same. Without the check, the client may never count as connected |
 | The shared secrets of the sign-in API | `nebus-matrix-sign-in` with `slack-shared-secret` |
-| The Worker's hostname | `aikagi.takuk.me` is a placeholder in `slack.yaml` |
-| The SHA-256 of the bridge's `as_token`, in the Worker's configuration | `as-token` in `matrix.sops.yaml` |
-| The Worker's VPC Service for Slack | The Service `matrix`, port 29335 |
-| The audience tag of matrix-mcp's Access application | `ACCESS_AUDIENCE` in `matrix-mcp.yaml` |
+| A policy for the service token on the Access application for enrolling devices, a device profile and a Gateway network rule | The [WARP client](https://github.com/risu729/infra/blob/main/cloudflare/network-matrix.tf) |
+| The Worker, its VPC Service for Slack and, [later](#order-of-work), its hostname | `aikagi.takuk.me` in `slack.yaml`, and port 29335 of the Service `matrix` |
+| matrix-mcp's hostname and Access application | `ACCESS_AUDIENCE` in `matrix-mcp.yaml` |
 
-The PR that deploys them adds the Flux Kustomization and one egress rule for
-each of the two ports to
-[cloudflared's policy](../kubernetes/cloudflared/policy.yaml).
+In the other direction, the Worker's configuration has the SHA-256 of the
+bridge's `as_token`, `as-token` in `matrix.sops.yaml`. tayori has the one of
+`push-key`. Workflows in infra
+[replace the three Secrets](https://github.com/risu729/infra/blob/main/docs/token-management.md#replace-a-secret-of-the-chat-bridges).
 
 ### Another service
 
@@ -494,19 +486,20 @@ page stay as they are.
 
 ## Order of work
 
-infra takes this over (owner, 2026-12-28 02:27 UTC (11:27 JST)), once the design
-and the trial results are merged.
+infra took this over (owner, 2026-12-28 02:27 UTC (11:27 JST)). The owner
+approved the deployment for Slack on 2027-01-01 at 15:34 UTC (2027-01-02 00:34
+JST).
 
-1. Prepare the PRs in each repository.
-2. Deploy. The Worker, Access and the service token come before the pod, because
-   the bridge waits for them. The owner approved this for Slack on 2027-01-01 at
-   15:34 UTC (2027-01-02 00:34 JST).
+1. Done: the PRs in each repository, and infra's part. The Worker has code and
+   its secret, but its hostname and the Portal entries are still missing.
+2. Deploy the pods, with an empty `PUSH_URL`.
 3. Check the WARP client first, without any account: the address that the pod
    shows to the internet, IPv6, the refusal of other names, the way of the
    backup, and what happens when tamia is down.
 4. Sign in to Slack with the logins from the vault, which the same approval
    covers.
-5. Send new messages to Muse through tayori.
+5. After the first import of the history, set `PUSH_URL`, so that new messages
+   go to Muse through tayori.
 6. Add LINE, then LinkedIn. The owner wants to approve each of them first.
 
 ## Open
