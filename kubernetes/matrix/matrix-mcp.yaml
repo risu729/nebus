@@ -64,7 +64,7 @@ spec:
             # Services without any notification, separated by spaces
             # (docs/matrix.md#new-messages).
             - name: PUSH_PAUSED
-              value: linkedin line slack
+              value: ''
             - name: PUSH_KEY_FILE
               value: /password/push-key
             - name: XDG_CONFIG_HOME
