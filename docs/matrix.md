@@ -570,6 +570,11 @@ JST).
    at 08:55 UTC with the QR code on the Worker's page.
 7. Done: the [filter](#new-messages). After its first start `PUSH_PAUSED` was
    emptied, so that all three services notify.
+8. Done: the [longer history](matrix-limits.md#limits-of-what-works) of LINE and
+   LinkedIn, on 2027-01-02 at 10:14 UTC (19:14 JST). Three LINE chats had
+   reached the earlier limit of 50 messages and got new rooms. LinkedIn's rooms
+   stayed, and its older chats came in. matrix-mcp's start script leaves the
+   three old rooms with the owner's account.
 
 ### First start
 

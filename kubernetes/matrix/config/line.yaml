@@ -26,7 +26,7 @@ provisioning:
   allow_matrix_auth: false
 backfill:
   enabled: true
-  # LINE itself keeps only about two weeks.
+  # LINE itself returned only about 12 days.
   max_initial_messages: 1000
 logging:
   min_level: warn

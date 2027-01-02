@@ -88,8 +88,8 @@ none.
   1,000 in LINE and LinkedIn (`max_initial_messages`; owner, 2027-01-02 09:59
   UTC (18:59 JST)). Older ones cannot be fetched later, because that part of the
   library works only with Beeper's server. A higher number needs a new room.
-  On 2027-01-02 LINE returned nothing older than about two weeks, so chats
-  without a message since then are empty.
+  On 2027-01-02 LINE returned nothing older than about 12 days, so chats without
+  a message since then are empty.
 - **The search misses most Japanese words.** Tuwunel
   [splits a text](https://github.com/matrix-construct/tuwunel/blob/v2.1.1/src/service/rooms/search/mod.rs#L341)
   only at characters that are neither letters nor digits, finds only whole
