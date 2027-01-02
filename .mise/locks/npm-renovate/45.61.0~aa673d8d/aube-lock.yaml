@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       renovate:
-        specifier: 45.60.9
-        version: 45.60.9(supports-color@7.2.0)(typanion@3.14.0)
+        specifier: 45.61.0
+        version: 45.61.0(supports-color@7.2.0)(typanion@3.14.0)
 
 packages:
 
@@ -445,8 +445,8 @@ packages:
       '@opentelemetry/api':
         optional: true
 
-  '@renovatebot/base-image@14.27.8':
-    resolution: {integrity: sha512-gxTMwoBXwzhuvRxf2J7tgSvo45TTugfahuTyZ6b7DMvn0Njdl4tPtqIs6hoH1UyaReqSTBIo0p5/luLnCmp71w==}
+  '@renovatebot/base-image@14.28.0':
+    resolution: {integrity: sha512-KxjS59IOYcvLQtTMzPT0Qa2vY9wyY53D9YP3I3Vwb0LouDP/Z5gVdND9UBfCunNB7rRk72xIeZwW25LhMT50zg==}
     engines: {node: '>=24.10.0'}
     peerDependencies:
       zod: ^4.0.0
@@ -1886,8 +1886,8 @@ packages:
   remark@15.0.1:
     resolution: {integrity: sha512-Eht5w30ruCXgFmxVUSlNWQ9iiimq07URKeFS3hNc8cUWy1llX4KDWfyEDZRycMc+znsN9Ux5/tJ/BFdgdOwA3A==}
 
-  renovate@45.60.9:
-    resolution: {integrity: sha512-sS3S4TyNOAmiDQ1janOjxutl3ZrRhDVyhldHShiAC3iJIo+Ulib+Rn8IGL2S9wQ4Gi0sEqyJu56aGglLRfDGxA==}
+  renovate@45.61.0:
+    resolution: {integrity: sha512-hR/CSaH8l4rxQsj+lYxHYRl/wXGt27cuzhcMGtv1EkDWbviliHFYz+BwB2CurqH6aLU51HFRZPfpMrWvdpMRvg==}
     engines: {node: ^24.22.3 || ^26.13.1, pnpm: ^11.0.0}
     hasBin: true
 
@@ -2872,7 +2872,7 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
-  '@renovatebot/base-image@14.27.8(zod@4.6.7)':
+  '@renovatebot/base-image@14.28.0(zod@4.6.7)':
     dependencies:
       '@containerbase/base': 15.1.73(zod@4.6.7)
     optionalDependencies:
@@ -4552,7 +4552,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  renovate@45.60.9(supports-color@7.2.0)(typanion@3.14.0):
+  renovate@45.61.0(supports-color@7.2.0)(typanion@3.14.0):
     dependencies:
       '@aws-sdk/client-codecommit': 3.1197.0
       '@aws-sdk/client-ec2': 3.1197.0
@@ -4585,7 +4585,7 @@ snapshots:
       '@pnpm/parse-overrides': 1001.0.4
       '@qnighy/marshal': 0.1.3
       '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
-      '@renovatebot/base-image': 14.27.8(zod@4.6.7)
+      '@renovatebot/base-image': 14.28.0(zod@4.6.7)
       '@renovatebot/detect-tools': 5.0.0
       '@renovatebot/good-enough-parser': 4.0.5
       '@renovatebot/osv-offline': 4.5.13(supports-color@7.2.0)(zod@4.6.7)
