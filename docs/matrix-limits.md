@@ -90,6 +90,12 @@ none.
   be fetched later, because that part of the library works only with Beeper's
   server. LinkedIn's bridge creates only the 10 newest chats at first
   (`sync.create_limit`).
+- **The search misses most Japanese words.** Tuwunel
+  [splits a text](https://github.com/matrix-construct/tuwunel/blob/v2.1.1/src/service/rooms/search/mod.rs#L343)
+  only at characters that are neither letters nor digits, finds only whole
+  pieces and leaves out those over 50 bytes, about 16 Japanese characters. Seen
+  on 2027-01-02: a word at the start of a short message was not found. The
+  server tells agents to read the history instead.
 - **Reading leaves no receipt.** `matrix_mark_read` is private by default. Only
   `public_receipt: true` marks a chat as read in the service.
 - **A reply in Slack is always a thread reply**, because Slack has no other

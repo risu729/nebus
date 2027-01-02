@@ -58,9 +58,10 @@ spec:
               value: owner
             - name: MATRIX_PASSWORD_FILE
               value: /password/owner-password
-            # Empty until tayori has the entrance and Slack's history is here.
+            # Empty this before another account is added. Its history would
+            # cause a notification for each message.
             - name: PUSH_URL
-              value: ''
+              value: https://tayori.takuk.me/in/matrix/_matrix/push/v1/notify
             - name: PUSH_KEY_FILE
               value: /password/push-key
             - name: XDG_CONFIG_HOME

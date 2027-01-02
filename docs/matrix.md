@@ -130,9 +130,9 @@ matrix-mcp.
 - If tayori does not answer, for example while tamia restarts, Tuwunel tries
   again after 10 seconds and then at most every 5 minutes, and the other
   notifications wait as well.
-- `PUSH_URL` stays empty until the first history is here. Tuwunel does not know
-  which messages are old, so each would be a notification. When a channel is
-  added later, its last 50 messages are.
+- `PUSH_URL` must be empty while an account is added, until its first history is
+  here. Tuwunel does not know which messages are old, so each would be a
+  notification. When a channel is added later, its last 50 messages are.
 
 ### Deleted messages
 
@@ -325,8 +325,11 @@ until it gets a 2xx.
 4. Any other step goes to the page: another field, LINE's QR code and PIN, or
    the approval in LinkedIn's app. If the sign-in did not start there, the owner
    gets a mail.
-5. It stops with the reason after a CAPTCHA, single sign-on, a step that wants a
-   browser's cookies, a password that the vault does not fill in, or the same
+5. Slack asks for a CAPTCHA before it sends the code. The owner solves it on
+   Slack's own page with the help of the Worker's page (owner, 2027-01-02 05:28
+   UTC (14:28 JST)). The rest goes on by itself.
+6. It stops with the reason after single sign-on, a step that wants a browser's
+   cookies, a password that the vault does not fill in, or the same
    automatic step twice. It does not try again by itself. A sign-in that the
    owner did not start on the page is possible once a day for each account.
 
@@ -524,7 +527,8 @@ to sign in three times before Tuwunel was up, and was ready soon after.
 
 ## Open
 
-- How often Slack asks for a CAPTCHA from the home address.
+- Whether Slack always asks for a CAPTCHA. It did at the first two sign-ins on
+  2027-01-02.
 - How long connections through WARP and tamia stay open, and how much memory the
   client needs then.
 - Which codes LinkedIn asks the bridge for.

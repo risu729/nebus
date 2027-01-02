@@ -67,7 +67,9 @@ server = FastMCP(
         "The owner's chat services, through Matrix. Use full Matrix room and event "
         "IDs. Everything sent here appears in the service of the room, Slack for "
         "example, as the owner's own. If two people have the same name, compare the "
-        "member IDs of their rooms before sending."
+        "member IDs of their rooms before sending. The search finds only whole words "
+        "between spaces or punctuation, so it misses most Japanese words. Read the "
+        "history of the rooms instead."
     ),
     auth=JWTVerifier(
         jwks_uri=f"{team}/cdn-cgi/access/certs", issuer=team, audience=audience
