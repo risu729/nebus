@@ -130,9 +130,9 @@ matrix-mcp.
 - If tayori does not answer, for example while tamia restarts, Tuwunel tries
   again after 10 seconds and then at most every 5 minutes, and the other
   notifications wait as well.
-- `PUSH_URL` stays empty until the first history is here. Tuwunel does not know
-  which messages are old, so each would be a notification. When a channel is
-  added later, its last 50 messages are.
+- `PUSH_URL` must be empty while an account is added, until its first history is
+  here. Tuwunel does not know which messages are old, so each would be a
+  notification. When a channel is added later, its last 50 messages are.
 
 ### Deleted messages
 
@@ -325,8 +325,11 @@ until it gets a 2xx.
 4. Any other step goes to the page: another field, LINE's QR code and PIN, or
    the approval in LinkedIn's app. If the sign-in did not start there, the owner
    gets a mail.
-5. It stops with the reason after a CAPTCHA, single sign-on, a step that wants a
-   browser's cookies, a password that the vault does not fill in, or the same
+5. Slack asks for a CAPTCHA before it sends the code. The owner solves it on
+   Slack's own page with the help of the Worker's page (owner, 2027-01-02 05:28
+   UTC (14:28 JST)). The rest goes on by itself.
+6. It stops with the reason after single sign-on, a step that wants a browser's
+   cookies, a password that the vault does not fill in, or the same
    automatic step twice. It does not try again by itself. A sign-in that the
    owner did not start on the page is possible once a day for each account.
 
@@ -490,16 +493,17 @@ infra took this over (owner, 2026-12-28 02:27 UTC (11:27 JST)). The owner
 approved the deployment for Slack on 2027-01-01 at 15:34 UTC (2027-01-02 00:34
 JST).
 
-1. Done: the PRs in each repository, and infra's part. Agents cannot use the
-   Portal entries yet.
+1. Done: the PRs in each repository, and infra's part with the Portal entries.
 2. Done on 2027-01-01 at 18:25 UTC (2027-01-02 03:25 JST): the pods, with an
    empty `PUSH_URL`.
 3. [Checked](#first-start) without any account: the WARP client and the way of
    the backup. Still to see are the address that Slack shows for the session,
    and what happens when tamia is down.
-4. Sign in to Slack with the logins from the vault, which the same approval
-   covers.
-5. After the first import of the history, set `PUSH_URL`, so that new messages
+4. Done on 2027-01-02, from 05:54 UTC (14:54 JST) on: the sign-ins to Slack with
+   the logins from the vault. In the first workspace reading, receiving and
+   pictures work, and a message, an edit and a reaction were sent without an
+   error.
+5. Done after the first import of the history: `PUSH_URL`, so that new messages
    go to Muse through tayori.
 6. Add LINE, then LinkedIn. The owner wants to approve each of them first.
 
@@ -524,7 +528,8 @@ to sign in three times before Tuwunel was up, and was ready soon after.
 
 ## Open
 
-- How often Slack asks for a CAPTCHA from the home address.
+- Whether Slack always asks for a CAPTCHA. It did at the first two sign-ins on
+  2027-01-02.
 - How long connections through WARP and tamia stay open, and how much memory the
   client needs then.
 - Which codes LinkedIn asks the bridge for.

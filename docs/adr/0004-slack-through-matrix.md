@@ -69,8 +69,9 @@ to a real account. Each one is approved on its own.
 - The bridge is an unofficial client at a cloud provider's address. Slack or a
   workspace may [end its session](../matrix-slack-trial.md#what-slack-can-see).
 - Slack's tokens and the message text are readable in the volume.
-- A CAPTCHA or a workspace that requires single sign-on stops the automatic
-  sign-in. The owner is told and decides what to do.
+- A workspace that requires single sign-on stops the automatic sign-in. The
+  owner is told and decides what to do. A CAPTCHA waits until the owner has
+  solved it.
 - infra's Cloudflare token needs `Connectivity Directory Admin`, which covers
   every tunnel of the account. Creating and rotating the service token probably
   works with the permissions it has.
