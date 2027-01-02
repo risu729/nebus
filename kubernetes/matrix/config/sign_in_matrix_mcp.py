@@ -77,3 +77,15 @@ if url := os.environ.get("PUSH_URL"):
             },
         },
     )
+
+# Once: LINE's bridge made these three again with a longer history and forgot the old
+# ones, so nothing sent there would reach LINE. The next change of this file removes this.
+OLD = {
+    "!5x51qFdXaqm5d_q1C9UecyKsGYrJl3SsxortIrOJvwY",
+    "!gpisilUM8yx1roT07O9ZALu8Vy-1JMl8jSRxDwSew14",
+    "!oHkCXv-d3KKhWIgCfWjLgLNBDd_cVnUXu0UCcyxGv0Y",
+}
+joined = matrix.get("/joined_rooms").raise_for_status().json()["joined_rooms"]
+for room in OLD.intersection(joined):
+    post(f"/rooms/{room}/leave", {})
+    post(f"/rooms/{room}/forget", {})

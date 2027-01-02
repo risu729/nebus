@@ -33,7 +33,6 @@ configMapGenerator:
       - config/warp-resolv.conf
       - config/first-start.sh
       - config/filter_pushes.py
-      - config/import_again.py
       - config/snapshot.py
       - config/upload.sh
     envs:
