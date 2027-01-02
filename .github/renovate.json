@@ -85,6 +85,11 @@
       "groupName": "Piraeus"
     },
     {
+      "description": "The build of the LINE bridge is no required check, so GitHub would merge without it. Renovate itself waits for every check.",
+      "matchPackageNames": ["https://github.com/beeper/line"],
+      "platformAutomerge": false
+    },
+    {
       "description": "The Flux manager already handles the runner image embedded in these HelmReleases.",
       "matchManagers": ["kubernetes"],
       "matchFileNames": [
@@ -127,6 +132,16 @@
       "matchStrings": ["version = \"(?<currentValue>[^\"]+)\"; # renovate: deb (?<depName>\\S+)"],
       "datasourceTemplate": "deb",
       "registryUrlTemplate": "https://pkg.cloudflareclient.com?suite=noble&components=main&binaryArch=amd64"
+    },
+    {
+      "description": "The commit of the LINE bridge that our image is built from. The merge builds a new image, and its digest then gets a PR under kubernetes/, which is reviewed (docs/matrix.md).",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/matrix-line\\.yml$/"],
+      "matchStrings": ["LINE_COMMIT: (?<currentDigest>[0-9a-f]{40})"],
+      "depNameTemplate": "beeper/line",
+      "packageNameTemplate": "https://github.com/beeper/line",
+      "currentValueTemplate": "main",
+      "datasourceTemplate": "git-refs"
     },
     {
       "description": "Read patch candidates from the Cluster document of the Omni template.",
