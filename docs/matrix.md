@@ -565,8 +565,8 @@ JST).
    2027-01-02 at 07:45 UTC (16:45 JST). LinkedIn took the saved password and
    wanted one confirmation by the owner, at 08:54 UTC (17:54 JST). LINE followed
    at 08:55 UTC with the QR code on the Worker's page.
-7. In progress: the [filter](#new-messages), with every service in `PUSH_PAUSED`
-   until it runs.
+7. Done: the [filter](#new-messages). After its first start `PUSH_PAUSED` was
+   emptied, so that all three services notify.
 
 ### First start
 
