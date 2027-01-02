@@ -271,6 +271,70 @@ spec:
             - name: tmp
               mountPath: /tmp
               subPath: account
+        # These two act once, for the longer history. The next change removes
+        # them.
+        - name: import-line-again
+          image: >-
+            docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+          command:
+            - python
+            - -I
+            - -B
+            - /config/import_again.py
+            - line
+          securityContext:
+            runAsUser: 1005
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ephemeral-storage: 16Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: bridge/line
+            - name: config
+              mountPath: /config
+        - name: import-linkedin-again
+          image: >-
+            docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+          command:
+            - python
+            - -I
+            - -B
+            - /config/import_again.py
+            - linkedin
+          securityContext:
+            runAsUser: 1004
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ephemeral-storage: 16Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: bridge/linkedin
+            - name: config
+              mountPath: /config
       containers:
         - name: tuwunel
           image: >-

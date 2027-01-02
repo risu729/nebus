@@ -2,8 +2,8 @@
 
 Recorded on 2027-01-01 at the owner's request (17:59 UTC (2027-01-02 02:59
 JST)). It covers the [chat services through Matrix](matrix.md). Read in the
-source code and our settings. Only the note on the search comes from a real
-account, on 2027-01-02. For the rest nothing was run.
+source code and our settings. Only the notes on the search and on how far back
+LINE goes come from real accounts, on 2027-01-02. For the rest nothing was run.
 
 | Part | Version |
 | --- | --- |
@@ -84,10 +84,12 @@ none.
 
 - **Attachments** are saved automatically up to 24 MiB, Tuwunel's default
   `max_request_size`.
-- **History** starts with the last 50 messages of each chat. Older ones cannot
-  be fetched later, because that part of the library works only with Beeper's
-  server. LinkedIn's bridge creates only the 10 newest chats at first
-  (`sync.create_limit`).
+- **History** starts with the last messages of each chat: 50 in Slack, up to
+  1,000 in LINE and LinkedIn (`max_initial_messages`; owner, 2027-01-02 09:59
+  UTC (18:59 JST)). Older ones cannot be fetched later, because that part of the
+  library works only with Beeper's server. A higher number needs a new room.
+  On 2027-01-02 LINE returned nothing older than about two weeks, so chats
+  without a message since then are empty.
 - **The search misses most Japanese words.** Tuwunel
   [splits a text](https://github.com/matrix-construct/tuwunel/blob/v2.1.1/src/service/rooms/search/mod.rs#L341)
   only at characters that are neither letters nor digits, finds only whole
