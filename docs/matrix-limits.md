@@ -2,7 +2,8 @@
 
 Recorded on 2027-01-01 at the owner's request (17:59 UTC (2027-01-02 02:59
 JST)). It covers the [chat services through Matrix](matrix.md). Read in the
-source code and our settings. Nothing was run and no real account was used.
+source code and our settings. Only the note on the search comes from a real
+account, on 2027-01-02. For the rest nothing was run.
 
 | Part | Version |
 | --- | --- |
@@ -91,7 +92,7 @@ none.
   server. LinkedIn's bridge creates only the 10 newest chats at first
   (`sync.create_limit`).
 - **The search misses most Japanese words.** Tuwunel
-  [splits a text](https://github.com/matrix-construct/tuwunel/blob/v2.1.1/src/service/rooms/search/mod.rs#L343)
+  [splits a text](https://github.com/matrix-construct/tuwunel/blob/v2.1.1/src/service/rooms/search/mod.rs#L341)
   only at characters that are neither letters nor digits, finds only whole
   pieces and leaves out those over 50 bytes, about 16 Japanese characters. Seen
   on 2027-01-02: a word at the start of a short message was not found. The
