@@ -32,6 +32,7 @@ configMapGenerator:
       - config/line.yaml
       - config/warp-resolv.conf
       - config/first-start.sh
+      - config/filter_pushes.py
       - config/snapshot.py
       - config/upload.sh
     envs:

@@ -15,6 +15,32 @@ appservice_dir = "/appservices"
 timeout = 10
 retry_backoff_limit = 300
 
+# Where Tuwunel sends no notification, by default every private address. This
+# leaves out 127.0.0.0/8, because push-filter listens there.
+[global.network.http]
+ip_range_denylist = [
+  "0.0.0.0/8",
+  "10.0.0.0/8",
+  "100.64.0.0/10",
+  "169.254.0.0/16",
+  "172.16.0.0/12",
+  "192.0.0.0/24",
+  "192.0.2.0/24",
+  "192.88.99.0/24",
+  "192.168.0.0/16",
+  "198.18.0.0/15",
+  "198.51.100.0/24",
+  "203.0.113.0/24",
+  "224.0.0.0/4",
+  "::/128",
+  "::1/128",
+  "2001:db8::/32",
+  "fc00::/7",
+  "fe80::/10",
+  "fec0::/10",
+  "ff00::/8",
+]
+
 [global.registration]
 grant_admin_to_first_user = false
 

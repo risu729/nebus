@@ -1,5 +1,5 @@
 # Sign in to Matrix for serve_matrix_mcp.py and save the token, and have Tuwunel tell
-# tayori about new messages. Runs before it, so that the password stays out of the
+# push-filter about new messages. Runs before it, so that the password stays out of the
 # container that takes requests from outside.
 import os
 from pathlib import Path
@@ -48,8 +48,7 @@ if url := os.environ.get("PUSH_URL"):
         "/pushrules/global/override/.m.rule.suppress_notices/enabled",
         json={"enabled": False},
     ).raise_for_status()
-    # Tuwunel does not know which messages are old. This keeps the first history of
-    # an account quiet while the other services go on.
+    # This keeps every message of a service quiet while the other services go on.
     paused = {f"paused-{name}": name for name in os.environ["PUSH_PAUSED"].split()}
     rules = "/pushrules/global/override"
     for rule, name in paused.items():
