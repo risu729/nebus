@@ -13,9 +13,13 @@ resources:
   - server.yaml
   - matrix-mcp.yaml
   - matrix.sops.yaml
+  - matrix-linkedin.sops.yaml
+  - matrix-line.sops.yaml
   - backup-key.sops.yaml
   - nebus-matrix-backup-write.sops.yaml
   - nebus-matrix-sign-in.sops.yaml
+  - nebus-matrix-sign-in-linkedin.sops.yaml
+  - nebus-matrix-sign-in-line.sops.yaml
   - nebus-matrix-warp.sops.yaml
 # Changing a file here restarts the pod that uses it.
 configMapGenerator:
@@ -24,6 +28,8 @@ configMapGenerator:
     files:
       - config/tuwunel.toml
       - config/slack.yaml
+      - config/linkedin.yaml
+      - config/line.yaml
       - config/warp-resolv.conf
       - config/first-start.sh
       - config/snapshot.py

@@ -82,8 +82,8 @@ How a bridge and the Worker reach each other:
 - **Namespace.** The WARP client needs more rights than Restricted or Baseline
   allow, so the namespace is Privileged and an admission policy requires
   Restricted of every other container.
-- **Order.** Slack, LINE, LinkedIn. Each sign-in to a real account is approved
-  on its own, including whether agents may write there.
+- **Order.** Slack, then LinkedIn and LINE together (owner, 2027-01-02 07:45 UTC
+  (16:45 JST)). The owner approves each new service.
 
 [Chat services through Matrix](../matrix.md) holds the settings.
 

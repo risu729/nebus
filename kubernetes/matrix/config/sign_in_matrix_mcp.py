@@ -48,6 +48,19 @@ if url := os.environ.get("PUSH_URL"):
         "/pushrules/global/override/.m.rule.suppress_notices/enabled",
         json={"enabled": False},
     ).raise_for_status()
+    # Tuwunel does not know which messages are old. This keeps the first history of
+    # an account quiet while the other services go on.
+    paused = {f"paused-{name}": name for name in os.environ["PUSH_PAUSED"].split()}
+    rules = "/pushrules/global/override"
+    for rule, name in paused.items():
+        condition = {"kind": "event_match", "key": "sender", "pattern": f"@{name}*"}
+        matrix.put(
+            f"{rules}/{rule}", json={"actions": [], "conditions": [condition]}
+        ).raise_for_status()
+    existing = matrix.get("/pushrules/").raise_for_status().json()["global"]
+    for rule in (item["rule_id"] for item in existing["override"]):
+        if rule.startswith("paused-") and rule not in paused:
+            matrix.delete(f"{rules}/{rule}").raise_for_status()
     post(
         "/pushers/set",
         {

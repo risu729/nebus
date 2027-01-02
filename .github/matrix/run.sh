@@ -165,7 +165,7 @@ matrix_mcp() {
 sign_in_matrix_mcp() {
 	matrix_mcp --rm --env MATRIX_URL=http://pod.test:8008 --env MATRIX_USER=owner \
 		--env MATRIX_PASSWORD_FILE=/work/owner-password --env PUSH_KEY_FILE=/work/push-key \
-		--env "PUSH_URL=$1" --entrypoint python \
+		--env "PUSH_URL=$1" --env PUSH_PAUSED= --entrypoint python \
 		"${mcp}" /work/sign_in_matrix_mcp.py
 }
 serve_matrix_mcp() {

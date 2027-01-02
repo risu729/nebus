@@ -142,12 +142,31 @@ const backup = [
 ];
 assert.deepEqual(secrets, {
   "matrix/first-start": backup,
-  "matrix/account": ["matrix/owner-password", "matrix/registration.yaml"],
-  "matrix/tuwunel": ["matrix/registration.yaml"],
+  "matrix/account": [
+    "matrix-line/registration.yaml",
+    "matrix-linkedin/registration.yaml",
+    "matrix/owner-password",
+    "matrix/registration.yaml",
+  ],
+  "matrix/tuwunel": [
+    "matrix-line/registration.yaml",
+    "matrix-linkedin/registration.yaml",
+    "matrix/registration.yaml",
+  ],
   "matrix/slack": [
     "matrix/as-token",
     "matrix/hs-token",
     "nebus-matrix-sign-in/slack-shared-secret",
+  ],
+  "matrix/linkedin": [
+    "matrix-linkedin/as-token",
+    "matrix-linkedin/hs-token",
+    "nebus-matrix-sign-in-linkedin/linkedin-shared-secret",
+  ],
+  "matrix/line": [
+    "matrix-line/as-token",
+    "matrix-line/hs-token",
+    "nebus-matrix-sign-in-line/line-shared-secret",
   ],
   "matrix/warp": ["nebus-matrix-warp/mdm.xml"],
   "matrix/upload": backup,
@@ -220,6 +239,9 @@ for (const { name } of bridges) {
   assert.equal(bridge.logging.min_level, "warn");
 }
 assert.equal(reports.size, 1, "One Worker takes all reports");
+// The sign-in Worker uses only this way. With the other one, the bridge stores a password
+// without encryption.
+assert.equal(Bun.YAML.parse(config["line.yaml"]).network.qr_login, true);
 assert.equal(new Set(ports).size, bridges.length, "Each bridge needs a port of its own");
 assert.deepEqual(
   find("Service", "matrix").spec.ports.map(({ port }) => port),
@@ -267,6 +289,10 @@ const web = (hosts) => ({ toFQDNs: names(hosts), toPorts: toPorts(443) });
 const value = (containers, name) =>
   containers.flatMap((c) => c.env ?? []).find((e) => e.name === name).value;
 const host = (url) => new URL(url).hostname;
+
+// A misspelled name would let a whole history notify.
+const paused = value(mcp.spec.template.spec.initContainers, "PUSH_PAUSED").split(" ");
+assert.ok(paused.every((name) => !name || bridges.some((bridge) => bridge.name === name)));
 
 assert.equal(count("CiliumNetworkPolicy"), 3);
 assert.deepEqual(find("CiliumNetworkPolicy", "default").spec, {

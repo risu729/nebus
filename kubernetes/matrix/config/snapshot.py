@@ -18,7 +18,7 @@ SNAPSHOTS = VOLUME / "snapshots"
 DAY = 24 * 60 * 60
 NAME = "%Y%m%dT%H%M%SZ"
 # check-matrix.js compares it with the containers.
-BRIDGES = ("slack",)
+BRIDGES = ("slack", "linkedin", "line")
 
 
 def copy_bridge(name, target):

@@ -14,9 +14,6 @@ account, on 2027-01-02. For the rest nothing was run.
 | [matrix-mcp](https://github.com/mindroom-ai/matrix-mcp/tree/v0.13.1) | 0.13.1, and the [changes](https://github.com/mindroom-ai/matrix-mcp/compare/v0.13.1...v0.13.2) up to 0.13.2, which add and remove no tool |
 | [Tuwunel](https://github.com/matrix-construct/tuwunel/tree/v2.1.1) | 2.1.1 |
 
-LINE and LinkedIn have no settings file yet. For them this page assumes the same
-settings as [Slack's](../kubernetes/matrix/config/slack.yaml).
-
 All three bridges have code for reading, sending, replying and adding a
 reaction, and matrix-mcp has the tools. For the functions below, a bridge has
 the code but an agent cannot use it. There are three reasons.

@@ -32,6 +32,10 @@ spec:
         - ports:
             - port: '29335'
               protocol: TCP
+            - port: '29341'
+              protocol: TCP
+            - port: '29322'
+              protocol: TCP
           rules:
             http:
               - method: POST

@@ -1,0 +1,29 @@
+# The settings that slack.yaml has too are explained there.
+env_config_prefix: BRIDGE_
+bridge:
+  permissions:
+    '@owner:matrix.risunosu.com':
+      send_events: true
+      commands: false
+      login: true
+      double_puppet: true
+database:
+  type: sqlite3-fk-wal
+  uri: file:/data/linkedin.db?_txlock=immediate
+homeserver:
+  address: http://127.0.0.1:8008
+  domain: matrix.risunosu.com
+  status_endpoint: https://aikagi.takuk.me/report/linkedin
+appservice:
+  address: http://127.0.0.1:29341
+  hostname: 0.0.0.0
+  port: 29341
+provisioning:
+  allow_matrix_auth: false
+backfill:
+  enabled: true
+logging:
+  min_level: warn
+  writers:
+    - type: stdout
+      format: json
