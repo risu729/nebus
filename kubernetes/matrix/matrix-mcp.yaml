@@ -64,7 +64,7 @@ spec:
             # before an account of it is added, because each message of the
             # history would cause one (docs/matrix.md#new-messages).
             - name: PUSH_PAUSED
-              value: linkedin line
+              value: linkedin line slack
             - name: PUSH_KEY_FILE
               value: /password/push-key
             - name: XDG_CONFIG_HOME
