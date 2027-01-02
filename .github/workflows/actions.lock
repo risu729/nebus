@@ -22,6 +22,7 @@ workflows:
     '.github/workflows/isolation-check.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.9.0'
+    '.github/workflows/matrix-line.yml': []
     '.github/workflows/mise-audit.yml':
         - 'actions/checkout@v7.0.1'
         - 'github/codeql-action@v4.39.7'

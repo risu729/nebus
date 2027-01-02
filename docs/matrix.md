@@ -417,6 +417,31 @@ copies would replace the good ones after four days. Decide in a PR:
 An existing volume is never overwritten. To go back to an older copy, delete the
 claim first.
 
+### Images
+
+Renovate opens a PR for each new image, and the
+[daily review](delivery.md) merges it. Most images come from their projects. A
+merge restarts the whole pod, for about a minute.
+
+Nobody publishes the LINE bridge for arm64, so
+[a workflow](../.github/workflows/matrix-line.yml) builds
+`ghcr.io/risu729/matrix-line` from the project's own
+[Dockerfile](https://github.com/beeper/line/blob/79f9254/Dockerfile) and a
+pinned commit (owner, 2027-01-02 07:49 UTC (16:49 JST)):
+
+1. Renovate moves the commit in the workflow to the newest one of `main`,
+   because the newest release, of May 2026, is far behind it. This merges by
+   itself if the image builds and the binary runs.
+2. The merge builds the image again and pushes it. Nothing in the cluster
+   changes yet.
+3. Renovate opens a PR with the new digest. The image's label
+   `org.opencontainers.image.revision` names the commit, so the review can read
+   what changed in the bridge.
+
+The image also holds Alpine packages such as FFmpeg, which opens files that
+others send. They are updated with each build. If the project stands still, run
+the workflow by hand to get newer ones.
+
 ### CPU and memory
 
 Measured in the [trial](matrix-slack-trial.md#second-trial) on x86, not on this
@@ -461,11 +486,9 @@ configuration, its names in the Gateway rule, and more in the quota.
 What it needs from the vault or from fumi is released there. matrix-mcp and the
 page stay as they are.
 
-- **LINE** has no published image that was found, so an arm64 image has to be
-  built from its
-  [Dockerfile](https://github.com/beeper/line/blob/8391c3b/Dockerfile) and kept
-  up to date. Set `network.qr_login: true`. A sign-in with email and password is
-  not used, because the bridge would store the password without encryption.
+- **LINE** has [an image of our own](#images). Set `network.qr_login: true`. A
+  sign-in with email and password is not used, because the bridge would store
+  the password without encryption.
 - **LinkedIn** has an image for arm64.
 
 ## Changes in other repositories

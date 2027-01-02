@@ -56,6 +56,10 @@ merges deploy is in [infrastructure](infrastructure.md) (`oci/`),
   [disposable replicated volume](vaultwarden.md#storage-check) on one node and
   reads it on another, then restores the Vaultwarden backup, on manual dispatch
   from `main`.
+- [LINE bridge image](../.github/workflows/matrix-line.yml) builds the image of
+  the [LINE bridge](matrix.md#images) for arm64 when its commit changes. On a PR
+  it only builds. On `main` it also pushes to GHCR, and only that job may write
+  packages.
 
 Every workflow starts with `permissions: {}` and grants each job only what it
 needs; actions are referenced by release tag, `.github/workflows/actions.lock`

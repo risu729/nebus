@@ -1,0 +1,73 @@
+# Build the LINE bridge for arm64, which nobody else does (docs/matrix.md).
+name: LINE bridge image
+
+'on':
+  pull_request:
+    paths:
+      - .github/workflows/matrix-line.yml
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/matrix-line.yml
+  workflow_dispatch: {}
+
+concurrency:
+  group: matrix-line-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/risu729/matrix-line
+  # Renovate moves it to the newest commit of the branch main.
+  LINE_COMMIT: 79f9254ce926db26115ecc7d32521f94bcaa15d3
+
+jobs:
+  check:
+    name: Build the image
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    permissions: {}
+    steps:
+      - name: Build
+        run: >-
+          docker build --tag "${IMAGE}"
+          "https://github.com/beeper/line.git#${LINE_COMMIT}"
+      - name: Run the binary with the rights it has in the cluster
+        run: >-
+          docker run --rm --user 1005:2000 --read-only --cap-drop ALL
+          "${IMAGE}" matrix-line --version
+
+  publish:
+    name: Build and publish the image
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    permissions:
+      packages: write  # Push the image.
+    steps:
+      - name: Build
+        env:
+          SOURCE: https://github.com/risu729/nebus
+        run: >-
+          docker build --tag "${IMAGE}"
+          --label "org.opencontainers.image.source=${SOURCE}"
+          --label "org.opencontainers.image.revision=${LINE_COMMIT}"
+          "https://github.com/beeper/line.git#${LINE_COMMIT}"
+      - name: Run the binary with the rights it has in the cluster
+        run: >-
+          docker run --rm --user 1005:2000 --read-only --cap-drop ALL
+          "${IMAGE}" matrix-line --version
+      - name: Push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |-
+          docker login ghcr.io --username "${GITHUB_ACTOR}" \
+            --password-stdin <<<"${GH_TOKEN}"
+          docker push "${IMAGE}"

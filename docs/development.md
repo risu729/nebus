@@ -167,6 +167,9 @@ the Nix rules of [tamia](tamia.md#dependency-updates):
   Update both [ARC charts and their controller image](arc.md#activate-the-pilot)
   together. The Flux manager already reads the runner image in the
   HelmRelease, so the Kubernetes manager skips that file.
+- The commit of the [LINE bridge](matrix.md#images) automerges. The new image
+  then arrives as a PR under `kubernetes/`, which is reviewed like the others
+  there.
 - The mise version in workflows (`with.version` of mise-action) automerges
   even in the Omni, Flux, isolation and ARC workflows: it changes only the tool
   manager that installs the locked tools (owner, 2026-12-23 21:36 UTC
