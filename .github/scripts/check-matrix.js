@@ -343,5 +343,23 @@ assert.deepEqual(find("CiliumNetworkPolicy", "matrix-mcp").spec, {
     web([team]),
   ],
 });
+// Workers VPC reaches a bridge only if the other end is open as well.
+const { spec: connector } = Bun.YAML.parse(
+  await Bun.file("kubernetes/cloudflared/policy.yaml").text(),
+);
+const reached = (name) =>
+  connector.egress.filter(
+    ({ toEndpoints: [to] = [] }) =>
+      to?.matchLabels["k8s:io.kubernetes.pod.namespace"] === "matrix" &&
+      to.matchLabels["k8s:app.kubernetes.io/name"] === name,
+  );
+assert.deepEqual(
+  reached("matrix").map((rule) => rule.toPorts),
+  [toPorts(...ports)],
+);
+assert.deepEqual(
+  reached("matrix-mcp").map((rule) => rule.toPorts),
+  [toPorts(8000)],
+);
 assert.deepEqual(server.spec.template.metadata.labels, app("matrix"));
 assert.deepEqual(mcp.spec.template.metadata.labels, app("matrix-mcp"));
