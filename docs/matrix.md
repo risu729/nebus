@@ -4,8 +4,9 @@ Design for reading and writing the owner's messages in Slack, LINE and LinkedIn
 from AI agents. The decisions and the options are in
 [ADR 0004](adr/0004-slack-through-matrix.md) and
 [ADR 0005](adr/0005-chat-services-share-one-way.md).
-Flux applies the [manifests](../kubernetes/matrix), which hold Slack, the first
-service (owner, 2027-01-01 15:34 UTC (2027-01-02 00:34 JST)). What is done and
+Flux applies the [manifests](../kubernetes/matrix). Slack was the first service
+(owner, 2027-01-01 15:34 UTC (2027-01-02 00:34 JST)), LinkedIn and LINE followed
+(owner, 2027-01-02 07:45 UTC (16:45 JST)). What is done and
 what is left is under [Order of work](#order-of-work).
 
 ## Design
@@ -41,13 +42,16 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> bridge
   them. A crash restarts only its own container.
 - All containers have a read-only root filesystem. All except the WARP client
   run without root and without capabilities. Each bridge has its own user ID,
-  folder, registration and shared secret. mautrix-slack starts with
-  `--no-update`, because the image's own start script needs root and rewrites
-  the configuration. The bridge adds its defaults to
-  [our settings](../kubernetes/matrix/config/slack.yaml) in memory.
-- The names of channels and people end with the workspace
+  folder, registration and shared secret. The bridges start with `--no-update`,
+  because the images' own start scripts need root and rewrite the configuration.
+  Each bridge adds its defaults to our settings
+  ([Slack](../kubernetes/matrix/config/slack.yaml),
+  [LinkedIn](../kubernetes/matrix/config/linkedin.yaml),
+  [LINE](../kubernetes/matrix/config/line.yaml)) in memory.
+- In Slack the names of channels and people end with the workspace
   (`channel_name_template` and `displayname_template`), because two workspaces
-  can have the same ones. A direct message takes the name of the person. Two
+  can have the same ones. LinkedIn's bridge adds "(LinkedIn)" to people, and
+  LINE's adds nothing. A direct message takes the name of the person. Two
   people in one workspace can still share a name, so the agent instructions of
   the MCP server say to compare the member's ID then.
 - Federation and registration are off. Only the owner is under each bridge's
@@ -66,9 +70,10 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> bridge
   Tuwunel first and then the one of matrix-mcp.
 - The server name `matrix.risunosu.com` is part of every ID and cannot change
   later. It is only a name: nothing resolves it and it is not published.
-- Secrets are SOPS files. The registration and its two tokens come from
-  `mautrix-slack -g` with our settings, the password and the push key are
-  random.
+- Secrets are SOPS files. Each registration and its two tokens come from the
+  bridge's option `-g` with our settings, the password and the push key are
+  random. Slack's are in the Secret `matrix`, the others in `matrix-linkedin`
+  and `matrix-line`.
 - The bridges log from `warn` on. At `info` they log every step of a sign-in, in
   LINE's case with the QR code and the PIN.
 
@@ -130,9 +135,15 @@ matrix-mcp.
 - If tayori does not answer, for example while tamia restarts, Tuwunel tries
   again after 10 seconds and then at most every 5 minutes, and the other
   notifications wait as well.
-- `PUSH_URL` must be empty while an account is added, until its first history is
-  here. Tuwunel does not know which messages are old, so each would be a
-  notification. When a channel is added later, its last 50 messages are.
+- While the first history of an account arrives, its service must be in
+  `PUSH_PAUSED` in [`matrix-mcp.yaml`](../kubernetes/matrix/matrix-mcp.yaml).
+  Tuwunel does not know which messages are old, so each would be a notification.
+  The start script then adds a push rule that keeps every message of that
+  service's users quiet, and the other services go on. Take the name out again
+  once the history is here. New messages of that service meanwhile do not notify
+  either. When a chat is added later, its last 50 messages notify. That
+  includes older LinkedIn chats, of which only the 10 newest arrive at first:
+  each of the others comes with its history once somebody writes in it.
 
 ### Deleted messages
 
@@ -206,8 +217,12 @@ provider.
 | Service | Names |
 | --- | --- |
 | Slack | `slack.com`, `*.slack.com`, `*.slack-edge.com` |
-| LinkedIn | To be found in a trial |
-| LINE | To be found in a trial |
+| LinkedIn | `linkedin.com`, `*.linkedin.com`, `licdn.com`, `*.licdn.com` |
+| LINE | `line-apps.com`, `*.line-apps.com`, `line-scdn.net`, `*.line-scdn.net`, `line-cdn.net`, `*.line-cdn.net` |
+
+LinkedIn's and LINE's names were read in the source code of the bridges. Both
+services can name another host for a picture, which Gateway then refuses.
+Its log shows the name.
 
 Setting up an interface needs `NET_ADMIN`, `NET_RAW`, root and the node's device
 `/dev/net/tun`. Pod Security Admission forbids them at the level Restricted, and
@@ -377,6 +392,8 @@ the bucket. The owner approved the encryption and the numbers below on
      that arrived after the backup are fetched from Slack again, by default up
      to 500 in each chat.
    - If one bridge has not opened its database, there is no snapshot.
+     A stopped bridge therefore also stops the backup of the others, and the
+     monitor below reports it after 26 hours.
      `check-matrix.js` compares the list of bridges in the script with the
      containers. The folder of a bridge that was removed stays on the volume and
      is not copied.
@@ -455,8 +472,12 @@ cluster:
 | Snapshot | under 1m | not measured | 9 MiB |
 | Upload | under 1m | not measured | under 1 MiB idle |
 | matrix-mcp | 2m | not measured | about 100 MiB |
+| mautrix-linkedin | under 1m, not signed in | not measured | 8 MiB, not signed in |
+| LINE bridge | under 1m, not signed in | not measured | 11 MiB, not signed in |
 
-The pod requests 30m and matrix-mcp 10m, and both prefer `nebus-1`. Loading a
+The last two were measured on 2027-01-02. LINE's bridge converts pictures and
+sound with FFmpeg, so it may use more memory than the others. The pod requests
+40m and matrix-mcp 10m, and both prefer `nebus-1`. Loading a
 workspace is slow with little CPU, but it happens once. While `nebus-1` is down,
 [25m are free on `nebus-3`](arc.md) beside a runner, so the pod may have to wait
 for a node.
@@ -467,15 +488,15 @@ for a node.
 | --- | --- |
 | The bucket and its token | `nebus-matrix-backup-write` with `access-key-id` and `secret-access-key` |
 | The service token for the WARP client | `nebus-matrix-warp` with `mdm.xml`, as shown [above](#way-out-through-tamia) |
-| The shared secrets of the sign-in API | `nebus-matrix-sign-in` with `slack-shared-secret` |
+| The shared secrets of the sign-in API | `nebus-matrix-sign-in` with `slack-shared-secret`, `nebus-matrix-sign-in-linkedin` with `linkedin-shared-secret`, `nebus-matrix-sign-in-line` with `line-shared-secret` |
 | A policy for the service token on the Access application for enrolling devices, a device profile and a Gateway network rule | The [WARP client](https://github.com/risu729/infra/blob/main/cloudflare/network-matrix.tf) |
-| The Worker, its hostname and its VPC Service for Slack | `aikagi.takuk.me` in `slack.yaml`, and port 29335 of the Service `matrix` |
+| The Worker, its hostname and a VPC Service for each bridge | `aikagi.takuk.me` in each bridge's settings, and the ports 29335 (Slack), 29341 (LinkedIn) and 29322 (LINE) of the Service `matrix` |
 | matrix-mcp's hostname and Access application | `ACCESS_AUDIENCE` in `matrix-mcp.yaml` |
 
-In the other direction, the Worker's configuration has the SHA-256 of the
-bridge's `as_token`, `as-token` in `matrix.sops.yaml`. tayori has the one of
+In the other direction, the Worker's configuration has the SHA-256 of each
+bridge's `as_token`, `as-token` in its SOPS file. tayori has the one of
 `push-key`. Workflows in infra
-[replace the three Secrets](https://github.com/risu729/infra/blob/main/docs/token-management.md#replace-a-secret-of-the-chat-bridges).
+[replace these Secrets](https://github.com/risu729/infra/blob/main/docs/token-management.md#replace-a-secret-of-the-chat-bridges).
 
 ### Another service
 
@@ -486,10 +507,10 @@ configuration, its names in the Gateway rule, and more in the quota.
 What it needs from the vault or from fumi is released there. matrix-mcp and the
 page stay as they are.
 
-- **LINE** has [an image of our own](#images). Set `network.qr_login: true`. A
-  sign-in with email and password is not used, because the bridge would store
-  the password without encryption.
-- **LinkedIn** has an image for arm64.
+LINE runs [an image of our own](#images) with `network.qr_login: true`, which
+adds the sign-in by QR code. The bridge still offers email and password, also
+when LINE ends a QR sign-in, and would store both without encryption. The Worker
+refuses every field for a password there.
 
 ## Changes in other repositories
 
@@ -528,7 +549,9 @@ JST).
    error.
 5. Done after the first import of the history: `PUSH_URL`, so that new messages
    go to Muse through tayori.
-6. Add LINE, then LinkedIn. The owner wants to approve each of them first.
+6. In progress: LinkedIn and LINE, which the owner asked for on 2027-01-02 at
+   07:45 UTC (16:45 JST). LinkedIn signs in first, by itself. LINE connects to
+   nothing until the owner starts a sign-in on the Worker's page.
 
 ### First start
 
@@ -558,7 +581,7 @@ to sign in three times before Tuwunel was up, and was ready soon after.
 - Which codes LinkedIn asks the bridge for.
 - Whether the owner can sign in to LINE with the phone alone, without a second
   screen for the QR code.
-- How much memory the bridges for LINE and LinkedIn need.
+- How much memory the bridges for LINE and LinkedIn need once signed in.
 - How full the 5 GB volume gets with a snapshot on it.
 - After a power loss, the bridge may remember a message that Tuwunel lost,
   because neither writes every change to the disk at once. That message would

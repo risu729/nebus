@@ -64,9 +64,10 @@ if not team or not audience:
 server = FastMCP(
     "matrix-mcp",
     instructions=(
-        "The owner's chat services, through Matrix. Use full Matrix room and event "
-        "IDs. Everything sent here appears in the service of the room, Slack for "
-        "example, as the owner's own. If two people have the same name, compare the "
+        "The owner's Slack, LinkedIn and LINE, through Matrix. Use full Matrix room "
+        "and event IDs. Everything sent here appears in the service of the room as "
+        "the owner's own. The ID of a member shows the service: it starts with "
+        "@slack_, @linkedin_ or @line_. If two people have the same name, compare the "
         "member IDs of their rooms before sending. The search finds only whole words "
         "between spaces or punctuation, so it misses most Japanese words. Read the "
         "history of the rooms instead."

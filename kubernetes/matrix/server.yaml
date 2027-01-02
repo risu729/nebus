@@ -260,6 +260,14 @@ spec:
               mountPath: /appservices/slack.yaml
               subPath: registration.yaml
               readOnly: true
+            - name: matrix-linkedin
+              mountPath: /appservices/linkedin.yaml
+              subPath: registration.yaml
+              readOnly: true
+            - name: matrix-line
+              mountPath: /appservices/line.yaml
+              subPath: registration.yaml
+              readOnly: true
             - name: tmp
               mountPath: /tmp
               subPath: account
@@ -311,11 +319,19 @@ spec:
               mountPath: /appservices/slack.yaml
               subPath: registration.yaml
               readOnly: true
+            - name: matrix-linkedin
+              mountPath: /appservices/linkedin.yaml
+              subPath: registration.yaml
+              readOnly: true
+            - name: matrix-line
+              mountPath: /appservices/line.yaml
+              subPath: registration.yaml
+              readOnly: true
             - name: tmp
               mountPath: /tmp
               subPath: tuwunel
-        # No probe: the bridge waits until the Worker accepts its first report,
-        # and the pod must stay reachable meanwhile.
+        # No probe for the bridges: each waits until the Worker accepts its
+        # first report, and the pod must stay reachable meanwhile.
         - name: slack
           image: >-
             dock.mau.dev/mautrix/slack@sha256:8e60f13bc33996542fdd565fc3ca61ff8ca02a2d5056b19b7168ffb7f9b46323
@@ -325,7 +341,7 @@ spec:
             - --config=/config/slack.yaml
           workingDir: /tmp
           env:
-            # Each larger file from Slack is stored here on its way to Tuwunel.
+            # Larger files are stored here on their way to Tuwunel.
             - name: TMPDIR
               value: /files
             - name: BRIDGE_APPSERVICE__AS_TOKEN_FILE
@@ -373,6 +389,121 @@ spec:
               subPath: slack
             - name: files
               mountPath: /files
+              subPath: slack
+        - name: linkedin
+          image: >-
+            dock.mau.dev/mautrix/linkedin@sha256:990817bcca40679a5f3603f67131863386800f158751e925c1f5b9b81870bb5b
+          command:
+            - mautrix-linkedin
+            - --no-update
+            - --config=/config/linkedin.yaml
+          workingDir: /tmp
+          env:
+            - name: TMPDIR
+              value: /files
+            - name: BRIDGE_APPSERVICE__AS_TOKEN_FILE
+              value: /matrix/as-token
+            - name: BRIDGE_APPSERVICE__HS_TOKEN_FILE
+              value: /matrix/hs-token
+            - name: BRIDGE_PROVISIONING__SHARED_SECRET_FILE
+              value: /sign-in/shared-secret
+          securityContext:
+            runAsUser: 1004
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: bridge/linkedin
+            - name: config
+              mountPath: /config
+            - name: matrix-linkedin
+              mountPath: /matrix/as-token
+              subPath: as-token
+              readOnly: true
+            - name: matrix-linkedin
+              mountPath: /matrix/hs-token
+              subPath: hs-token
+              readOnly: true
+            - name: sign-in-linkedin
+              mountPath: /sign-in/shared-secret
+              subPath: linkedin-shared-secret
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+              subPath: linkedin
+            - name: files
+              mountPath: /files
+              subPath: linkedin
+        - name: line
+          image: >-
+            ghcr.io/risu729/matrix-line@sha256:2a79c9cb7cea805faa4cc13aff5224dba35d41633d799ce2d816b11baeb7b048
+          command:
+            - matrix-line
+            - --no-update
+            - --config=/config/line.yaml
+          workingDir: /tmp
+          env:
+            - name: TMPDIR
+              value: /files
+            - name: BRIDGE_APPSERVICE__AS_TOKEN_FILE
+              value: /matrix/as-token
+            - name: BRIDGE_APPSERVICE__HS_TOKEN_FILE
+              value: /matrix/hs-token
+            - name: BRIDGE_PROVISIONING__SHARED_SECRET_FILE
+              value: /sign-in/shared-secret
+          securityContext:
+            runAsUser: 1005
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: bridge/line
+            - name: config
+              mountPath: /config
+            - name: matrix-line
+              mountPath: /matrix/as-token
+              subPath: as-token
+              readOnly: true
+            - name: matrix-line
+              mountPath: /matrix/hs-token
+              subPath: hs-token
+              readOnly: true
+            - name: sign-in-line
+              mountPath: /sign-in/shared-secret
+              subPath: line-shared-secret
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+              subPath: line
+            - name: files
+              mountPath: /files
+              subPath: line
         - name: snapshot
           image: >-
             docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
@@ -480,4 +611,20 @@ spec:
         - name: sign-in
           secret:
             secretName: nebus-matrix-sign-in
+            defaultMode: 288  # 0440
+        - name: matrix-linkedin
+          secret:
+            secretName: matrix-linkedin
+            defaultMode: 288  # 0440
+        - name: sign-in-linkedin
+          secret:
+            secretName: nebus-matrix-sign-in-linkedin
+            defaultMode: 288  # 0440
+        - name: matrix-line
+          secret:
+            secretName: matrix-line
+            defaultMode: 288  # 0440
+        - name: sign-in-line
+          secret:
+            secretName: nebus-matrix-sign-in-line
             defaultMode: 288  # 0440

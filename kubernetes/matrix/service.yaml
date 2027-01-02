@@ -4,6 +4,8 @@ metadata:
   name: matrix
   namespace: matrix
 spec:
+  # One bridge that keeps crashing must not cut off the others.
+  publishNotReadyAddresses: true
   selector:
     app.kubernetes.io/name: matrix
   ports:
@@ -11,3 +13,7 @@ spec:
       port: 8008
     - name: slack
       port: 29335
+    - name: linkedin
+      port: 29341
+    - name: line
+      port: 29322
