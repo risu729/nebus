@@ -101,6 +101,8 @@ lead public hostnames such as matrix-mcp's to their Services, play no part.
 - The pod's [policy](../kubernetes/matrix/policy.yaml) lets `cloudflared` only
   `POST` to `/_matrix/provision/v3/login/` with `start`, `step` or `cancel`.
   Cilium answers 403 to everything else, such as `logout`.
+- The [connector's policy](../kubernetes/cloudflared/policy.yaml) lists the same
+  ports for the way out. Without it, a connection to a new bridge times out.
 - Each bridge accepts one shared secret of its own, because `allow_matrix_auth`
   is false. Other Workers of the account that may use the tunnel could reach the
   port too, but not without the secret.
