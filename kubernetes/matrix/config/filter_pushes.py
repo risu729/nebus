@@ -8,6 +8,7 @@ account accepts each by itself.
 
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -27,12 +28,17 @@ TOKENS = [
     path.read_text().strip() for path in sorted(Path("/tokens").glob("*/as-token"))
 ]
 LIMIT = 64 * 1024
+ID = re.compile(r"[!$][\w:.-]+")
 # Cloudflare can refuse the one that Python sends by itself.
 AGENT = {"user-agent": "matrix-push-filter"}
 
 
 def read_event(room, event):
     """The event, or None if no bot can read it."""
+    if not ID.fullmatch(room):
+        return None
+    if not ID.fullmatch(event):
+        return None
     url = f"{TUWUNEL}/{quote(room, safe='')}/event/{quote(event, safe='')}"
     for token in TOKENS:
         request = Request(url, headers=AGENT | {"authorization": f"Bearer {token}"})
