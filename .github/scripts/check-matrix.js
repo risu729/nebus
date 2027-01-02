@@ -168,6 +168,7 @@ assert.deepEqual(secrets, {
     "matrix-line/hs-token",
     "nebus-matrix-sign-in-line/line-shared-secret",
   ],
+  "matrix/push-filter": ["matrix-line/as-token", "matrix-linkedin/as-token", "matrix/as-token"],
   "matrix/warp": ["nebus-matrix-warp/mdm.xml"],
   "matrix/upload": backup,
   "matrix-mcp/sign-in": ["matrix/owner-password", "matrix/push-key"],
@@ -290,7 +291,43 @@ const value = (containers, name) =>
   containers.flatMap((c) => c.env ?? []).find((e) => e.name === name).value;
 const host = (url) => new URL(url).hostname;
 
-// A misspelled name would let a whole history notify.
+// Tuwunel tells only the filter, which passes the new messages on.
+const filter = pod.containers.filter(({ name }) => name === "push-filter");
+const [, filterPort] = /^ADDRESS = \("127\.0\.0\.1", (\d+)\)$/m.exec(config["filter_pushes.py"]);
+assert.equal(
+  value(mcp.spec.template.spec.initContainers, "PUSH_URL"),
+  `http://127.0.0.1:${filterPort}/_matrix/push/v1/notify`,
+);
+assert.match(value(filter, "PUSH_TARGET"), /^https:\/\/[^/]+\/.*\/_matrix\/push\/v1\/notify$/);
+// It reads an event with the token of the bridge that sent it.
+assert.deepEqual(
+  filter[0].volumeMounts.filter((m) => m.subPath === "as-token").map((m) => m.mountPath),
+  bridges.map(({ name }) => `/tokens/${name}/as-token`),
+);
+// Tuwunel's default without 127.0.0.0/8.
+assert.deepEqual(tuwunel.network.http.ip_range_denylist, [
+  "0.0.0.0/8",
+  "10.0.0.0/8",
+  "100.64.0.0/10",
+  "169.254.0.0/16",
+  "172.16.0.0/12",
+  "192.0.0.0/24",
+  "192.0.2.0/24",
+  "192.88.99.0/24",
+  "192.168.0.0/16",
+  "198.18.0.0/15",
+  "198.51.100.0/24",
+  "203.0.113.0/24",
+  "224.0.0.0/4",
+  "::/128",
+  "::1/128",
+  "2001:db8::/32",
+  "fc00::/7",
+  "fe80::/10",
+  "fec0::/10",
+  "ff00::/8",
+]);
+// A misspelled name would not pause anything.
 const paused = value(mcp.spec.template.spec.initContainers, "PUSH_PAUSED").split(" ");
 assert.ok(paused.every((name) => !name || bridges.some((bridge) => bridge.name === name)));
 

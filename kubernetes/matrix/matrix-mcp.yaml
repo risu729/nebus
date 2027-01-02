@@ -59,10 +59,10 @@ spec:
             - name: MATRIX_PASSWORD_FILE
               value: /password/owner-password
             - name: PUSH_URL
-              value: https://tayori.takuk.me/in/matrix/_matrix/push/v1/notify
-            # Services without notifications, separated by spaces. Add one
-            # before an account of it is added, because each message of the
-            # history would cause one (docs/matrix.md#new-messages).
+              # In Tuwunel's own pod.
+              value: http://127.0.0.1:8009/_matrix/push/v1/notify
+            # Services without any notification, separated by spaces
+            # (docs/matrix.md#new-messages).
             - name: PUSH_PAUSED
               value: linkedin line slack
             - name: PUSH_KEY_FILE

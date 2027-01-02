@@ -504,6 +504,54 @@ spec:
             - name: files
               mountPath: /files
               subPath: line
+        - name: push-filter
+          image: >-
+            docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+          command:
+            - python
+            - -I
+            - -B
+            - /config/filter_pushes.py
+          env:
+            # tayori sends it to the owner's agent. Access is not in front of
+            # this path: tayori knows the sender by the key in the request.
+            - name: PUSH_TARGET
+              value: https://tayori.takuk.me/in/matrix/_matrix/push/v1/notify
+            # An older message does not notify, also if it waited that long
+            # because a bridge or the way out was down.
+            - name: MAX_AGE_HOURS
+              value: '24'
+          securityContext:
+            runAsUser: 1006
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+              ephemeral-storage: 16Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: matrix
+              mountPath: /tokens/slack/as-token
+              subPath: as-token
+              readOnly: true
+            - name: matrix-linkedin
+              mountPath: /tokens/linkedin/as-token
+              subPath: as-token
+              readOnly: true
+            - name: matrix-line
+              mountPath: /tokens/line/as-token
+              subPath: as-token
+              readOnly: true
         - name: snapshot
           image: >-
             docker.io/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b

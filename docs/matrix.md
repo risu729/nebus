@@ -17,7 +17,7 @@ agent -> MCP Portal -> Access -> tunnel nebus -> matrix-mcp -> Tuwunel <- bridge
 
 bridge -> WARP in the pod -> tamia-exit -> tunnel tamia -> service
 backup -> R2, straight from this cluster
-Tuwunel -> WARP -> tamia-exit -> tayori -> Muse: a new message
+Tuwunel -> push-filter -> WARP -> tamia-exit -> tayori -> Muse: a new message
 
 sign-in Worker -> Workers VPC -> tunnel nebus -> bridge
   ^ bridge -> WARP -> tamia-exit: a session ended
@@ -29,11 +29,12 @@ sign-in Worker -> Workers VPC -> tunnel nebus -> bridge
 ### Pod
 
 - A StatefulSet with one replica and these containers: Tuwunel, one bridge for
-  each service, the [WARP client](#way-out-through-tamia) and
-  [two for the backup](#backup). They share one 5 GB volume of the
-  StorageClass [`replicated`](vaultwarden.md#piraeus-on-the-cluster), and each
-  container sees only its own part. Only the one that takes snapshots and the
-  one that restores a backup see all of it.
+  each service, the [filter of the notifications](#new-messages), the
+  [WARP client](#way-out-through-tamia) and [two for the backup](#backup). They
+  share one 5 GB volume of the StorageClass
+  [`replicated`](vaultwarden.md#piraeus-on-the-cluster), and each container sees
+  only its own part. Only the one that takes snapshots and the one that restores
+  a backup see all of it.
 - The bridges are in Tuwunel's pod because each message passes between the two,
   and neither is useful alone. They talk over localhost in plain HTTP, so the
   text does not leave the pod. A bridge also stores
@@ -137,15 +138,24 @@ matrix-mcp.
 - If tayori does not answer, for example while tamia restarts, Tuwunel tries
   again after 10 seconds and then at most every 5 minutes, and the other
   notifications wait as well.
-- While the first history of an account arrives, its service must be in
-  `PUSH_PAUSED` in [`matrix-mcp.yaml`](../kubernetes/matrix/matrix-mcp.yaml).
-  Tuwunel does not know which messages are old, so each would be a notification.
-  The start script then adds a push rule that keeps every message of that
-  service's users quiet, and the other services go on. Take the name out again
-  once the history is here. New messages of that service meanwhile do not notify
-  either. When a chat is added later, its last 50 messages notify. That
-  includes older LinkedIn chats, of which only the 10 newest arrive at first:
-  each of the others comes with its history once somebody writes in it.
+- Only messages of the last 24 hours go out. Tuwunel notifies for each old
+  message of a history like for a new one, and a bridge can fetch a history at
+  any start. On 2027-01-02 at 08:46 UTC (17:46 JST) that sent 159 old messages:
+  two channels had got no history at the sign-in. The owner wants the whole
+  history in Matrix and the filter in front of Muse (2027-01-02 08:59 UTC (17:59
+  JST)). So Tuwunel tells only the container
+  [`push-filter`](../kubernetes/matrix/config/filter_pushes.py) in its own pod.
+  It reads the event with a bridge's token, drops old messages and invitations,
+  and passes the rest on unchanged. If tayori or Tuwunel does not answer, it
+  says so to Tuwunel, which tries again. After an outage of more than a day the
+  messages of its first hours do not notify any more.
+- Tuwunel refuses to notify a private address. Its
+  [settings](../kubernetes/matrix/config/tuwunel.toml) therefore repeat its
+  default list without `127.0.0.0/8`.
+- `PUSH_PAUSED` in [`matrix-mcp.yaml`](../kubernetes/matrix/matrix-mcp.yaml)
+  names services without any notification, separated by spaces. The start script
+  adds a push rule for each that keeps every message of that service's users
+  quiet, also new ones.
 
 ### Deleted messages
 
@@ -479,7 +489,7 @@ cluster:
 
 The last two were measured on 2027-01-02. LINE's bridge converts pictures and
 sound with FFmpeg, so it may use more memory than the others. The pod requests
-40m and matrix-mcp 10m, and both prefer `nebus-1`. Loading a
+45m and matrix-mcp 10m, and both prefer `nebus-1`. Loading a
 workspace is slow with little CPU, but it happens once. While `nebus-1` is down,
 [25m are free on `nebus-3`](arc.md) beside a runner, so the pod may have to wait
 for a node.
@@ -503,11 +513,11 @@ bridge's `as_token`, `as-token` in its SOPS file. tayori has the one of
 ### Another service
 
 A service gets its own container, settings file, port, registration, `as_token`,
-shared secret and folder under `bridge`, an entry in `snapshot.py`, its port in
-the Service and both network policies, a VPC Service, an entry in the Worker's
-configuration, its names in the Gateway rule, and more in the quota.
-What it needs from the vault or from fumi is released there. matrix-mcp and the
-page stay as they are.
+shared secret and folder under `bridge`, an entry in `snapshot.py`, its token in
+`push-filter`, its port in the Service and both network policies, a VPC Service,
+an entry in the Worker's configuration, its names in the Gateway rule, and more
+in the quota. What it needs from the vault or from fumi is released there.
+matrix-mcp and the page stay as they are.
 
 LINE runs [an image of our own](#images) with `network.qr_login: true`, which
 adds the sign-in by QR code. The bridge still offers email and password, also
@@ -549,11 +559,14 @@ JST).
    the logins from the vault. In the first workspace reading, receiving and
    pictures work, and a message, an edit and a reaction were sent without an
    error.
-5. Done after the first import of the history: `PUSH_URL`, so that new messages
-   go to Muse through tayori.
-6. In progress: LinkedIn and LINE, which the owner asked for on 2027-01-02 at
-   07:45 UTC (16:45 JST). LinkedIn signs in first, by itself. LINE connects to
-   nothing until the owner starts a sign-in on the Worker's page.
+5. Done after the first import of the history: new messages go to Muse through
+   tayori. On 2027-01-02 from 08:45 UTC (17:45 JST) on tayori took them all.
+6. Done: the sign-ins to LinkedIn and LINE, which the owner asked for on
+   2027-01-02 at 07:45 UTC (16:45 JST). LinkedIn took the saved password and
+   wanted one confirmation by the owner, at 08:54 UTC (17:54 JST). LINE followed
+   at 08:55 UTC with the QR code on the Worker's page.
+7. In progress: the [filter](#new-messages), with every service in `PUSH_PAUSED`
+   until it runs.
 
 ### First start
 
