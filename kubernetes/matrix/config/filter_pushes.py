@@ -23,10 +23,12 @@ TUWUNEL = "http://127.0.0.1:8008/_matrix/client/v3/rooms"
 PATH = "/_matrix/push/v1/notify"
 TARGET = os.environ["PUSH_TARGET"]
 MAX_AGE = int(os.environ["MAX_AGE_HOURS"]) * 60 * 60
-# Each bridge's bot is in the rooms of its service alone.
-TOKENS = [
-    path.read_text().strip() for path in sorted(Path("/tokens").glob("*/as-token"))
-]
+# Each bridge's bot is in the rooms of its service alone. The token by itself stands for
+# the sender in the registration, a user with a random name who is in no room.
+BOTS = {
+    f"@{path.parent.name}bot:matrix.risunosu.com": path.read_text().strip()
+    for path in sorted(Path("/tokens").glob("*/as-token"))
+}
 LIMIT = 64 * 1024
 ID = re.compile(r"[!$][\w:.-]+")
 # Cloudflare can refuse the one that Python sends by itself.
@@ -40,14 +42,17 @@ def read_event(room, event):
     if not ID.fullmatch(event):
         return None
     url = f"{TUWUNEL}/{quote(room, safe='')}/event/{quote(event, safe='')}"
-    for token in TOKENS:
-        request = Request(url, headers=AGENT | {"authorization": f"Bearer {token}"})
+    for bot, token in BOTS.items():
+        request = Request(
+            f"{url}?user_id={quote(bot, safe='')}",
+            headers=AGENT | {"authorization": f"Bearer {token}"},
+        )
         try:
             with urlopen(request, timeout=5) as response:
                 return json.load(response)
         except HTTPError as error:
-            # 401: another bridge's token may still be right.
-            if error.code not in (401, 403, 404):
+            # 400: not this bridge's bot. 401: another bridge's token may still be right.
+            if error.code not in (400, 401, 403, 404):
                 raise
     return None
 
@@ -59,6 +64,7 @@ def is_new(body):
         notification = json.loads(body)["notification"]
         event = read_event(notification["room_id"], notification["event_id"])
         if event is None:
+            print("cannot read the event of a push", file=sys.stderr)
             return True
         sent = event["origin_server_ts"] / 1000
         return event["type"] != "m.room.member" and sent > time.time() - MAX_AGE
@@ -100,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if not TOKENS:
+    if not BOTS:
         raise SystemExit("no token")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     ThreadingHTTPServer(ADDRESS, Handler).serve_forever()

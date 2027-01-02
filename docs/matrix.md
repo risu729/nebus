@@ -145,10 +145,13 @@ matrix-mcp.
   history in Matrix and the filter in front of Muse (2027-01-02 08:59 UTC (17:59
   JST)). So Tuwunel tells only the container
   [`push-filter`](../kubernetes/matrix/config/filter_pushes.py) in its own pod.
-  It reads the event with a bridge's token, drops old messages and invitations,
-  and passes the rest on unchanged. If tayori or Tuwunel does not answer, it
-  says so to Tuwunel, which tries again. After an outage of more than a day the
-  messages of its first hours do not notify any more.
+  It reads the event as a bridge's bot, drops old messages and invitations, and
+  passes the rest on unchanged. If tayori or Tuwunel does not answer, it says so
+  to Tuwunel, which tries again. After an outage of more than a day the messages
+  of its first hours do not notify any more. What it cannot read passes. Until
+  the fix after 2027-01-02 10:14 UTC (19:14 JST) that was every message: it did
+  not name the bot, and without a name a token stands for a user who is in no
+  room. An import of LinkedIn chats then sent 74 old messages.
 - Tuwunel refuses to notify a private address. Its
   [settings](../kubernetes/matrix/config/tuwunel.toml) therefore repeat its
   default list without `127.0.0.0/8`.
