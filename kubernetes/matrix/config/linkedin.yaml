@@ -1,5 +1,9 @@
 # The settings that slack.yaml has too are explained there.
 env_config_prefix: BRIDGE_
+network:
+  sync:
+    # All chats, not only the 10 newest.
+    create_limit: 0
 bridge:
   permissions:
     '@owner:matrix.risunosu.com':
@@ -22,6 +26,7 @@ provisioning:
   allow_matrix_auth: false
 backfill:
   enabled: true
+  max_initial_messages: 1000
 logging:
   min_level: warn
   writers:
